@@ -13,11 +13,11 @@ Requirement IDs come from `docs/requirements.yml` (51 IDs). Gate IDs come from �
 | S0.3 Unit, property, KAT, coverage, mutation, golden | `m0/s0.3-unit-gates` | G-UNIT, G-KAT, G-COV, G-MUT, G-GOLD | planned |
 | S0.4 Acceptance on hello world | `m0/s0.4-acceptance-gates` | G-BDD, G-A11Y, G-VIS, G-NOJS | planned |
 | S0.5a Build-output gates | `m0/s0.5a-build-output-gates` | G-LH, G-JS, G-HTML, G-LINK, G-REDACT | planned |
-| S0.5b Supply chain and headers | `m0/s0.5b-supply-chain-gates` | G-SECRETS, G-DEPS, G-HEADERS | planned |
+| S0.5b Supply chain | `m0/s0.5b-supply-chain-gates` | G-SECRETS, G-DEPS | planned |
 | S0.6 Ratchet, ownership, PR rules | `m0/s0.6-ratchet-ownership` | G-RATCHET, G-HUMAN | planned |
 | S0.7 Gate report | `m0/s0.7-gate-report` | none | planned |
 | S0.8 Gate self-tests and schedules | `m0/s0.8-selftest` | G-SELF | planned |
-| S0.9 Hosting, previews, reproducible build | `m0/s0.9-hosting` | G-REPRO | planned |
+| S0.9 Hosting, security headers, reproducible build | `m0/s0.9-hosting` | G-HEADERS, G-REPRO | planned |
 | S0.10 Agent harness guidance | `m0/s0.10-harness-guidance` | none | planned |
 
 Slices run in this order. Each is one branch and one PR (P7, CLAUDE.md). S0.5 is split in two
@@ -159,8 +159,9 @@ because seven gates do not fit the 400-line target (see Assumptions).
   - The hello-world page, `src/pages/index.astro` and `src/pages/404.astro`, with `lang`, a
     title, a main landmark and a heading. All text comes from `src/content/_mock/site.yml`
     through a minimal loader (`src/lib/content/site.ts`), and the footer carries the mock marker.
-  - `playwright.config.ts`: Chromium, WebKit and Firefox against the built site, served the way
-    Cloudflare Pages serves it (404 status, `_headers`). The server is chosen by ADR.
+  - `playwright.config.ts`: Chromium, WebKit and Firefox against the built site, served by a
+    local static server that answers unknown addresses with the 404 page and status 404 (ADR).
+    S0.9 switches it to `wrangler dev` with the deploy config.
   - `tests/bdd/steps/`.
   - `tests/e2e/a11y.spec.ts`: axe on every route, in light and dark, at 375 and 1280 px.
   - `tests/e2e/visual.spec.ts`, with baselines generated in the CI container.
@@ -208,10 +209,10 @@ because seven gates do not fit the 400-line target (see Assumptions).
 - **Exit criteria:** all five pass on hello world, the report names the Lighthouse routes it
   skipped, and each patch makes its gate fail.
 
-### S0.5b Supply chain and security headers
+### S0.5b Supply chain
 
-- **Gates:** G-SECRETS, G-DEPS, G-HEADERS
-- **R-IDs tagged early:** R-NFR-06
+- **Gates:** G-SECRETS, G-DEPS
+- **R-IDs:** none
 - **Adds:**
   - gitleaks at a pinned version with a verified checksum, run over the PR's commits. Its
     allowlist covers only `gates/selftest/`.
@@ -220,16 +221,12 @@ because seven gates do not fit the 400-line target (see Assumptions).
     - Licenses are checked against `gates/licenses.json`: MIT, ISC, BSD, Apache-2.0, 0BSD, OFL
       for fonts, and public domain or CC0 for data.
     - Every package in `package.json` is named in an ADR.
-  - `public/_headers`: a CSP without `unsafe-inline` for scripts, HSTS, `X-Content-Type-Options`,
-    `Referrer-Policy` and `Permissions-Policy`.
-  - `scripts/gates/headers.ts`. Tests and manifests.
-- **Feature files:** `features/site/security-headers.feature`
-  - `@R-NFR-06` Scenario: Every page is served with the required security headers
-  - `@R-NFR-06` Scenario: The content security policy never allows inline scripts
-  - `@R-NFR-06` Scenario: No page sets a cookie or loads a third-party script
+  - Tests and manifests.
+- **Feature files:** none. The header checks that §8 lists under S0.5 move to S0.9, with the
+  deploy config they test.
 - **Self-test patches** (stand-ins): G-SECRETS: commit a fake API key. G-DEPS: add a
-  dependency that no ADR names. G-HEADERS: drop HSTS.
-- **Exit criteria:** all three pass, G-TRACE reports 4/51, and each patch makes its gate fail.
+  dependency that no ADR names.
+- **Exit criteria:** both gates pass, and each patch makes its gate fail.
 
 ### S0.6 Ratchet, ownership and PR rules
 
@@ -267,9 +264,10 @@ because seven gates do not fit the 400-line target (see Assumptions).
     - the top 10 surviving mutants;
     - traceability as x/51;
     - visual diffs and the preview link.
-  - `.github/workflows/gate-report.yml`: when the `gauntlet` or `preview` workflow finishes,
-    creates or updates a single comment on the PR. It is the only workflow allowed to write
-    to PRs.
+  - `.github/workflows/gate-report.yml`: when the `gauntlet` workflow finishes, and again when
+    Cloudflare's build check on the PR completes, creates or updates a single comment on the
+    PR. The preview link is read from Cloudflare's PR comment or check run. It is the only
+    workflow allowed to write to PRs.
   - Tests with fixture reports and a golden Markdown output.
 - **Feature files:** none.
 - **Self-test patches:** none (not a gate). Golden tests check its output.
@@ -299,34 +297,80 @@ because seven gates do not fit the 400-line target (see Assumptions).
 - **Exit criteria:** in one run, all 25 M0 patches make their gates fail (an M0 exit criterion).
   The results appear in the gate report on `gate-change` PRs, and the first nightly run is green.
 
-### S0.9 Hosting, preview deploys and reproducible build
+### S0.9 Hosting, security headers and reproducible build
 
-- **Gates:** G-REPRO
-- **R-IDs tagged early:** R-NFR-08
+- **Gates:** G-HEADERS, G-REPRO
+- **R-IDs tagged early:** R-NFR-06, R-NFR-08
+- **Hosting:** Cloudflare Workers Static Assets, built and deployed by Cloudflare's Git
+  integration (Workers Builds). Not Pages. GitHub has no deploy workflow and holds no
+  Cloudflare secrets.
+  - Each push to `master` builds and deploys to production.
+  - Each push to any other branch builds a preview. Cloudflare posts the preview URL on the PR,
+    as a comment and as a check run, and the gate report (S0.7) links it.
+  - Cloudflare builds its own copy of each commit. G-REPRO is what shows that copy matches the
+    bytes the gauntlet checked.
 - **Adds:**
-  - `.github/workflows/preview.yml`:
-    - On every PR, builds once and uploads `dist/` as a Cloudflare Pages preview.
-    - On a push to `master`, deploys to the Pages production environment.
-    - Publishes the preview URL for the gate report.
-  - An ADR for hosting: D-5's default, Cloudflare Pages, uploaded directly from CI so that the
-    deployed bytes are the ones the gauntlet checked. `SITE_ENV=preview` until launch.
-  - `docs/ops/hosting.md`: the owner's steps. Create the Pages project and add the
-    `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets.
+  - `wrangler.jsonc`:
+    - `name`, `compatibility_date`, and `assets` with `directory: "./dist"` and
+      `not_found_handling: "404-page"`, which serves `404.html` with status 404.
+    - No Worker script (`main`), so every response is a static asset and `_headers` applies
+      to all of them.
+    - The production branch cannot be set in this file. It is a dashboard setting (see the
+      exit criteria).
+  - `public/_headers`, which Astro copies into `dist/`. It sets the following on every path:
+    a CSP without `unsafe-inline` for scripts, HSTS, `X-Content-Type-Options`,
+    `Referrer-Policy` and `Permissions-Policy`.
+  - `wrangler` as a pinned dev dependency. Workers Builds uses the version in `package.json`.
+  - `scripts/gates/headers.ts` (G-HEADERS, a test on the deploy config):
+    - every R-NFR-06 header is set for every path;
+    - the CSP has no `unsafe-inline` for scripts;
+    - `wrangler.jsonc` still serves `./dist` with no Worker script, because Cloudflare does not
+      apply `_headers` to responses a Worker generates.
   - `scripts/gates/repro.ts`: two clean builds in separate directories must be byte-identical,
     with any difference listed file by file.
   - `gates/repro-allowlist.json`: empty; only the owner approves entries.
-  - Tests and a manifest.
-- **Feature files:** `features/site/reproducible-build.feature`
-  - `@R-NFR-08` Scenario: Two clean builds of the same commit are byte-identical
-- **Self-test patches:** G-REPRO: put the build time into a page (stand-in for the fingerprint
-  `Math.random()` patch).
+  - The acceptance tests switch to serving `dist/` with `wrangler dev` and this config, so the
+    scenarios see the same headers and 404 handling as Cloudflare.
+  - An ADR for hosting (D-5). It records Workers Static Assets through Git integration instead
+    of Pages, `SITE_ENV=preview` until launch, and how Cloudflare's build gets the same Node and
+    pnpm versions as CI.
+  - `docs/ops/hosting.md`: the dashboard steps below.
+  - Tests and manifests.
+- **Feature files:**
+  - `features/site/security-headers.feature`
+    - `@R-NFR-06` Scenario: Every page is served with the required security headers
+    - `@R-NFR-06` Scenario: The content security policy never allows inline scripts
+    - `@R-NFR-06` Scenario: No page sets a cookie or loads a third-party script
+  - `features/site/reproducible-build.feature`
+    - `@R-NFR-08` Scenario: Two clean builds of the same commit are byte-identical
+- **Self-test patches** (stand-ins): G-HEADERS: remove HSTS from `_headers`. G-REPRO: put the
+  build time into a page (stand-in for the fingerprint `Math.random()` patch).
 - **Exit criteria:**
-  - The PR's gate report has a working preview link, and `master` deploys.
-  - G-REPRO passes and its patch fails.
+  - **Dashboard steps the owner does**, also written in `docs/ops/hosting.md`. The slice
+    cannot finish until they are done:
+    1. On GitHub, install the "Cloudflare Workers & Pages" app with access to this repository,
+       then authorize it for your own account. These are two separate steps.
+    2. In the Cloudflare dashboard, under Workers & Pages, create a Worker by importing this
+       repository. Give it the same name as `name` in `wrangler.jsonc`.
+    3. Settings › Build: set the build command to `pnpm build`. Keep the default deploy command
+       (`npx wrangler deploy`) and preview command (`npx wrangler preview`).
+    4. Settings › Build › Branch control: set the production branch to `master` and tick
+       "Enable Preview Builds".
+    5. Settings › Build › Build variables and secrets: add `SITE_ENV` = `preview`. It stays
+       `preview` until launch (S7.3), because a production build needs your `site.yml`.
+    6. Settings › Domains & Routes: keep `workers.dev` and previews on, so the PR comment carries
+       a preview URL. Add no custom domain until S7.3.
+    7. Add nothing to GitHub's secrets. None are needed.
+  - This slice's own PR shows Cloudflare's build check and a preview URL, and the gate report
+    links it.
+  - A push to `master` deploys, and the production `workers.dev` address serves the
+    hello-world page.
+  - On the preview, every page carries the R-NFR-06 headers, the 404 page included.
+    Cloudflare's docs don't say whether `_headers` applies to 404 responses; if it doesn't, the
+    hosting ADR records it.
+  - G-HEADERS and G-REPRO pass, and each patch makes its gate fail.
   - G-TRACE reports 5/51.
   - The owner has received the first gate report with a preview link (an M0 exit criterion).
-- **Owner dependency:** the Cloudflare account and the two secrets must exist before this
-  slice can finish.
 
 ### S0.10 Agent harness guidance
 
@@ -383,7 +427,7 @@ because seven gates do not fit the 400-line target (see Assumptions).
 | G-BENCH | **not M0**, S3.10 | Its pass condition measures the torus, which arrives in S3.2 |
 | G-DEPS | S0.5b | |
 | G-SECRETS | S0.5b | |
-| G-HEADERS | S0.5b | |
+| G-HEADERS | S0.9 | Lands with the deploy config it tests; §8 lists header checks in S0.5 |
 | G-RATCHET | S0.6 | |
 | G-SELF | S0.8 | |
 
@@ -425,8 +469,8 @@ doesn't test in M0. With the 8 above, all 25 M0 gates other than G-SELF have a p
 | G-LINK | A link to a missing page | S0.5a |
 | G-SECRETS | A fake API key | S0.5b |
 | G-DEPS | A dependency that no ADR names | S0.5b |
-| G-HEADERS | HSTS removed | S0.5b |
 | G-HUMAN | An agent-signed commit adding a real post | S0.6 |
+| G-HEADERS | HSTS removed from `_headers` | S0.9 |
 | G-REPRO | The build time written into a page | S0.9 |
 
 ### Not assigned to M0
@@ -464,8 +508,9 @@ doesn't test in M0. With the 8 above, all 25 M0 gates other than G-SELF have a p
 3. **`gates/thresholds.json` placement.** §8 lists it under S0.6, but it locks on merge, and
    S0.2 and S0.3 need its values. It is created complete in S0.2, and S0.6 keeps the ratchet.
 4. **`test:fast`.** §6.7 (binding) says "from S0.3"; §8 lists it under S0.10. Followed §6.7.
-5. **Security headers.** §8 S7.3 lists security headers, but G-HEADERS blocks from S0.5.
-   The headers ship in S0.5b; S7.3 re-checks them on the production domain.
+5. **Security headers.** §8 lists header checks under S0.5 and security headers under S7.3,
+   but G-HEADERS is a PR gate. At the owner's direction (2026-11-28), the headers and their
+   gate ship with the deploy config in S0.9, and S7.3 re-checks them on the production domain.
 6. **When `requirements.yml` locks.** §0.6 says it is owner-controlled "after M0"; §2.4 and the
    hooks lock it as soon as it is on `master`. Followed §2.4, so S0.2 reads it and does not
    create it, unlike §8 S0.2.
@@ -475,16 +520,20 @@ doesn't test in M0. With the 8 above, all 25 M0 gates other than G-SELF have a p
 8. **"Edit block 1 in the production ledger"** (§6.4). R-CRY-03 says there is no production
    ledger before S7.2; pre-launch builds use `ledger/fixtures/chain.json`. The patch targets
    the fixtures ledger from S2.4 and is retargeted in S7.2.
+9. **Hosting product.** D-5's default and §4.1 name Cloudflare Pages. The owner chose
+   Cloudflare Workers Static Assets, deployed through Cloudflare's Git integration
+   (2026-11-28). The S0.9 ADR records the choice, and the whitepaper needs a `spec-change` PR
+   to match.
 
 ### Later milestones (recorded now)
 
-9. **Literal copy in specs versus §2.3.** The §7 seeds and R-CRY-08, R-CRY-16, R-ASC-08 and
+10. **Literal copy in specs versus §2.3.** The §7 seeds and R-CRY-08, R-CRY-16, R-ASC-08 and
    R-CNT-03 quote visitor-facing text, for example "404 · 𝒪, the point at infinity" and
    "amended 1 time". §2.3 says all copy lives in `site.yml` and tests never hard-code it.
    Proposed: the steps read the expected text from `site.yml`. (M2, M3)
-10. **R-ASC-09 versus G-BENCH.** R-ASC-09 requires a median of 4 ms or less, but G-BENCH only
+11. **R-ASC-09 versus G-BENCH.** R-ASC-09 requires a median of 4 ms or less, but G-BENCH only
     fails above 8 ms and warns above 4 ms. The gate wins, so 4 ms is a target. (M3)
-11. **G-MOCK before launch.** R-CNT-10 makes production builds fail without the owner's
+12. **G-MOCK before launch.** R-CNT-10 makes production builds fail without the owner's
     `site.yml`. So until the owner writes it, G-MOCK has no successful production build to scan.
     To be resolved by ADR in S1.1. (M1)
 
@@ -507,7 +556,8 @@ Each assumption has its ADR, or the slice where its ADR will be written.
 - **The sample library is hex, SHA-256, a proof-of-work check and a bit grid** (ADR in S0.3),
   not hex alone. This gives three §6.4 patches a real target in M0, and M2 reuses the code
   instead of throwing it away.
-- **S0.5 is split into S0.5a and S0.5b.** Seven gates would far exceed P7's 400-line target.
+- **S0.5 is split into S0.5a and S0.5b.** §8's S0.5 lists seven tools, which would far exceed
+  P7's 400-line target. Its header checks now land in S0.9.
 - **G-SUPPRESS also covers coverage and mutation suppressions** (`v8`/`c8`/`istanbul` ignore,
   `stryker disable`). Otherwise they would silently widen excludes, which §2.4 forbids (S0.2).
 - **G-COV's "whole repo" means the TypeScript under `src/` and `scripts/`**, excluding tests,
@@ -515,11 +565,14 @@ Each assumption has its ADR, or the slice where its ADR will be written.
 - **G-LH and G-JS measure the routes that exist in `dist/`.** The report lists the routes they
   skipped, so missing routes are visible (S0.5a).
 - **Visual baselines are generated in CI's Linux container**, not on a developer's machine (S0.4).
-- **The BDD server copies Cloudflare Pages' behavior** for 404 status and `_headers` (ADR in S0.4).
+- **Acceptance tests serve `dist/` the way Cloudflare does.** From S0.4, a static server with a
+  404 page; from S0.9, `wrangler dev` with the deploy config (ADRs in S0.4 and S0.9).
 - **The ratchet's measured baselines come from `master`'s CI artifacts** (ADR in S0.6).
-- **Hosting:** Cloudflare Pages, uploaded directly from CI. Every deploy uses
-  `SITE_ENV=preview` until launch, because production builds need the owner's `site.yml`
-  (ADR in S0.9).
+- **Hosting:** Cloudflare Workers Static Assets, built and deployed by Cloudflare's Git
+  integration, with no GitHub secrets (the owner's direction). Every build uses
+  `SITE_ENV=preview` until launch, because production builds need the owner's `site.yml`.
+  Cloudflare builds its own copy of each commit, so G-REPRO is what ties the deployed bytes to
+  the ones the gauntlet checked (ADR in S0.9).
 - **M0 copy is mock only** (`src/content/_mock/site.yml`). The full fallback and production
   rules (R-CNT-10) and G-MOCK arrive in S1.1.
 - **Vitest arrives in S0.1 as a plain runner** so that S0.2 can work test first. Until G-UNIT
