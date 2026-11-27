@@ -1,8 +1,8 @@
 # ADR-0003: Requirement milestones and G-TRACE scope
 
-- Status: Proposed (needs the owner's decision in the `m0/plan` PR)
+- Status: Accepted (the owner adopted it in whitepaper v0.5, §0.6)
 - Date: 2026-11-28
-- Slice: M0 planning (`m0/plan`); G-TRACE itself is built in S0.2
+- Slice: M0 planning (`m0/plan`); G-TRACE itself is built in S0.2a
 - Numbering: ADR-0001 (stack) and ADR-0002 (gauntlet) stay reserved for S0.1, as whitepaper §8 names them.
 
 ## Context
@@ -25,8 +25,8 @@ G-SELF also needs G-TRACE to catch "Add a requirement ID with no scenario" (§6.
    least one scenario MUST be tagged with the ID. Values come from §8 (the slice that delivers
    the requirement). Requirements §8 does not place, which are all R-NFR, take M1, the first
    milestone with real pages. R-NFR-06 is M1, not M7 (S7.3), because G-HEADERS enforces the
-   headers from S0.5. No requirement is M0.
-2. `gates/thresholds.json` (owner-controlled, created in S0.2) holds
+   headers from S0.9a. No requirement is M0.
+2. `gates/thresholds.json` (owner-controlled, created in S0.2a) holds
    `trace.enforcedMilestones`, starting at `["M0"]`. The owner appends a milestone in the
    `gate-change` PR that closes it (for example `"M1"` after the M1 QA report). G-RATCHET treats
    the list as a threshold: it may only grow.
@@ -49,8 +49,10 @@ G-SELF also needs G-TRACE to catch "Add a requirement ID with no scenario" (§6.
 - Closing a milestone needs one owner action: a one-line `gate-change` PR. G-TRACE then proves
   every requirement of that milestone has a scenario.
 - G-TRACE proves "at least one scenario", not completeness. A requirement first tagged by an M0
-  scenario (for example R-CNT-09 on the hello-world page) still needs its full scenarios in
-  its own slice; the verifier (§6.6) checks this at milestone close.
-- This narrows a binding gate (§6.1) until launch. If the owner prefers the literal rule, the
-  alternative is a `spec-change` that marks G-TRACE as non-blocking until M7, which loses the
-  per-milestone guarantee.
+  scenario (for example R-CNT-09 on the hello-world page), or delivered across several
+  milestones (for example R-CNT-02's routes), still needs scenarios for each part in the slice
+  that delivers it. The verifier (§6.6) checks this at every milestone close, and its
+  instructions carry the check (S0.10).
+- This narrows a binding gate (§6.1) until launch. The owner adopted it in whitepaper v0.5
+  (§0.6), but §0.3 and the §6.1 G-TRACE row still read literally. `docs/plan.md` proposes
+  their v0.6 text.

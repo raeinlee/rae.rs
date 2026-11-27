@@ -87,32 +87,34 @@ For each slice, start a new session (or `/clear`) and paste:
 
 What you review on each PR:
 - feature file changes (behavior);
-- the preview deploy, once S0.9 lands;
+- the preview deploy, once S0.9a lands;
 - the gate report comment, once S0.7 lands;
 - any ADRs.
 
 Not the code. If something looks wrong, ask for a failing test that proves it, not a code change.
 
-## 6. Turn on branch protection (after S0.5 and S0.6)
+After S0.3a merges, enable the fast tests in the Stop hook (whitepaper §6.7): in your own editor,
+uncomment the `test:fast` line in `.claude/hooks/stop-gate.sh`, and merge that through a PR.
+
+## 6. Turn on branch protection (after S0.6b)
 
 In GitHub, under Settings, then Branches (or Rulesets), protect `master`:
 - require a pull request, with review from Code Owners;
-- require every gate job to pass;
+- require the `gauntlet` check to pass (it runs every gate and fails if any of them fails);
 - block force pushes, and require linear history.
+
+Then create the `snapshot-update`, `spec-change` and `gate-change` labels.
+`docs/ops/branch-protection.md`, added in S0.6b, has the exact steps.
 
 Hooks run on your machine and can be bypassed there. This is the layer that can't.
 
 ## 7. Close M0
 
-In a new session, paste:
+Run slice S0.11 like the others. It uses the `verifier` subagent from S0.10, which treats the
+system as a black box, follows whitepaper §6.6 and writes `docs/qa/M0.md`.
 
-> You are the verifier for milestone M0. Treat the system as a black box: don't review
-> implementation code. Follow whitepaper §6.6 and write `docs/qa/M0.md`.
-
-After S0.10 lands, this becomes the `verifier` subagent.
-
-Then enable the fast tests in the Stop hook: in your own editor, uncomment the
-`test:fast` line in `.claude/hooks/stop-gate.sh`, and merge that through a PR.
+Review the preview together with that report. M0 closes when every row of the two M0 exit
+tables in `docs/plan.md` holds.
 
 ## Writing content
 
