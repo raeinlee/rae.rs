@@ -1,0 +1,235 @@
+# Requirements: every R-ID in docs/whitepaper.md §3 (v0.4), one line each.
+#
+# Total: 51 requirements (R-CNT 11, R-CRY 16, R-ASC 10, R-EXP 4, R-NFR 10).
+#
+# Source for G-TRACE. Owner-controlled: locked once this file is on master (whitepaper §2.4).
+# Change it only through a spec-change PR.
+#
+# Fields:
+#   id         the requirement ID from §3
+#   title      its name in §3
+#   summary    one line; the whitepaper text is authoritative
+#   milestone  the milestone by whose close at least one Gherkin scenario MUST be tagged
+#              with the ID (§8). G-TRACE enforces coverage for the milestones listed in
+#              gates/thresholds.json (trace.enforcedMilestones). See ADR-0003.
+#
+# Per milestone: M1 19, M2 12, M3 11, M4 2, M5 2, M6 1, MX 4. No requirement belongs to M0.
+
+version: 1
+source: docs/whitepaper.md v0.4 §3
+total: 51
+
+requirements:
+  # 3.1 Content and pages
+  - id: R-CNT-01
+    title: "Collections"
+    summary: "The posts, work and log collections are validated by schema at build time, and any violation fails the build."
+    milestone: M1
+  - id: R-CNT-02
+    title: "Routes"
+    summary: "The site serves every route in the §3.1 table (home, posts, work, about, chain, verify, key, search, 404, feeds) with only the client JS listed there."
+    milestone: M1
+  - id: R-CNT-03
+    title: "Post block footer"
+    summary: "Every published post ends with a Block section: fingerprint, height, hashes, nonce, bits, time, signature and timestamp status, amendments, Merkle proof and a verify-it-yourself command."
+    milestone: M2
+  - id: R-CNT-04
+    title: "Drafts"
+    summary: "Drafts never appear in routes, feeds, the sitemap, the ledger or the search index."
+    milestone: M1
+  - id: R-CNT-05
+    title: "Feeds and metadata"
+    summary: "Full-content RSS, a sitemap, canonical URLs, a unique title and description per page, Open Graph and Twitter cards, and JSON-LD (BlogPosting, Person)."
+    milestone: M1
+  - id: R-CNT-06
+    title: "OG images"
+    summary: "Each post gets a 1200×630 image generated at build time showing its fingerprint, title and block height; the tool is chosen by ADR."
+    milestone: M2
+  - id: R-CNT-07
+    title: "Build-time rendering only"
+    summary: "Math renders with KaTeX (remark-math, rehype-katex) and code with Shiki at build time, and neither ships client JS."
+    milestone: M1
+  - id: R-CNT-08
+    title: "Redaction"
+    summary: "When orgVisibility is redacted, the org name appears nowhere in build output: HTML, JSON, feeds, OG images or source maps."
+    milestone: M1
+  - id: R-CNT-09
+    title: "No-JS"
+    summary: "Every route shows its main content with JavaScript disabled; /verify/ shows command-line verification instructions instead."
+    milestone: M1
+  - id: R-CNT-10
+    title: "Mock content"
+    summary: "Dev and preview builds fall back to src/content/_mock/ and mark it in the footer; production builds fail on any mock content or a missing site.yml string."
+    milestone: M1
+  - id: R-CNT-11
+    title: "Empty states"
+    summary: "With real content but empty collections, production still builds: the genesis-only chain and the no-posts line from site.yml show, and empty sections and their nav links are hidden."
+    milestone: M1
+
+  # 3.2 Cryptographic layer
+  - id: R-CRY-01
+    title: "Canonical bytes"
+    summary: "Hashes are computed over canonical source bytes (§4.4.1), never over rendered HTML, so dependency upgrades never change hashes."
+    milestone: M2
+  - id: R-CRY-02
+    title: "Content hash"
+    summary: "The content hash is the SHA-256 of the canonical bytes, encoded as lowercase hex."
+    milestone: M2
+  - id: R-CRY-03
+    title: "Ledger"
+    summary: "ledger/chain.json is an append-only array of block entries (§4.4.2); builds use ledger/fixtures/chain.json until the production ledger is created at launch."
+    milestone: M2
+  - id: R-CRY-04
+    title: "Proof of work"
+    summary: "Every block hash has at least `bits` leading zero bits (default 16, D-8), mined deterministically with the nonce counting up from 0."
+    milestone: M2
+  - id: R-CRY-05
+    title: "Genesis"
+    summary: "Block 0 has kind genesis, a prev of 64 zeros, and content equal to the SHA-256 of the genesis message in ledger/genesis.txt."
+    milestone: M2
+  - id: R-CRY-06
+    title: "Chain verification"
+    summary: "pnpm chain:verify runs in every build and in CI and checks heights, prev links, hash recomputation, proof of work, one post block per post, no content drift, and signatures."
+    milestone: M2
+  - id: R-CRY-07
+    title: "Append-only"
+    summary: "CI compares the ledger with the base branch: existing entries must be byte-identical, and only appends are allowed."
+    milestone: M2
+  - id: R-CRY-08
+    title: "Amendments"
+    summary: "Changing a published post requires pnpm chain:amend, which appends an amend block referring to the post; the post page shows its amendment count, notes and hashes."
+    milestone: M2
+  - id: R-CRY-09
+    title: "Raw verification"
+    summary: "/posts/<slug>.md serves the canonical bytes as text/plain; charset=utf-8, and their SHA-256 equals the content hash shown on the post page."
+    milestone: M2
+  - id: R-CRY-10
+    title: "Fingerprint"
+    summary: "A 16×16 inline SVG of the block hash bits (§4.4.4), rendered at build time with zero JS, full size on the post page and 16 to 24 px in lists."
+    milestone: M2
+  - id: R-CRY-11
+    title: "Merkle tree"
+    summary: "An RFC 6962 tree over block hashes in height order; the root appears in the footer and on /chain/, and each post page includes its inclusion proof."
+    milestone: M4
+  - id: R-CRY-12
+    title: "/verify/"
+    summary: "In the browser, pasted text or a dropped .md file is canonicalized, hashed, matched to its block, checked for Merkle inclusion and signature, showing every step, using @noble."
+    milestone: M4
+  - id: R-CRY-13
+    title: "Signatures (M5)"
+    summary: "Ed25519 signatures over block hashes in ledger/sigs/<height>.sig, signed locally only; the public key is in ledger/key.json and on /key/; unsigned blocks show as unsigned."
+    milestone: M5
+  - id: R-CRY-14
+    title: "OpenTimestamps (M5)"
+    summary: "chain:stamp and chain:upgrade anchor the tip in Bitcoin via OpenTimestamps; /chain/ shows none, pending or confirmed; only these scripts touch the network."
+    milestone: M5
+  - id: R-CRY-15
+    title: "Bloom filter search (M6)"
+    summary: "Per-post Bloom filters over normalized tokens, sized for a 1% false-positive rate with Kirsch–Mitzenmacher double hashing, ship as one binary index; the UI says results are probabilistic."
+    milestone: M6
+  - id: R-CRY-16
+    title: "404 is 𝒪"
+    summary: "The 404 page shows the 𝔽ₚ field scene walking k·G until it reaches 𝒪, the point at infinity, with a caption the owner may edit."
+    milestone: M3
+
+  # 3.3 ASCII engine
+  - id: R-ASC-01
+    title: "Pure engine"
+    summary: "src/lib/ascii/ has no DOM access, and renderFrame(scene, state, grid) returns identical frames of { ch, tone } cells for identical inputs."
+    milestone: M3
+  - id: R-ASC-02
+    title: "Scenes"
+    summary: "Three scenes: torus (y² = x³ + 7 over ℂ) on the home hero, field (the curve over 𝔽₅₃, 54 points) on 404, and globe (Natural Earth bitmask) on /about/."
+    milestone: M3
+  - id: R-ASC-03
+    title: "Server-rendered first frame"
+    summary: "The first frame is rendered at build time into a <pre> whose height is reserved with aspect-ratio, so hydration causes no layout shift and the still frame works without JS."
+    milestone: M3
+  - id: R-ASC-04
+    title: "Island behavior"
+    summary: "The island loads client:visible, animates at 20 fps or less, pauses off screen or in a hidden tab, and never starts animating under prefers-reduced-motion."
+    milestone: M3
+  - id: R-ASC-05
+    title: "Responsive grid"
+    summary: "The grid adapts to the container width using measured character size (fallback ratio 0.6), and circles look circular, checked by an aspect test."
+    milestone: M3
+  - id: R-ASC-06
+    title: "Accessibility"
+    summary: "The art is aria-hidden with a visually hidden description beside it, conveys no information alone, and never flashes more than 3 times per second."
+    milestone: M3
+  - id: R-ASC-07
+    title: "Interaction"
+    summary: "Dragging or arrow keys rotate the torus and globe, tapping steps the field scene, and touch never blocks vertical scrolling."
+    milestone: M3
+  - id: R-ASC-08
+    title: "Caption"
+    summary: "Each scene has a one-line monospace caption stating its math."
+    milestone: M3
+  - id: R-ASC-09
+    title: "Performance"
+    summary: "Frame computation has a median of 4 ms or less at 64×32 in the Node benchmark, and the hero island is 12 KB gzipped or less."
+    milestone: M3
+  - id: R-ASC-10
+    title: "Toy-curve correctness"
+    summary: "Property tests cover the 𝔽₅₃ group laws; brute force counts 54 points; every rendered point satisfies the curve; the order of G divides the group order."
+    milestone: M3
+
+  # 3.4 Experiment: decrypt on read
+  - id: R-EXP-01
+    title: "No text mutation"
+    summary: "Article text nodes are never mutated; the effect is an aria-hidden overlay over each paragraph, removed after 600 ms or less."
+    milestone: MX
+  - id: R-EXP-02
+    title: "Never above the fold"
+    summary: "The effect never applies to content visible at first paint and triggers while a paragraph is still below the fold."
+    milestone: MX
+  - id: R-EXP-03
+    title: "Real ciphertext"
+    summary: "Overlay glyphs come from a per-view AES-CTR keystream (WebCrypto), keep the plaintext length, and copy whitespace so lines align."
+    milestone: MX
+  - id: R-EXP-04
+    title: "Once, and only when allowed"
+    summary: "Each paragraph animates once per page view, and never under reduced motion or with JS off."
+    milestone: MX
+
+  # 3.5 Non-functional requirements
+  - id: R-NFR-01
+    title: "Performance"
+    summary: "Lighthouse mobile, median of 3 runs: Performance ≥ 95, LCP ≤ 1.5 s, TBT ≤ 50 ms, CLS ≤ 0.01."
+    milestone: M1
+  - id: R-NFR-02
+    title: "JS budgets (gzipped)"
+    summary: "Per-page JS stays within budget: 0 KB on posts, work, chain and key; home 12 KB; about 14 KB; 404 10 KB; verify 35 KB; search 20 KB plus index."
+    milestone: M1
+  - id: R-NFR-03
+    title: "Fonts"
+    summary: "Self-hosted subset WOFF2, at most 2 families, with metric-matched fallbacks so font swapping causes no layout shift."
+    milestone: M1
+  - id: R-NFR-04
+    title: "Accessibility"
+    summary: "WCAG 2.2 AA: zero axe violations, full keyboard use with visible focus, 4.5:1 text contrast in both themes, usable at 320 px and 200% zoom, pinch zoom never disabled."
+    milestone: M1
+  - id: R-NFR-05
+    title: "SEO"
+    summary: "Lighthouse SEO is 100, the sitemap and robots.txt are valid, and structured data validates."
+    milestone: M1
+  - id: R-NFR-06
+    title: "Security"
+    summary: "Static output with no third-party scripts or cookies, served with a CSP without unsafe-inline scripts, HSTS, X-Content-Type-Options, Referrer-Policy and Permissions-Policy."
+    milestone: M1
+  - id: R-NFR-07
+    title: "Privacy"
+    summary: "No tracking by default (D-6)."
+    milestone: M1
+  - id: R-NFR-08
+    title: "Reproducible builds"
+    summary: "Two clean builds of the same commit produce byte-identical dist/; any unavoidable difference needs an owner-approved allowlist entry."
+    milestone: M1
+  - id: R-NFR-09
+    title: "Browser support"
+    summary: "The last 2 versions of Chrome, Firefox, Safari and Edge, and of iOS Safari."
+    milestone: M1
+  - id: R-NFR-10
+    title: "Themes"
+    summary: "Light and dark themes follow prefers-color-scheme, with no toggle required."
+    milestone: M1
