@@ -54,5 +54,4 @@ G-SELF also needs G-TRACE to catch "Add a requirement ID with no scenario" (§6.
   that delivers it. The verifier (§6.6) checks this at every milestone close, and its
   instructions carry the check (S0.10).
 - This narrows a binding gate (§6.1) until launch. The owner adopted it in whitepaper v0.5
-  (§0.6), but §0.3 and the §6.1 G-TRACE row still read literally. `docs/plan.md` proposes
-  their v0.6 text.
+  (§0.6), and v0.6 aligned §0.3, the §6.1 G-TRACE row and the verifier's procedure (§6.6).

@@ -1,17 +1,13 @@
 # M0 plan: the gauntlet
 
-Source: `docs/whitepaper.md` v0.5 and the owner's decisions of 2026-11-28 (below). This file
-records current state and has the lowest authority (§0.8): feature files and gates win, then the
-whitepaper. Where an owner decision differs from v0.5, the difference is listed under
-"Spec conflicts", and "Proposed spec changes" gives the text for the owner's v0.6 `spec-change` PR.
-Four decisions (OD-1, OD-2, OD-3, OD-6) contradict v0.5 text, two of them in binding sections, so
-**no slice starts until that PR merges** (§0.8). Until then, the decisions are proposals.
+Source: `docs/whitepaper.md` v0.6, which includes the owner's decisions of 2026-11-28 (below).
+This file records current state and has the lowest authority (§0.8): feature files and gates
+win, then the whitepaper.
 Requirement IDs come from `docs/requirements.yml` (51 IDs). Gate IDs come from §6.1 (29 gates).
 
 ## Owner decisions (2026-11-28)
 
-The owner approved these after the M0 plan audit. Each needs whitepaper text (see
-"Proposed spec changes").
+The owner approved these after the M0 plan audit, and whitepaper v0.6 adopted all six.
 
 | # | Decision | Effect on this plan |
 |---|---|---|
@@ -75,7 +71,6 @@ M0 closes when every row in both tables holds.
 
 | When | Action |
 |---|---|
-| Now | `spec-change` PR: whitepaper v0.6 and the `requirements.yml` text under "Proposed spec changes". Slices start after it merges. |
 | After S0.3a merges | Turn on `test:fast` in `stop-gate.sh` (§6.7: one line, already there, commented out) |
 | After S0.6b merges | Branch protection and labels, per `docs/ops/branch-protection.md` |
 | During S0.9a | The Cloudflare dashboard steps listed in S0.9a |
@@ -623,8 +618,8 @@ M0 closes when every row in both tables holds.
 | G-NOJS | S0.4a | |
 | G-CHAIN | **not M0**, S2.5 | Both its checks exist from S2.5: `chain:verify` (S2.4) and the append-only check (S2.5). OD-3 |
 | G-MOCK | **not M0**, S1.1 | Proven on sample content under `tests/`; `mock.enforceOnRepo` turns on the repo check in S7.2 (R-CNT-10). OD-3 |
-| G-HUMAN | S0.6b | §8 puts it in S1.1; built in M0 per P1 |
-| G-REDACT | S0.5b | §8 puts it in S1.6; built in M0 per P1 |
+| G-HUMAN | S0.6b | Built in M0 (P1, §8 S1.1) |
+| G-REDACT | S0.5b | Built in M0 (P1, §8 S1.6) |
 | G-REPRO | S0.9b | §8 doesn't place it (Assumptions) |
 | G-BENCH | **not M0**, S3.10 | Its pass condition measures the torus, which arrives in S3.2. OD-3 |
 | G-DEPS | S0.5c | |
@@ -633,7 +628,7 @@ M0 closes when every row in both tables holds.
 | G-RATCHET | S0.6a | Also runs the §6.3 label rules |
 | G-SELF | S0.8 | |
 
-### Self-test patches (§6.4): 12 total, 8 in M0
+### Self-test patches (§6.4): 14 total, 8 in M0
 
 | Patch | Caught by | Slice | Target |
 |---|---|---|---|
@@ -641,7 +636,7 @@ M0 closes when every row in both tables holds.
 | Lower a coverage threshold | G-RATCHET | S0.6a | `gates/thresholds.json` |
 | Delete the assertions from the proof-of-work tests | G-MUT | S0.3b | Tests of `src/lib/chain/pow.ts` |
 | Change `<` to `<=` in the proof-of-work check | G-UNIT | S0.3a | `src/lib/chain/pow.ts` |
-| Edit block 1 in the production ledger | G-CHAIN | **not M0**, S2.5 | The fixtures ledger. S7.2 adds a second patch, as a new file, for the production ledger |
+| Edit block 1 in the ledger | G-CHAIN | **not M0**, S2.5 | The fixtures ledger. S7.2 adds a second patch, as a new file, for the production ledger |
 | Add a 50 KB dependency to the hero island | G-JS | **not M0**, S3.4 | The hero island |
 | Add an `<img>` without `alt` | G-A11Y | S0.4b | A new page |
 | Put a redacted org name into a page | G-REDACT | S0.5b | A new page, using the mock redacted org |
@@ -649,6 +644,8 @@ M0 closes when every row in both tables holds.
 | Remove the reduced-motion check | G-BDD | **not M0**, S3.4 | The island loop |
 | Add a requirement ID with no scenario | G-TRACE | S0.2a | `docs/requirements.yml` |
 | Add `@ts-ignore` without an ADR reference | G-SUPPRESS | S0.2b | A new source file |
+| A production build that includes a `mock: true` post | G-MOCK | **not M0**, S1.1 | The sample content under `tests/` |
+| A busy loop that pushes the torus frame past 8 ms | G-BENCH | **not M0**, S3.10 | The torus frame function |
 
 ### Stand-in self-tests in M0 (in addition to §6.4)
 
@@ -683,125 +680,28 @@ After S0.9b: 25.
 
 | Gate | Patch | Slice |
 |---|---|---|
-| G-MOCK | A production build of the sample content that includes a `mock: true` post (stand-in) | S1.1 |
+| G-MOCK | A production build of the sample content that includes a `mock: true` post (§6.4) | S1.1 |
 | G-CHAIN | Edit block 1 in the fixtures ledger (§6.4) | S2.5 |
 | G-CHAIN | Re-mine block 1 with a changed header and relink the chain, which only the append-only check catches (stand-in) | S2.5 |
 | G-GOLD, G-REPRO | `Math.random()` in fingerprint rendering (§6.4) | S2.7 |
 | G-JS | A 50 KB dependency in the hero island (§6.4) | S3.4 |
 | G-BDD | Remove the reduced-motion check (§6.4) | S3.4 |
-| G-BENCH | A busy loop that pushes the torus frame past 8 ms (stand-in) | S3.10 |
+| G-BENCH | A busy loop that pushes the torus frame past 8 ms (§6.4) | S3.10 |
 | G-CHAIN | Edit block 1 in the production ledger (§6.4, a new file) | S7.2 |
 
 The fixtures ledger stays for tests after S7.2 (§4.2), so the S2.5 patch keeps applying.
 
 ## Spec conflicts
 
-Each conflict names the sources, what this plan follows, and the fix proposed under
-"Proposed spec changes" (W = whitepaper, R = `requirements.yml`).
+None open. Whitepaper v0.6 and `requirements.yml` (commit `f80c992`) resolved all 17 conflicts
+from the M0 plan audit. The v0.6 changelog summarizes them.
 
-### Affecting M0
+## Spec changes applied in v0.6
 
-1. **G-TRACE scope.** §0.6 (v0.5) and ADR-0003 enforce G-TRACE per milestone, but §0.3 and the
-   §6.1 G-TRACE row, which is binding, still require a scenario for every R-ID. Followed §0.6
-   and ADR-0003, which the owner adopted in v0.5. Fix: W1, W12.
-2. **Unknown tags.** §6.1 says "No unknown tags". ADR-0003 checks only tags shaped like
-   `@R-…`, so S0.10's `@harness` tags are allowed. Followed ADR-0003. Fix: W12.
-3. **P1 versus later targets.** P1 (binding) says every gate runs and is proven to fail in M0,
-   and §8's M0 exit criteria say every G-SELF patch fails CI. Three gates and four §6.4 patches
-   target code that arrives in M1 to M3. §8 itself places G-HUMAN and G-MOCK in S1.1 and
-   G-REDACT in S1.6. Followed P1 where possible (G-HUMAN and G-REDACT are built in M0, and
-   stand-ins prove every M0 gate) and OD-3 for the rest. Fix: W3, W15, W19.
-4. **`gates/thresholds.json` placement.** §8 lists it under its S0.6, but it locks on merge, and
-   S0.2a and S0.2b need it. It is created complete in S0.2a. Fix: W18.
-5. **Security headers.** §8 lists "header checks" under S0.5 as well as G-HEADERS under S0.9.
-   Followed S0.9 (here S0.9a), where the deploy config is. Fix: W18.
-6. **Who creates `requirements.yml`.** §0.6 makes it a first deliverable that locks on merge,
-   but §8 S0.2 still says S0.2 creates it. It was created in the planning PR and is on
-   `master`; S0.2a only reads it. Fix: W18.
-7. **"Edit block 1 in the production ledger"** (§6.4). R-CRY-03 says there is no production
-   ledger before S7.2. The patch targets the fixtures ledger in S2.5, and S7.2 adds a second
-   patch for the production ledger. Fix: W15.
-8. **Required checks.** §6.3 says every gate is a required check. OD-2 makes one `gauntlet`
-   check required. Followed OD-2. Fix: W14. `SETUP.md` §6 already says the same.
-9. **Where gate logic lives.** §4.2 puts the ratchet and gate report under `scripts/`, which
-   §2.4 and §6.3 don't protect, so an agent could weaken a gate without touching a locked
-   file. Followed OD-1 (`gates/scripts/`). Fix: W10.
-10. **Feature files without R-IDs.** Appendix B requires feature files tagged with R-IDs. S0.10's
-    harness feature has only `@harness` tags. Fix: W21.
-11. **The M0 QA report.** §8's intro and Appendix B require the verifier's report at the end of
-    every milestone, but §8's M0 exit criteria don't name it. Added S0.11. Fix: W19.
-12. **Label scopes.** §6.3 (binding) only says `snapshot-update`, `spec-change` and
-    `gate-change` PRs are each limited to "their own kind of change". Read literally, a
-    rendering change could never merge: without a snapshot update it fails G-GOLD or G-VIS, and
-    the snapshot update couldn't share its PR with the code. Followed the scopes in S0.6a: a
-    `snapshot-update` PR may include the code that causes it, and `SETUP.md` counts as spec.
-    Fix: W14.
-
-### Later milestones (recorded now)
-
-13. **Copy written into the spec** (§2.3, OD-5). These put visitor-facing text in the spec:
-    - the §7 amendment seed ("amended 1 time");
-    - R-CRY-08 ("amended N times");
-    - R-CNT-03 ("Block", "verify it yourself");
-    - R-CNT-10 (the "mock content" marker);
-    - R-CRY-13 ("unsigned");
-    - R-CRY-14 (the status words on `/chain/`);
-    - §4.4.4 (the fingerprint's `aria-label`).
-
-    Followed §2.3: all of it comes from `site.yml`. Fix: W4 to W9, W11, W17. (M1 to M5)
-14. **G-MOCK before S7.2.** The §6.1 G-MOCK row runs on every PR and requires "fixtures ledger
-    unused", but R-CNT-10 enforces G-MOCK on the repo only from S7.2, and R-CRY-03 uses the
-    fixtures ledger until then. Followed R-CNT-10 (`mock.enforceOnRepo`). Fix: W13, R4. (M1, M7)
-15. **What a requirement's milestone means.** §0.6 says "the milestone that delivers it";
-    `requirements.yml` and ADR-0003 say "the milestone by whose close at least one scenario is
-    tagged". R-CNT-02, R-CNT-03, R-NFR-01 and R-NFR-02 are delivered over several milestones.
-    Followed ADR-0003, with the verifier's check (OD-6). Fix: W2, W16.
-16. **Milestones without exit criteria.** §8 gives none for M3 to M7 and MX, and M1's "every
-    Lighthouse budget" includes `/chain/`, which arrives in M4. Fix: W19, W20.
-17. **`requirements.yml` text predates v0.5.** It cites v0.4, and the summaries of R-ASC-08,
-    R-ASC-09, R-CNT-10 and R-CRY-16 don't match v0.5. G-TRACE reads only IDs and milestones, so
-    nothing breaks. Fix: R1 to R5.
-
-## Proposed spec changes
-
-Text for the owner's v0.6 `spec-change` PR. Line numbers are v0.5's. Quoted text is replaced
-by the text after the arrow.
-
-### `docs/whitepaper.md`
-
-| # | Where | Change |
-|---|---|---|
-| W1 | §0.3 (line 69) | "Every `R-*` ID MUST be covered by at least one Gherkin scenario tagged with it (gate G-TRACE)." → "Every `R-*` ID MUST be covered by at least one Gherkin scenario tagged with it by the close of its milestone in `requirements.yml` (gate G-TRACE, ADR-0003)." |
-| W2 | §0.6 item 1 (line 76) | "Each requirement records the milestone that delivers it" → "Each requirement records the milestone by whose close at least one scenario MUST be tagged with it. The verifier checks parts delivered later at each milestone (§6.6)" |
-| W3 | §2.1 P1 (line 140) | "No feature work starts until every gate runs and is proven to fail on bad input (G-SELF)." → "No feature work starts until every gate whose target exists runs and is proven to fail on bad input (G-SELF). G-CHAIN, G-MOCK and G-BENCH land with their targets, each with its self-test patch in the same slice." |
-| W4 | §2.3, third bullet (line 168) | After "Components read strings from it." add "This includes accessible labels, such as `aria-label`, and status words shown to visitors." |
-| W5 | R-CNT-03 (line 225) | 'a "Block" section showing:' → "a block section, headed from `site.yml`, showing:". 'and a "verify it yourself" command:' → "and a command for verifying it yourself, labelled from `site.yml`:" |
-| W6 | R-CNT-10 (line 241) | 'show a small "mock content" marker in the footer' → "show a small mock-content marker in the footer, worded in `site.yml`" |
-| W7 | R-CRY-08 (line 270) | 'The post page shows "amended N times" and lists' → "The post page shows how many times it was amended, worded in `site.yml`, and lists" |
-| W8 | R-CRY-13 (line 280) | 'shown as "unsigned"' → "shown as unsigned, worded in `site.yml`" |
-| W9 | R-CRY-14 (line 282) | "`/chain/` shows each block's status: none, pending, or confirmed (with the Bitcoin block height)." → "`/chain/` shows each block's status (none, pending, or confirmed with the Bitcoin block height), worded in `site.yml`. `/chain.json` keeps the values in §4.4.5." |
-| W10 | §4.2 (lines 429–445) | Under `gates/`, add `run.mjs`, `gauntlet/` (one manifest per gate), `scripts/` (gate scripts, gate-report, ratchet) and `tests/` (tests of the gate scripts). Under `scripts/`, drop "gate-report, ratchet". |
-| W11 | §4.4.4 (line 538) | '`aria-label="Fingerprint of block <height>, hash <first 16 hex>…"`' → "an `aria-label` from the fingerprint label in `site.yml`, filled in with the block height and the first 16 hex characters of the hash" |
-| W12 | §6.1 G-TRACE (line 598) | "Every R-ID in `requirements.yml` has at least one scenario tag. No unknown tags." → "Every R-ID whose milestone is in `trace.enforcedMilestones` has at least one scenario tag. No `@R-*` tag outside `requirements.yml`. Other tags, such as `@harness`, are allowed." |
-| W13 | §6.1 G-MOCK (line 607) | Pass condition → "A production build of the sample content under `tests/` has 0 mock items, 0 mock strings and doesn't use the fixtures ledger. From S7.2 (`mock.enforceOnRepo`), so does the repo's own production build." |
-| W14 | §6.3, third and fourth bullets (lines 626–627) | "every gate is a required check" → "the `gauntlet` check, which runs every gate and fails if any blocking gate fails, is required". After "are each limited to their own kind of change." add: "A `snapshot-update` PR changes snapshots and baselines and the code that causes them, but no owner-controlled file. A `spec-change` PR changes only `features/`, `docs/whitepaper.md`, `docs/requirements.yml`, `docs/plan.md`, `docs/adr/` and `SETUP.md`. A `gate-change` PR changes only `gates/`, `.github/`, `CODEOWNERS`, `CLAUDE.md`, `.claude/`, `docs/adr/`, `package.json` and the lockfile. A PR carries at most one of these labels." |
-| W15 | §6.4 (line 639) | "Edit block 1 in the production ledger" → "Edit block 1 in the ledger (the fixtures ledger from S2.5; a second patch for the production ledger from S7.2)". Add the rows "A production build that includes a `mock: true` post / G-MOCK" and "A busy loop that pushes the torus frame past 8 ms / G-BENCH", and the sentence "Every gate except G-SELF has at least one patch." |
-| W16 | §6.6 step 1 (line 673) | Append: "For each R-ID first tagged in an earlier milestone that this milestone extends (for example R-CNT-02's routes), check that the new parts have tagged scenarios." |
-| W17 | §7, "Content drift is caught" (line 753) | 'And the post page says "amended 1 time" with the note "fix typo"' → 'And the post page shows 1 amendment, worded from site.yml, with the note "fix typo"' |
-| W18 | §8 M0 (lines 838–842) | S0.2: "`docs/requirements.yml` from §3, plus the G-TRACE script." → "`gates/thresholds.json` and the G-TRACE script, which reads `docs/requirements.yml` (§0.6)." S0.5: drop "and header checks". S0.6: drop "`thresholds.json`,". |
-| W19 | §8 M0 exit and M1 (lines 848, 852, 857, 860) | M0 exit: "every G-SELF patch fails CI" → "every patch in `gates/selftest/` fails CI", and add "and the verifier's report is in `docs/qa/M0.md`". S1.1: "plus G-MOCK and G-HUMAN" → "plus G-MOCK (G-HUMAN is built in M0)". S1.6: "Redaction and G-REDACT" → "Redaction (G-REDACT is built in M0)". M1 exit: "every Lighthouse budget is met" → "every Lighthouse budget is met on the G-LH routes that exist". |
-| W20 | §8, M3 to M7 and MX | Add to §8's intro: "Every milestone's exit criteria also include: all of its features pass, the gauntlet is green, and the verifier's report is in `docs/qa/M<n>.md`." Then add exit criteria. M3: "G-BENCH passes, and the home, about and 404 pages meet their R-NFR-02 budgets." M4: "The verifier checks one inclusion proof by hand (§6.6), and `/verify/` accepts a post and rejects it with one byte changed." M5: "A signed block verifies in `chain:verify` and `/verify/`, and committed `.ots` fixtures show as pending and confirmed, with no network access in builds or tests." M6: "Searching for a word from a post finds it, the page shows the index's expected false-positive rate, and `/search/` meets its R-NFR-02 budget." M7: "G-MOCK passes on the repo's production build, the production ledger starts at genesis, and the owner has completed the S7.4 checklist." MX: "E1 to E6 pass in CI, the owner has recorded E7, and the graduation ADR is merged." |
-| W21 | Appendix B (line 1003) | "Its feature files are tagged with R-IDs and approved by the owner." → "Its feature files are tagged with R-IDs (or `@harness` for harness behavior) and approved by the owner." |
-
-### `docs/requirements.yml`
-
-| # | Where | Change |
-|---|---|---|
-| R1 | Lines 1 and 19 | "v0.4" → the whitepaper version this text was checked against (v0.6) |
-| R2 | R-ASC-08 summary | → "Each scene has a one-line monospace caption stating its math, with its text from site.yml." |
-| R3 | R-ASC-09 summary | → "Frame computation targets a median of 4 ms or less at 64×32 in the Node benchmark, CI fails above 8 ms, and the hero island is 12 KB gzipped or less." |
-| R4 | R-CNT-10 summary | Append: "G-MOCK is proven in M1 on sample content under tests/ and enforced on the repo's production build from S7.2." |
-| R5 | R-CRY-16 summary | "with a caption the owner may edit" → "with its caption from site.yml" |
+All 26 proposed changes were applied as written, checked against the v0.6 diff: W1 to W21 in
+`docs/whitepaper.md`, R1 to R5 in `docs/requirements.yml`, plus the version, date and
+changelog line. The full list, with the v0.5 text each change replaced, is in this file at
+commit `20f4d26`.
 
 ## Assumptions
 
@@ -844,11 +744,11 @@ Each assumption has its ADR, or the slice where its ADR will be written.
 - **Mutation score outside the five areas.** Code under `src/lib/` outside `crypto`, `chain`,
   `ec`, `ascii` and `bloom` uses the lower §6.1 score, 80 (ADR in S0.3b).
 - **The snapshot rule covers changes, not additions.** Changing or deleting a snapshot or
-  baseline needs the `snapshot-update` label; adding one doesn't. Otherwise every new page would
-  need its own `snapshot-update` PR, which §6.3 limits to snapshot changes (ADR in S0.3b).
-- **Label scopes** (§6.3 says only "their own kind of change"; Spec conflict 12). The allowed
-  paths are listed in S0.6a, and G-RATCHET enforces them (ADR in S0.6a). A `snapshot-update` PR may include the code
-  that causes the snapshot change, because otherwise no rendering change could ever merge.
+  baseline needs the `snapshot-update` label; adding one doesn't. Otherwise a PR that adds a page
+  with its feature file would need the label, and §6.3 bars owner-controlled files, feature
+  files included, from `snapshot-update` PRs (ADR in S0.3b).
+- **G-RATCHET enforces the §6.3 label scopes** (ADR in S0.6a). §6.1 names no gate for them, and
+  they guard the same thing: gates and thresholds changing by the back door.
 - **G-SELF runs more often than §6.1 requires:** on every PR labelled `gate-change` or changing
   `gates/`, and nightly (S0.8).
 - **G-LH and G-JS measure the routes that exist in `dist/`.** Their reports list the routes they
