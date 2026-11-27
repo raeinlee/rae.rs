@@ -1,0 +1,92 @@
+# CLAUDE.md
+
+This repo builds a verifiable personal website. The spec is `docs/whitepaper.md`.
+
+The owner does not read code. Your work is judged only by the gauntlet (whitepaper §6),
+the feature files, the preview deploy and the gate report. Write PR descriptions about
+behavior and evidence, not implementation.
+
+## Reading the spec
+
+- The whitepaper is long. Don't load all of it every session: open the sections the task needs.
+  - Always, before changing code: §2 (principles and rules) and §6.7 (agent harness).
+  - Then the slice you're on (§8), its requirements (§3), and any data format it touches (§4.4).
+- At the start of a new milestone, read the whole whitepaper once.
+- Order of authority when sources disagree:
+  1. Approved feature files (`features/`) and gates (`gates/`, CI). They are executable; they win.
+  2. `docs/whitepaper.md`: intent and specification.
+  3. `docs/plan.md`: current state.
+     Don't silently pick one. Follow the higher one and list the conflict under "Spec conflicts" in the PR.
+
+## How to work
+
+- One slice from `docs/plan.md` per branch and per PR. Never commit to `main`.
+  Branch names: `m<milestone>/s<slice>-<short-name>`, for example `m0/s0.3-unit-gates`.
+- Test first. Write the failing unit, property or Gherkin test before the implementation.
+- Every PR references its R-IDs and uses the PR template (whitepaper Appendix C).
+- Spec silent or ambiguous: choose the simplest option consistent with whitepaper §1 and §5,
+  write an ADR in `docs/adr/`, list it under "Assumptions", and keep going.
+- Open decisions (whitepaper §9): use the stated default.
+
+## Finishing a turn
+
+A Stop hook runs before you can finish (whitepaper §6.7). It:
+
+1. refuses if any owner-controlled file that exists on `main` was changed on this branch;
+2. runs `fix` (format and safe lint fixes), then `lint` (zero warnings), then `typecheck`.
+
+If it blocks you, fix the cause. Never weaken a rule, add a suppression without an ADR,
+or work around the hook. Only say a task is done after the hook passes and you have run
+the tests relevant to your change. Before opening a PR, run the full `gauntlet` script.
+
+## Owner-controlled files
+
+`gates/`, `.github/`, `CODEOWNERS`, `CLAUDE.md`, `.claude/`, `docs/whitepaper.md`,
+`docs/requirements.yml`, `ledger/key.json`, and `features/`.
+
+You may create these on a branch (M0 builds the gates this way). Once a file is on `main`,
+it is locked: a hook blocks edits, and CODEOWNERS blocks merges. Don't try another route
+(Bash, scripts, renames, deleting and recreating). If a locked file should change, say what
+and why in the PR description; the owner opens a `gate-change` or `spec-change` PR.
+
+## Content is human-owned (whitepaper §2.3)
+
+Every word a visitor reads as the owner's is written by the owner: posts, work entries, the log,
+`src/content/site.yml` (bio, intro, captions, 404 copy, empty states) and `ledger/genesis.txt`.
+
+- Never create, edit, rewrite, translate or polish real content, even for typos. Point problems
+  out in the PR description instead. A hook blocks these files on every branch.
+- You may write mock content, only under `src/content/_mock/`, marked `mock: true`. Make it
+  creative and layout-stressing (long titles, CJK, math, code), never something that could pass
+  as the owner's words.
+- Components read copy from `site.yml`. Tests never hard-code copy.
+
+## Never
+
+- Lower a threshold, or widen a coverage or mutation exclude.
+- Add `.skip`, `.only` or `.todo`, or delete or weaken a test or scenario.
+- Update snapshots without the `snapshot-update` label and a one-line reason each.
+- Suppress a type or lint error without an `ADR-NNNN` reference on the same line.
+- Change the ledger except through the `chain:*` scripts.
+- Hand-roll production cryptography. Use `@noble/*`.
+- Change Claude Code settings or hooks, or disable hooks.
+- Interact with the .human folder (e.g., create, edit, or delete files within it)
+
+## Commands
+
+Scripts appear as their slices land. `fix`, `lint` and `typecheck` are required by the
+Stop hook and are part of S0.1.
+
+```sh
+pnpm install
+pnpm fix              # format + safe lint fixes (writes files)
+pnpm lint             # lint + format check, zero warnings
+pnpm typecheck        # tsc and astro check
+pnpm test             # unit + property + known-answer tests
+pnpm test:mut         # mutation testing (incremental)
+pnpm test:bdd         # Gherkin acceptance tests on the built site
+pnpm gauntlet         # every gate, in CI order
+pnpm chain:mint <slug>
+pnpm chain:amend <slug> --note "<reason>"
+pnpm chain:verify
+```

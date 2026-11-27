@@ -1,0 +1,18 @@
+node_modules/
+dist/
+.astro/
+src/generated/
+coverage/
+reports/
+.stryker-tmp/
+playwright-report/
+test-results/
+.lighthouseci/
+.env
+.env.*
+
+# Claude Code: personal settings and the stop gate's pass cache
+.claude/settings.local.json
+.claude/.gate-pass
+
+.DS_Store
