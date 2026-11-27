@@ -1,4 +1,4 @@
-# Requirements: every R-ID in docs/whitepaper.md §3 (v0.4), one line each.
+# Requirements: every R-ID in docs/whitepaper.md §3 (v0.6), one line each.
 #
 # Total: 51 requirements (R-CNT 11, R-CRY 16, R-ASC 10, R-EXP 4, R-NFR 10).
 #
@@ -16,7 +16,7 @@
 # Per milestone: M1 19, M2 12, M3 11, M4 2, M5 2, M6 1, MX 4. No requirement belongs to M0.
 
 version: 1
-source: docs/whitepaper.md v0.4 §3
+source: docs/whitepaper.md v0.6 §3
 total: 51
 
 requirements:
@@ -59,7 +59,7 @@ requirements:
     milestone: M1
   - id: R-CNT-10
     title: "Mock content"
-    summary: "Dev and preview builds fall back to src/content/_mock/ and mark it in the footer; production builds fail on any mock content or a missing site.yml string."
+    summary: "Dev and preview builds fall back to src/content/_mock/ and mark it in the footer; production builds fail on any mock content or a missing site.yml string. G-MOCK is proven in M1 on sample content under tests/ and enforced on the repo's production build from S7.2."
     milestone: M1
   - id: R-CNT-11
     title: "Empty states"
@@ -129,7 +129,7 @@ requirements:
     milestone: M6
   - id: R-CRY-16
     title: "404 is 𝒪"
-    summary: "The 404 page shows the 𝔽ₚ field scene walking k·G until it reaches 𝒪, the point at infinity, with a caption the owner may edit."
+    summary: "The 404 page shows the 𝔽ₚ field scene walking k·G until it reaches 𝒪, the point at infinity, with its caption from site.yml."
     milestone: M3
 
   # 3.3 ASCII engine
@@ -163,11 +163,11 @@ requirements:
     milestone: M3
   - id: R-ASC-08
     title: "Caption"
-    summary: "Each scene has a one-line monospace caption stating its math."
+    summary: "Each scene has a one-line monospace caption stating its math, with its text from site.yml."
     milestone: M3
   - id: R-ASC-09
     title: "Performance"
-    summary: "Frame computation has a median of 4 ms or less at 64×32 in the Node benchmark, and the hero island is 12 KB gzipped or less."
+    summary: "Frame computation targets a median of 4 ms or less at 64×32 in the Node benchmark, CI fails above 8 ms, and the hero island is 12 KB gzipped or less."
     milestone: M3
   - id: R-ASC-10
     title: "Toy-curve correctness"
