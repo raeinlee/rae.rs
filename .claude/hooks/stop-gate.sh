@@ -2,7 +2,7 @@
 # Stop / SubagentStop gate. Owner-controlled (whitepaper §6.7).
 #
 # An agent may not finish its turn while the code is red. Before every stop:
-#   1. No locked owner-controlled file (one that exists on main) may be changed on this branch.
+#   1. No locked owner-controlled file (one that exists on master) may be changed on this branch.
 #   2. `fix`       formats and applies safe lint fixes (writes files).
 #   3. `lint`      checks lint and formatting, zero warnings (no writes).
 #   4. `typecheck` checks types.
@@ -23,7 +23,7 @@ if [ "${CLAUDE_HARNESS_UNLOCK:-0}" != "1" ]; then
   touched="$(changed_locked_paths)"
   if [ -n "$touched" ]; then
     {
-      echo "Not done: these owner-controlled files are locked on main but were changed on this branch:"
+      echo "Not done: these owner-controlled files are locked on $(base_branch) but were changed on this branch:"
       printf '%s\n' "$touched" | sed 's/^/  - /'
       echo "Revert them. If a gate or the spec should change, say so in the PR description"
       echo "and the owner will open a gate-change or spec-change PR (whitepaper §2.4)."

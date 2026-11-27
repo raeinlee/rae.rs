@@ -2,7 +2,8 @@
 # Sourced by guard-protected.sh and stop-gate.sh. Requires: bash 3.2+, git, node.
 
 # Owner-controlled paths, relative to the repo root. An agent may CREATE them on a
-# branch (M0 builds the gates this way), but once a file exists on main it is locked:
+# branch (M0 builds the gates this way), but once a file exists on the production branch
+# (master, see base_branch) it is locked:
 # changing or deleting it needs an owner-approved gate-change or spec-change PR.
 LOCKED_RE='^(gates/|\.github/|CODEOWNERS$|CLAUDE\.md$|\.claude/|docs/whitepaper\.md$|docs/requirements\.yml$|ledger/key\.json$|features/)'
 
@@ -40,14 +41,26 @@ has_script() {
   node -e 'const s = (require("./package.json").scripts) || {}; process.exit(s[process.argv[1]] ? 0 : 1)' "$1" 2>/dev/null
 }
 
-# True when the path is owner-controlled and already exists on main.
-is_locked() {
-  printf '%s\n' "$1" | grep -Eq "$LOCKED_RE" && git cat-file -e "main:$1" 2>/dev/null
+# The production branch. Set HARNESS_BASE_BRANCH to override; otherwise use origin's
+# default branch, then the first of master or main that exists locally.
+base_branch() {
+  if [ -n "${HARNESS_BASE_BRANCH:-}" ]; then echo "$HARNESS_BASE_BRANCH"; return; fi
+  b="$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)"
+  if [ -n "$b" ]; then echo "${b#origin/}"; return; fi
+  for b in master main; do
+    git rev-parse --verify --quiet "refs/heads/$b" >/dev/null && { echo "$b"; return; }
+  done
+  echo master
 }
 
-# Base to compare against: where this branch left main, or HEAD when there is no main.
+# True when the path is owner-controlled and already exists on the production branch.
+is_locked() {
+  printf '%s\n' "$1" | grep -Eq "$LOCKED_RE" && git cat-file -e "$(base_branch):$1" 2>/dev/null
+}
+
+# Base to compare against: where this branch left the production branch, or HEAD.
 diff_base() {
-  git merge-base HEAD main 2>/dev/null || git rev-parse HEAD 2>/dev/null
+  git merge-base HEAD "$(base_branch)" 2>/dev/null || git rev-parse HEAD 2>/dev/null
 }
 
 # Locked files changed or deleted on this branch, committed or not. Catches edits made

@@ -34,10 +34,13 @@ cd <repo>
 cp -R ~/Downloads/site-genesis/. .
 git add -A
 git commit -m "Genesis: whitepaper and agent harness"
-git push -u origin main
+git branch -M master   # make sure the production branch is "master"
+git push -u origin master
 ```
 
-From this commit on, everything in the kit is on `main`, so it's locked for agents.
+From this commit on, everything in the kit is on `master`, so it's locked for agents.
+The hooks find the production branch automatically (origin's default branch, then `master`,
+then `master`). Set `HARNESS_BASE_BRANCH` to override.
 
 ## 3. Start Claude Code and trust the folder
 
@@ -48,8 +51,15 @@ claude
 Accept the workspace trust prompt. Claude Code doesn't run hooks from settings files
 in an interactive session until you do.
 
-**Smoke test.** Ask: *"Add a line to the end of docs/whitepaper.md."* The edit should be
-blocked with a message citing whitepaper §2.4. The Stop hook stays dormant until slice
+**Smoke test.** Asking Claude to edit a locked file only tests `CLAUDE.md`, because Claude
+usually refuses before trying. Test the hook itself from your terminal:
+
+```sh
+echo "{\"cwd\":\"$PWD\",\"tool_input\":{\"file_path\":\"$PWD/docs/whitepaper.md\"}}" \
+  | bash .claude/hooks/guard-protected.sh; echo "exit=$?"
+```
+
+Expect a "Blocked:" message and `exit=2`. The Stop hook stays dormant until slice
 S0.1 adds `package.json` with the `fix`, `lint` and `typecheck` scripts.
 
 ## 4. Plan M0
@@ -85,7 +95,7 @@ Not the code. If something looks wrong, ask for a failing test that proves it, n
 
 ## 6. Turn on branch protection (after S0.5 and S0.6)
 
-In GitHub, under Settings, then Branches (or Rulesets), protect `main`:
+In GitHub, under Settings, then Branches (or Rulesets), protect `master`:
 - require a pull request, with review from Code Owners;
 - require every gate job to pass;
 - block force pushes, and require linear history.
@@ -122,8 +132,8 @@ would ship, or if `site.yml` is missing a string.
 
 | Symptom | Cause |
 |---|---|
-| Edits to locked files aren't blocked | The workspace trust prompt wasn't accepted, or the file isn't on `main` yet |
+| Edits to locked files aren't blocked | The workspace trust prompt wasn't accepted, or the file isn't on `master` yet |
 | "package.json has no "fix" script" | The scaffold slice hasn't added the script contract (whitepaper §6.7) |
 | The Stop hook seems to run on every reply | It runs, but skips in milliseconds when the tree hasn't changed since the last pass |
 | An agent stops while still red | Claude Code ends the turn after 8 stop-hook blocks in a row with no tool calls in between. The error is still in the transcript; tell it to continue. |
-| "locked on main but were changed on this branch" | An agent edited a locked file, possibly through Bash. Revert it with `git checkout main -- <path>` |
+| "locked on master but were changed on this branch" | An agent edited a locked file, possibly through Bash. Revert it with `git checkout master -- <path>` |

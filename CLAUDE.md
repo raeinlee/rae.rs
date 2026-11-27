@@ -20,7 +20,7 @@ behavior and evidence, not implementation.
 
 ## How to work
 
-- One slice from `docs/plan.md` per branch and per PR. Never commit to `main`.
+- One slice from `docs/plan.md` per branch and per PR. Never commit to `master`.
   Branch names: `m<milestone>/s<slice>-<short-name>`, for example `m0/s0.3-unit-gates`.
 - Test first. Write the failing unit, property or Gherkin test before the implementation.
 - Every PR references its R-IDs and uses the PR template (whitepaper Appendix C).
@@ -32,7 +32,7 @@ behavior and evidence, not implementation.
 
 A Stop hook runs before you can finish (whitepaper §6.7). It:
 
-1. refuses if any owner-controlled file that exists on `main` was changed on this branch;
+1. refuses if any owner-controlled file that exists on `master` was changed on this branch;
 2. runs `fix` (format and safe lint fixes), then `lint` (zero warnings), then `typecheck`.
 
 If it blocks you, fix the cause. Never weaken a rule, add a suppression without an ADR,
@@ -44,7 +44,7 @@ the tests relevant to your change. Before opening a PR, run the full `gauntlet` 
 `gates/`, `.github/`, `CODEOWNERS`, `CLAUDE.md`, `.claude/`, `docs/whitepaper.md`,
 `docs/requirements.yml`, `ledger/key.json`, and `features/`.
 
-You may create these on a branch (M0 builds the gates this way). Once a file is on `main`,
+You may create these on a branch (M0 builds the gates this way). Once a file is on `master`,
 it is locked: a hook blocks edits, and CODEOWNERS blocks merges. Don't try another route
 (Bash, scripts, renames, deleting and recreating). If a locked file should change, say what
 and why in the PR description; the owner opens a `gate-change` or `spec-change` PR.

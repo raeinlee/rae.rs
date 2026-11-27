@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PreToolUse guard for Edit, Write and NotebookEdit. Owner-controlled (whitepaper §2.4, §6.7).
-# Blocks edits to locked owner-controlled files (those already on main) before they happen. Exit 2 blocks the tool call,
+# Blocks edits to locked owner-controlled files (those already on master) before they happen. Exit 2 blocks the tool call,
 # and stderr tells Claude why. Edits made through Bash are caught later by stop-gate.sh and CI.
 set -uo pipefail
 
@@ -44,8 +44,8 @@ fi
 
 if is_locked "$REL"; then
   case "$REL" in
-    features/*) block "$REL is an accepted feature file (it is on main). Behavior changes need a spec-change PR approved by the owner (whitepaper §2.4)." ;;
-    *) block "$REL is owner-controlled and locked on main (whitepaper §2.4). Describe the change you need in the PR description instead." ;;
+    features/*) block "$REL is an accepted feature file (it is on $(base_branch)). Behavior changes need a spec-change PR approved by the owner (whitepaper §2.4)." ;;
+    *) block "$REL is owner-controlled and locked on $(base_branch) (whitepaper §2.4). Describe the change you need in the PR description instead." ;;
   esac
 fi
 
