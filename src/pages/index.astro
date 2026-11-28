@@ -8,7 +8,4 @@ import { loadSite } from '../lib/content/site.ts';
 const { home } = loadSite();
 ---
 
-<Page title={home.title}>
-  <h1>{home.heading}</h1>
-  <p>{home.intro}</p>
-</Page>
+<Page title={home.title} />
