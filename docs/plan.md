@@ -22,7 +22,7 @@ The owner approved these after the M0 plan audit, and whitepaper v0.6 adopted al
 
 | Slice | Branch | Gates | Status |
 |---|---|---|---|
-| S0.1 Scaffold, script contract, CI | `m0/s0.1-scaffold` | G-TYPE, G-LINT | planned |
+| S0.1 Scaffold, script contract, CI | `m0/s0.1-scaffold` | G-TYPE, G-LINT | in review (PR #2) |
 | S0.2a Traceability and thresholds | `m0/s0.2a-trace` | G-TRACE | planned |
 | S0.2b Source scanners | `m0/s0.2b-source-scanners` | G-CODESIZE, G-SUPPRESS | planned |
 | S0.3a Sample library, unit, known-answer and coverage tests | `m0/s0.3a-unit-gates` | G-UNIT, G-KAT, G-COV | planned |
@@ -126,9 +126,12 @@ M0 closes when every row in both tables holds.
     - Permissions: read contents, read actions (the ratchet reads `master`'s artifacts, S0.6a) and
       read pull requests. The job gets the workflow's token.
     - One job, `gauntlet`, with full history: Node and pnpm at the versions pinned in
-      `package.json`; a cache for `.cache/` (Stryker's incremental file, Playwright browsers,
-      tool downloads), restored from the branch, then from `master`; `pnpm gauntlet`; then upload
-      `reports/` whether it passed or failed.
+      `package.json`; two caches under `.cache/`: tool downloads such as Playwright browsers
+      (`.cache/tools/`, keyed by the lockfile and `gates/`) and incremental state such as
+      Stryker's file (`.cache/state/`, restored from the branch, then from `master`); the
+      runner, `node gates/run.mjs`, called directly because `package.json` is not
+      owner-controlled (`pnpm gauntlet` runs the same command; ADR-0002); then upload `reports/`
+      whether it passed or failed.
     - Gates read the PR's labels and description from the event file GitHub provides.
     - Tools (Playwright browsers, gitleaks) are installed by gate commands, so no later slice
       needs a workflow step.
