@@ -24,8 +24,8 @@ The owner approved these after the M0 plan audit, and whitepaper v0.6 adopted al
 |---|---|---|---|
 | S0.1 Scaffold, script contract, CI | `m0/s0.1-scaffold` | G-TYPE, G-LINT | done (PR #2) |
 | S0.2a Traceability and thresholds | `m0/s0.2a-trace` | G-TRACE | done (PR #4) |
-| S0.2b Source scanners | `m0/s0.2b-source-scanners` | G-CODESIZE, G-SUPPRESS | in review (PR #5) |
-| S0.3a Sample library, unit, known-answer and coverage tests | `m0/s0.3a-unit-gates` | G-UNIT, G-KAT, G-COV | planned |
+| S0.2b Source scanners | `m0/s0.2b-source-scanners` | G-CODESIZE, G-SUPPRESS | done (PR #5) |
+| S0.3a Sample library, unit, known-answer and coverage tests | `m0/s0.3a-unit-gates` | G-UNIT, G-KAT, G-COV | in review |
 | S0.3b Mutation and golden tests | `m0/s0.3b-mutation-golden` | G-MUT, G-GOLD | planned |
 | S0.4a Acceptance and no-JS on hello world | `m0/s0.4a-acceptance` | G-BDD, G-NOJS | planned |
 | S0.4b Accessibility and visual regression | `m0/s0.4b-a11y-visual` | G-A11Y, G-VIS | planned |
@@ -736,7 +736,7 @@ Each assumption has its ADR, or the slice where its ADR will be written.
   gate there without touching a locked file. The strict TS flags, Biome rules, coverage scope
   and browser list live in `gates/` or are checked against it (ADR-0002, S0.1).
 - **ADR-0001 pre-approves every §4.1 dependency** (P9, G-DEPS). Anything else needs its own ADR.
-- **The sample library is hex, SHA-256, a proof-of-work check and a bit grid** (ADR in S0.3a),
+- **The sample library is hex, SHA-256, a proof-of-work check and a bit grid** (ADR-0006),
   not hex alone. This gives three §6.4 patches a real target in M0, and M2 reuses the code
   instead of throwing it away.
 - **M0 has 18 slices.** §8's S0.2, S0.3, S0.4, S0.5, S0.6 and S0.9 are split, and S0.11 is
@@ -756,9 +756,9 @@ Each assumption has its ADR, or the slice where its ADR will be written.
 - **G-CODESIZE measures what the spec leaves open as follows** (ADR-0005): physical lines; every
   function with a body, nested ones included; and `src/lib/` holds only JavaScript, TypeScript
   and JSON, so a file the gate can't measure fails it.
-- **G-COV's "whole repo" means the TypeScript under `src/`, `scripts/` and `gates/scripts/`**,
-  excluding tests, config and generated files. It is fixed in S0.3a, because excludes may never
-  widen later.
+- **G-COV's "whole repo" means the TypeScript and JavaScript under `src/`, `scripts/` and
+  `gates/scripts/`**, excluding type declarations, tests, config and generated files (ADR-0006).
+  It is fixed in S0.3a, because excludes may never widen later.
 - **Mutation score outside the five areas.** Code under `src/lib/` outside `crypto`, `chain`,
   `ec`, `ascii` and `bloom` uses the lower §6.1 score, 80 (ADR in S0.3b).
 - **The snapshot rule covers changes, not additions.** Changing or deleting a snapshot or

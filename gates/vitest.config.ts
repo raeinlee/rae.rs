@@ -20,6 +20,10 @@ export default defineConfig({
     // Every test file: fast-check's case count comes from gates/thresholds.json, and each
     // property's run count is recorded for G-UNIT.
     setupFiles: ['gates/vitest/property-setup.ts'],
+    // Gate tests start git and Node processes. Vitest's 5 s default made them time out on a
+    // loaded machine; 30 s only stops a test that hangs (ADR-0006).
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
     projects: [
       {
         extends: true,
