@@ -1,0 +1,12 @@
+{
+  "id": "G-NOJS",
+  "title": "Works without JS",
+  "order": 180,
+  "blocking": true,
+  "profiles": ["pr"],
+  "run": [
+    "pnpm build",
+    "pnpm exec node gates/scripts/playwright-gate.ts install",
+    "pnpm exec node gates/scripts/playwright-gate.ts nojs"
+  ]
+}

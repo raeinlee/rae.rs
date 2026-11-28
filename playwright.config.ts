@@ -5,13 +5,13 @@
 import { defineConfig, devices } from '@playwright/test';
 import { defineBddConfig } from 'playwright-bdd';
 
-const PORT = 4321;
+// Not Astro's default 4321, which a developer's own preview server may hold. SITE_PORT overrides.
+const PORT = Number(process.env.SITE_PORT) || 4399;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
 const bddTestDir = defineBddConfig({
   features: 'features/**/*.feature',
   steps: 'tests/bdd/steps/**/*.ts',
-  importTestFrom: 'tests/bdd/steps/fixtures.ts',
   outputDir: '.features-gen',
   missingSteps: 'fail-on-gen',
 });
@@ -31,7 +31,10 @@ export default defineConfig({
   // Serves dist/ like the host: unknown addresses get 404.html with status 404. S0.9a switches
   // this to wrangler dev with the deploy config.
   webServer: {
-    command: `pnpm exec astro preview --host 127.0.0.1 --port ${PORT}`,
+    // The same pinned Node that runs Playwright, with no wrapper, so stopping it stops the server.
+    // --ignore-lock: Astro 7 refuses a second preview server per project; another one, such as a
+    // developer's background server, must not block the tests or stand in for them.
+    command: `${JSON.stringify(process.execPath)} node_modules/astro/bin/astro.mjs preview --ignore-lock --host 127.0.0.1 --port ${PORT}`,
     url: BASE_URL,
     reuseExistingServer: false,
     timeout: 60_000,
