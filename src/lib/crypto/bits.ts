@@ -14,7 +14,8 @@ export function bitAt(bytes: Uint8Array, index: number): boolean {
   if (!Number.isInteger(index) || index < 0 || index >= bytes.length * 8) {
     throw new RangeError(`bit ${index} is outside ${bytes.length} bytes`);
   }
-  return (((bytes[index >> 3] ?? 0) >> (7 - (index & 7))) & 1) === 1;
+  const byte = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint8(index >> 3);
+  return ((byte >> (7 - (index & 7))) & 1) === 1;
 }
 
 /** The 32-byte hash as 16 rows of 16 cells, joined by line breaks, with none after the last. */

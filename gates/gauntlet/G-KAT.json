@@ -1,0 +1,8 @@
+{
+  "id": "G-KAT",
+  "title": "Known-answer tests",
+  "order": 60,
+  "blocking": true,
+  "profiles": ["pr"],
+  "run": ["pnpm exec node gates/scripts/vitest-gate.ts kat"]
+}

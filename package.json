@@ -18,6 +18,7 @@
     "lint": "biome check --error-on-warnings .",
     "typecheck": "astro check && tsc --noEmit",
     "test": "vitest run",
+    "test:fast": "vitest run --project unit --project kat --changed",
     "gauntlet": "node gates/run.mjs"
   },
   "dependencies": {
