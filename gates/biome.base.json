@@ -6,7 +6,15 @@
     "useIgnoreFile": true
   },
   "files": {
-    "ignoreUnknown": true
+    "ignoreUnknown": true,
+    "includes": [
+      "**",
+      "!**/*.{md,mdx,yml,yaml}",
+      "!!.claude",
+      "!!.human",
+      "!!ledger",
+      "!!src/content"
+    ]
   },
   "formatter": {
     "enabled": true,
