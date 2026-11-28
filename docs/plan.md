@@ -24,7 +24,7 @@ The owner approved these after the M0 plan audit, and whitepaper v0.6 adopted al
 |---|---|---|---|
 | S0.1 Scaffold, script contract, CI | `m0/s0.1-scaffold` | G-TYPE, G-LINT | done (PR #2) |
 | S0.2a Traceability and thresholds | `m0/s0.2a-trace` | G-TRACE | done (PR #4) |
-| S0.2b Source scanners | `m0/s0.2b-source-scanners` | G-CODESIZE, G-SUPPRESS | in progress |
+| S0.2b Source scanners | `m0/s0.2b-source-scanners` | G-CODESIZE, G-SUPPRESS | in review (PR #5) |
 | S0.3a Sample library, unit, known-answer and coverage tests | `m0/s0.3a-unit-gates` | G-UNIT, G-KAT, G-COV | planned |
 | S0.3b Mutation and golden tests | `m0/s0.3b-mutation-golden` | G-MUT, G-GOLD | planned |
 | S0.4a Acceptance and no-JS on hello world | `m0/s0.4a-acceptance` | G-BDD, G-NOJS | planned |
