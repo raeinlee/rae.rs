@@ -292,15 +292,24 @@ describe('browserGate, in process', () => {
     });
   });
 
-  it('G-VIS: fails on missing baselines and copies the new ones into reports/ for committing', () => {
-    const png = 'tests/e2e/visual.spec.ts-snapshots/index-light-375-e2e-chromium-linux.png';
-    const s = setup(DIST, { rows: (root) => everywhere(root, []), writes: { [png]: 'image' } });
+  it('G-VIS: fails on missing baselines, counts them, and copies them into reports/ for committing', () => {
+    const dir = 'tests/e2e/visual.spec.ts-snapshots';
+    const pngs = [
+      `${dir}/index-light-375-e2e-chromium-linux.png`,
+      `${dir}/index-dark-375-e2e-webkit-linux.png`,
+    ];
+    const s = setup(DIST, {
+      rows: (root) => everywhere(root, []),
+      writes: { [pngs[0] ?? '']: 'one', [pngs[1] ?? '']: 'two' },
+    });
     expect(browserGate('visual', s.io)).toBe(1);
+    const listed = [...pngs].sort().join(', ');
     expect(s.result().problems).toEqual([
-      `1 baseline(s) didn't exist. Playwright wrote them; download ${NEW_BASELINES_DIR}/ from this run's report and commit them: ${png}`,
+      `2 baseline(s) didn't exist. Playwright wrote them; download ${NEW_BASELINES_DIR}/ from this run's report and commit them: ${listed}`,
     ]);
-    expect(readFileSync(join(s.root, NEW_BASELINES_DIR, png), 'utf8')).toBe('image');
-    expect(s.result().value).toMatch(/1 baseline\(s\) missing$/);
+    expect(s.result().metrics.newBaselines).toBe(2);
+    expect(s.result().value).toMatch(/2 baseline\(s\) missing$/);
+    expect(readFileSync(join(s.root, NEW_BASELINES_DIR, pngs[1] ?? ''), 'utf8')).toBe('two');
   });
 
   it('G-VIS: says when screenshots do not match', () => {

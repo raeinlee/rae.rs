@@ -245,9 +245,14 @@ function a11y(io: BrowserIo): Outcome {
   };
 }
 
+/** Copies the baselines Playwright wrote into reports/, for committing, and returns their paths. */
 function keepNewBaselines(io: BrowserIo): string[] {
   const created = newBaselines(io.root);
   for (const file of created) cpSync(join(io.root, file), join(io.root, NEW_BASELINES_DIR, file));
+  return created;
+}
+
+function missingProblem(created: string[]): string[] {
   if (created.length === 0) return [];
   return [
     `${created.length} baseline(s) didn't exist. Playwright wrote them; download ${NEW_BASELINES_DIR}/ from this run's report and commit them: ${created.join(', ')}`,
@@ -272,8 +277,11 @@ function visual(io: BrowserIo): Outcome {
   const created = keepNewBaselines(io);
   const titles = cases.map((c) => c.title);
   const problems = report
-    ? [...created, ...(created.length > 0 ? [] : runProblems(status, report, titles))]
-    : [`Playwright wrote no JSON report (exit code ${status}).`, ...created];
+    ? [
+        ...missingProblem(created),
+        ...(created.length > 0 ? [] : runProblems(status, report, titles)),
+      ]
+    : [`Playwright wrote no JSON report (exit code ${status}).`, ...missingProblem(created)];
   const metrics = {
     pages,
     screenshots: cases.length * ENGINES.length,
