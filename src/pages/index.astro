@@ -9,11 +9,6 @@ const { home } = loadSite();
 ---
 
 <Page title={home.title}>
-  <script is:inline define:vars={{ heading: home.heading, intro: home.intro }}>
-    const h1 = document.createElement('h1');
-    h1.textContent = heading;
-    const p = document.createElement('p');
-    p.textContent = intro;
-    document.currentScript.after(h1, p);
-  </script>
+  <h1>{home.heading}</h1>
+  <p>{home.intro}</p>
 </Page>
