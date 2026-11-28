@@ -1,0 +1,17 @@
+// G-LINT (ADR-0002): tests that never run. Biome's noSkippedTests covers .skip, .fixme and
+// x-prefixed tests; this covers what it misses: .todo, and Vitest's conditional skipIf and runIf.
+`$test.$modifier($args)` as $call where {
+  $test <: or {
+    `test`,
+    `it`,
+    `describe`,
+    `suite`,
+    `bench`
+  },
+  $modifier <: or {
+    `todo`,
+    `skipIf`,
+    `runIf`
+  },
+  register_diagnostic(span=$call, message="Tests must run: .todo, .skipIf and .runIf are not allowed (whitepaper §2.4).")
+}

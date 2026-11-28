@@ -16,3 +16,6 @@ test-results/
 .claude/.gate-pass
 
 .DS_Store
+
+# Tool downloads and incremental state, cached by CI (ADR-0002)
+.cache/

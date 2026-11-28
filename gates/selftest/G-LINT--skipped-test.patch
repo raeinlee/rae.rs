@@ -1,0 +1,14 @@
+Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-LINT.
+Adds a test marked .skip.
+
+diff --git a/tests/selftest/skipped.test.ts b/tests/selftest/skipped.test.ts
+new file mode 100644
+index 0000000..5ccca25
+--- /dev/null
++++ b/tests/selftest/skipped.test.ts
+@@ -0,0 +1,5 @@
++import { expect, test } from 'vitest';
++
++test.skip('a test that never runs', () => {
++  expect(1 + 1).toBe(3);
++});

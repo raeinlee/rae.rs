@@ -1,0 +1,8 @@
+{
+  "id": "G-LINT",
+  "title": "Lint and format",
+  "order": 20,
+  "blocking": true,
+  "profiles": ["pr"],
+  "run": ["pnpm exec biome ci --error-on-warnings .", "pnpm exec node gates/scripts/pins.ts biome"]
+}
