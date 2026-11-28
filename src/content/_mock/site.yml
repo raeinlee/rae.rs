@@ -1,0 +1,17 @@
+# Mock site copy (whitepaper §2.3, R-CNT-10). Placeholder text that exercises the layout; none of
+# it is the owner's writing. The owner's real copy goes in src/content/site.yml.
+mock: true
+lang: en
+
+home:
+  title: "Mock ledger — a placeholder page for block zero"
+  heading: "Hello, block zero: nothing has been mined here yet, and this sentence is long on purpose"
+  intro: "Scaffolding text for testing the layout. 这里还没有真正的内容。 Σ placeholders = ∞, and every word on this page will be replaced."
+
+notFound:
+  title: "Mock ledger — no block at this address"
+  heading: "This block was never mined"
+  body: "Nothing lives at this address. ノードが見つかりません — try the first block instead."
+
+footer:
+  mockMarker: "Mock content: these words are placeholders, not the owner's."

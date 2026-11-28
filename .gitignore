@@ -19,3 +19,6 @@ test-results/
 
 # Tool downloads and incremental state, cached by CI (ADR-0002)
 .cache/
+
+# playwright-bdd generates test files from features/ here
+.features-gen/
