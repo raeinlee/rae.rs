@@ -16,23 +16,15 @@ interface Vector {
   digest: string;
 }
 
-/** Parses a CAVP .rsp file: blocks of "Len = …", "Msg = …" and "MD = …" lines. */
+/** One vector: "Len = …", "Msg = …" and "MD = …" on consecutive lines. */
+const VECTOR = /^Len = (\d+)\r?\nMsg = ([0-9a-f]+)\r?\nMD = ([0-9a-f]{64})\r?$/gm;
+
+/** Parses a CAVP .rsp file. A zero-length message is written as "Msg = 00". */
 function parseRsp(text: string): Vector[] {
-  const vectors: Vector[] = [];
-  let bits: number | undefined;
-  let message: string | undefined;
-  for (const line of text.split(/\r?\n/)) {
-    const [, key, value] = /^(Len|Msg|MD) = ([0-9a-f]*)$/.exec(line.trim()) ?? [];
-    if (key === 'Len') bits = Number(value);
-    if (key === 'Msg') message = value;
-    if (key === 'MD' && bits !== undefined && message !== undefined && value !== undefined) {
-      // A zero-length message is written as "Msg = 00".
-      vectors.push({ bits, message: bits === 0 ? '' : message, digest: value });
-      bits = undefined;
-      message = undefined;
-    }
-  }
-  return vectors;
+  return [...text.matchAll(VECTOR)].map(([, len, message, digest]) => {
+    const bits = Number(len);
+    return { bits, message: bits === 0 ? '' : (message ?? ''), digest: digest ?? '' };
+  });
 }
 
 const vectors = parseRsp(
