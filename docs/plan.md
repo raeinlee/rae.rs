@@ -41,7 +41,8 @@ The owner approved these after the M0 plan audit, and whitepaper v0.6 adopted al
 | S0.10 Agent harness guidance | `m0/s0.10-harness-guidance` | none | planned |
 | S0.11 M0 QA run | `m0/s0.11-qa` | none | planned |
 
-Slices run in this order. Each is one branch and one PR (P7, CLAUDE.md). §8's S0.2 to S0.6 and
+Slices run in this order. Each is one branch and one PR (P7, CLAUDE.md). From S0.3a on, agent
+sessions build them in review batches of stacked PRs (`docs/batches.md`). §8's S0.2 to S0.6 and
 S0.9 are split so each PR stays near P7's 400-line target (see Assumptions). Sizes are
 estimates: a slice that grows past the target is split again before its PR opens.
 
