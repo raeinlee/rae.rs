@@ -23,8 +23,8 @@ The owner approved these after the M0 plan audit, and whitepaper v0.6 adopted al
 | Slice | Branch | Gates | Status |
 |---|---|---|---|
 | S0.1 Scaffold, script contract, CI | `m0/s0.1-scaffold` | G-TYPE, G-LINT | done (PR #2) |
-| S0.2a Traceability and thresholds | `m0/s0.2a-trace` | G-TRACE | in review (PR #4) |
-| S0.2b Source scanners | `m0/s0.2b-source-scanners` | G-CODESIZE, G-SUPPRESS | planned |
+| S0.2a Traceability and thresholds | `m0/s0.2a-trace` | G-TRACE | done (PR #4) |
+| S0.2b Source scanners | `m0/s0.2b-source-scanners` | G-CODESIZE, G-SUPPRESS | in review (PR #5) |
 | S0.3a Sample library, unit, known-answer and coverage tests | `m0/s0.3a-unit-gates` | G-UNIT, G-KAT, G-COV | planned |
 | S0.3b Mutation and golden tests | `m0/s0.3b-mutation-golden` | G-MUT, G-GOLD | planned |
 | S0.4a Acceptance and no-JS on hello world | `m0/s0.4a-acceptance` | G-BDD, G-NOJS | planned |
@@ -41,7 +41,8 @@ The owner approved these after the M0 plan audit, and whitepaper v0.6 adopted al
 | S0.10 Agent harness guidance | `m0/s0.10-harness-guidance` | none | planned |
 | S0.11 M0 QA run | `m0/s0.11-qa` | none | planned |
 
-Slices run in this order. Each is one branch and one PR (P7, CLAUDE.md). §8's S0.2 to S0.6 and
+Slices run in this order. Each is one branch and one PR (P7, CLAUDE.md). From S0.3a on, agent
+sessions build them in review batches of stacked PRs (`docs/batches.md`). §8's S0.2 to S0.6 and
 S0.9 are split so each PR stays near P7's 400-line target (see Assumptions). Sizes are
 estimates: a slice that grows past the target is split again before its PR opens.
 
@@ -50,7 +51,7 @@ estimates: a slice that grows past the target is split again before its PR opens
 | Exit criterion | Met by | Evidence |
 |---|---|---|
 | CI is green on hello world | Every slice ends green; the hello-world page lands in S0.4a | The `gauntlet` check on each PR |
-| Every patch in `gates/selftest/` fails CI | Each gate's slice ships its patch; G-SELF runs them all from S0.8 | G-SELF in the S0.9b gate report: 25 of 25 patches caught |
+| Every patch in `gates/selftest/` fails CI | Each gate's slice ships its patch; G-SELF runs them all from S0.8 | G-SELF in the S0.9b gate report: 26 of 26 patches caught |
 | The Stop hook blocks a deliberate type error and a deliberate lint error | S0.1 (hook output in the PR), S0.10 (scenarios) | The S0.1 PR and the S0.10 scenarios |
 | The owner has received the first gate report with a preview link | S0.7 (report), S0.9a (preview) | The gate report comment on the S0.9a PR |
 | The verifier's QA report is in `docs/qa/M0.md` (§8 intro, Appendix B) | S0.11 | The file, with a result for each §6.6 step |
@@ -190,7 +191,8 @@ M0 closes when every row in both tables holds.
     TypeScript parser) and `gates/scripts/suppress.ts`, with tests in `gates/tests/`.
   - Manifests for both gates.
 - **Feature files:** none.
-- **Self-test patches:** G-SUPPRESS: add `@ts-ignore` without an ADR reference (§6.4).
+- **Self-test patches:** G-SUPPRESS: add `@ts-ignore` without an ADR reference (§6.4), and the
+  `@ts-expect-error` form the Stop hook's `pnpm fix` turns it into (stand-in, ADR-0005).
   G-CODESIZE: add a 41-line function under `src/lib/` (stand-in).
 - **Exit criteria:**
   - G-CODESIZE reads its limits from `thresholds.json`: a test that lowers a limit in a copy of
@@ -462,7 +464,7 @@ M0 closes when every row in both tables holds.
     external-link report, which never blocks.
 - **Feature files:** none.
 - **Exit criteria:**
-  - This PR's gate report shows G-SELF passing: all 23 patches present at this point make their
+  - This PR's gate report shows G-SELF passing: all 24 patches present at this point make their
     gates fail.
   - A test shows G-SELF fails, naming the gate, when a gate has no patch.
   - `pnpm gauntlet:nightly` passes locally, with its output in the PR.
@@ -547,7 +549,7 @@ M0 closes when every row in both tables holds.
   fingerprint `Math.random()` patch).
 - **Exit criteria:**
   - G-REPRO passes, and its patch makes it fail.
-  - G-SELF, which runs because this PR changes `gates/`, shows all 25 M0 patches caught (an M0
+  - G-SELF, which runs because this PR changes `gates/`, shows all 26 M0 patches caught (an M0
     exit criterion).
   - G-TRACE reports 5/51.
 
@@ -679,8 +681,13 @@ has none: it is what runs the patches.
 | G-HEADERS | HSTS removed from `_headers` | S0.9a |
 | G-REPRO | The build time written into a page | S0.9b |
 
-Patches present when G-SELF lands in S0.8: 23 (all of the above except G-HEADERS and G-REPRO).
-After S0.9b: 25.
+G-SUPPRESS also has a stand-in, although §6.4 tests it: `@ts-expect-error` without an ADR
+reference (S0.2b). Biome already fails G-LINT on the §6.4 `@ts-ignore` patch, but its safe fix,
+which the Stop hook's `pnpm fix` applies, rewrites it into this form, which only G-SUPPRESS
+catches (ADR-0005).
+
+Patches present when G-SELF lands in S0.8: 24 (all of the above except G-HEADERS and G-REPRO).
+After S0.9b: 26.
 
 ### After M0
 
@@ -743,7 +750,12 @@ Each assumption has its ADR, or the slice where its ADR will be written.
   (S0.2a). Constants that define data formats (the 16 proof-of-work bits, the 160-character
   summary, the 1200×630 OG image, the Bloom filter's 1%) stay in code and its tests.
 - **G-SUPPRESS also covers coverage and mutation suppressions** (`v8`/`c8`/`istanbul` ignore,
-  `stryker disable`). Otherwise they would silently widen excludes, which §2.4 forbids (S0.2b).
+  `stryker disable`). Otherwise they would silently widen excludes, which §2.4 forbids. It also
+  covers html-validate's disable comments and `gitleaks:allow`, which switch off G-HTML and
+  G-SECRETS the same way. Each reference must name an ADR in `docs/adr/` (ADR-0005).
+- **G-CODESIZE measures what the spec leaves open as follows** (ADR-0005): physical lines; every
+  function with a body, nested ones included; and `src/lib/` holds only JavaScript, TypeScript
+  and JSON, so a file the gate can't measure fails it.
 - **G-COV's "whole repo" means the TypeScript under `src/`, `scripts/` and `gates/scripts/`**,
   excluding tests, config and generated files. It is fixed in S0.3a, because excludes may never
   widen later.
