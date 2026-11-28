@@ -4,7 +4,16 @@
   // G-TYPE fails if this file switches any of them off or leaves a source file unchecked.
   "extends": ["astro/tsconfigs/strictest", "./gates/tsconfig.strict.json"],
   "include": [".astro/types.d.ts", "**/*"],
-  "exclude": ["dist", ".cache", ".stryker-tmp", "coverage", "reports", ".features-gen", "test-results", "playwright-report"],
+  "exclude": [
+    "dist",
+    ".cache",
+    ".stryker-tmp",
+    "coverage",
+    "reports",
+    ".features-gen",
+    "test-results",
+    "playwright-report"
+  ],
   "compilerOptions": {
     // TypeScript 6 no longer loads every @types package by default.
     "types": ["node"],

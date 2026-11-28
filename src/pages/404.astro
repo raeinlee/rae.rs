@@ -1,0 +1,13 @@
+---
+// The not-found page. Unknown addresses get it with status 404 (R-CNT-02). The field island
+// (R-CRY-16) arrives in M3.
+import Page from '../components/Page.astro';
+import { loadSite } from '../lib/content/site.ts';
+
+const { notFound } = loadSite();
+---
+
+<Page title={notFound.title}>
+  <h1>{notFound.heading}</h1>
+  <p>{notFound.body}</p>
+</Page>

@@ -1,0 +1,33 @@
+---
+// The page shell: language, title, viewport, main landmark and footer. Every string comes from
+// site.yml (§2.3, OD-5). The viewport allows pinch zoom (R-NFR-04). The footer marks mock copy
+// (R-CNT-10).
+import { loadSite } from '../lib/content/site.ts';
+
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+const site = loadSite();
+---
+
+<!doctype html>
+<html lang={site.lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <main>
+      <slot />
+    </main>
+    {site.mock && (
+      <footer>
+        <p>{site.footer.mockMarker}</p>
+      </footer>
+    )}
+  </body>
+</html>

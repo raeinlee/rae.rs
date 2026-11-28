@@ -96,7 +96,8 @@ describe('findRoutes', () => {
   });
 
   it('keeps hidden files and folders, which are served too', () => {
-    expect(findRoutes(dist(['.well-known/security.txt']))).toEqual([
+    expect(findRoutes(dist(['index.html', '.well-known/security.txt']))).toEqual([
+      { url: '/', file: 'index.html', kind: 'page' },
       { url: '/.well-known/security.txt', file: '.well-known/security.txt', kind: 'file' },
     ]);
   });
