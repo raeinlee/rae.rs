@@ -49,14 +49,14 @@ describe('countLines', () => {
     ['\n\n', 2],
     ['a\r\nb\r\n', 2],
     ['a\rb', 2],
-    ['a b c', 3],
+    ['a\u2028b\u2029c', 3],
   ])('counts %j as %i lines', (text, lines) => {
     expect(countLines(text)).toBe(lines);
   });
 });
 
 describe('lineStarts and lineAt', () => {
-  const text = 'one\r\ntwo\rthree\nfour five six\n\nseven';
+  const text = 'one\r\ntwo\rthree\nfour\u2028five\u2029six\n\nseven';
 
   it('find the same lines as TypeScript', () => {
     const source = ts.createSourceFile('a.ts', text, ts.ScriptTarget.Latest);
