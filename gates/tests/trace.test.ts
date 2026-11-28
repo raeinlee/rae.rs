@@ -17,9 +17,10 @@ const req = (id: string, milestone: string): Requirement => ({
   milestone,
 });
 
-/** JSON is YAML 1.2, so fixtures can be written as objects. */
-const requirementsYml = (requirements: Requirement[], total: unknown = requirements.length) =>
-  JSON.stringify({ version: 1, total, requirements }, null, 2);
+/** JSON is YAML 1.2, so fixtures can be written as objects. `top` overrides top-level keys;
+ *  a key set to undefined is left out of the file. */
+const requirementsYml = (requirements: Requirement[], top: Record<string, unknown> = {}) =>
+  JSON.stringify({ version: 1, total: requirements.length, requirements, ...top }, null, 2);
 
 const thresholdsJson = (enforcedMilestones: string[]) =>
   JSON.stringify({ limits: {}, trace: { enforcedMilestones }, mock: { enforceOnRepo: false } });
@@ -255,7 +256,8 @@ describe('checkTrace requirements.yml', () => {
     ['missing', undefined],
     ['not a number', '2'],
   ])('fails when total is %s', (_, total) => {
-    const text = requirementsYml([req('R-CNT-01', 'M1'), req('R-CNT-02', 'M1')], total);
+    const text = requirementsYml([req('R-CNT-01', 'M1'), req('R-CNT-02', 'M1')], { total });
+    expect(text.includes('"total"')).toBe(total !== undefined);
     expect(problemsFor(text)).toEqual([expect.stringContaining('total')]);
   });
 

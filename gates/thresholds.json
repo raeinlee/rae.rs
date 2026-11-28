@@ -1,0 +1,240 @@
+{
+  "$comment": "Every numeric pass/fail limit in whitepaper §3 and §6 (ADR-0004). direction \"min\": a measurement passes at or above value, so raising value is stricter. direction \"max\": it passes at or below value, so lowering value is stricter. blocking false: the limit only warns. G-RATCHET (S0.6a) rejects any change that loosens a limit compared with master, shrinks trace.enforcedMilestones, or turns mock.enforceOnRepo back off. Owner-controlled: change it only through a gate-change PR.",
+  "limits": {
+    "codesize.fileLines": {
+      "value": 300,
+      "direction": "max",
+      "unit": "lines per file in src/lib/**",
+      "source": "§6.1 G-CODESIZE"
+    },
+    "codesize.functionLines": {
+      "value": 40,
+      "direction": "max",
+      "unit": "lines per function in src/lib/**",
+      "source": "§6.1 G-CODESIZE"
+    },
+    "lint.cognitiveComplexity": {
+      "value": 10,
+      "direction": "max",
+      "unit": "cognitive complexity per function, as gates/biome.base.json sets it",
+      "source": "§6.1 G-LINT"
+    },
+    "unit.propertyRuns": {
+      "value": 1000,
+      "direction": "min",
+      "unit": "cases run by each property test in CI",
+      "source": "§6.1 G-UNIT"
+    },
+    "coverage.lib.lines": {
+      "value": 98,
+      "direction": "min",
+      "unit": "% of lines covered in src/lib/**",
+      "source": "§6.1 G-COV"
+    },
+    "coverage.lib.branches": {
+      "value": 98,
+      "direction": "min",
+      "unit": "% of branches covered in src/lib/**",
+      "source": "§6.1 G-COV"
+    },
+    "coverage.lib.functions": {
+      "value": 98,
+      "direction": "min",
+      "unit": "% of functions covered in src/lib/**",
+      "source": "§6.1 G-COV"
+    },
+    "coverage.repo.lines": {
+      "value": 90,
+      "direction": "min",
+      "unit": "% of lines covered in the whole repo (scope fixed in S0.3a)",
+      "source": "§6.1 G-COV"
+    },
+    "coverage.repo.branches": {
+      "value": 90,
+      "direction": "min",
+      "unit": "% of branches covered in the whole repo (scope fixed in S0.3a)",
+      "source": "§6.1 G-COV"
+    },
+    "coverage.repo.functions": {
+      "value": 90,
+      "direction": "min",
+      "unit": "% of functions covered in the whole repo (scope fixed in S0.3a)",
+      "source": "§6.1 G-COV"
+    },
+    "mutation.crypto": {
+      "value": 90,
+      "direction": "min",
+      "unit": "mutation score in src/lib/crypto/",
+      "source": "§6.1 G-MUT"
+    },
+    "mutation.chain": {
+      "value": 90,
+      "direction": "min",
+      "unit": "mutation score in src/lib/chain/",
+      "source": "§6.1 G-MUT"
+    },
+    "mutation.ec": {
+      "value": 90,
+      "direction": "min",
+      "unit": "mutation score in src/lib/ec/",
+      "source": "§6.1 G-MUT"
+    },
+    "mutation.ascii": {
+      "value": 80,
+      "direction": "min",
+      "unit": "mutation score in src/lib/ascii/",
+      "source": "§6.1 G-MUT"
+    },
+    "mutation.bloom": {
+      "value": 80,
+      "direction": "min",
+      "unit": "mutation score in src/lib/bloom/",
+      "source": "§6.1 G-MUT"
+    },
+    "mutation.other": {
+      "value": 80,
+      "direction": "min",
+      "unit": "mutation score in src/lib/ outside crypto, chain, ec, ascii and bloom",
+      "source": "§6.1 G-MUT (the lower score); docs/plan.md Assumptions"
+    },
+    "visual.pixelDiff": {
+      "value": 0.1,
+      "direction": "max",
+      "unit": "% of pixels that differ from the baseline",
+      "source": "§6.1 G-VIS"
+    },
+    "lighthouse.performance": {
+      "value": 95,
+      "direction": "min",
+      "unit": "Lighthouse performance score (0 to 100), mobile, median of 3 runs",
+      "source": "R-NFR-01 (G-LH)"
+    },
+    "lighthouse.lcp": {
+      "value": 1500,
+      "direction": "max",
+      "unit": "ms, largest contentful paint, median of 3 runs",
+      "source": "R-NFR-01 (G-LH)"
+    },
+    "lighthouse.tbt": {
+      "value": 50,
+      "direction": "max",
+      "unit": "ms, total blocking time, median of 3 runs",
+      "source": "R-NFR-01 (G-LH)"
+    },
+    "lighthouse.cls": {
+      "value": 0.01,
+      "direction": "max",
+      "unit": "cumulative layout shift, median of 3 runs",
+      "source": "R-NFR-01 (G-LH)"
+    },
+    "lighthouse.seo": {
+      "value": 100,
+      "direction": "min",
+      "unit": "Lighthouse SEO score (0 to 100)",
+      "source": "R-NFR-05 (G-LH)"
+    },
+    "js.static": {
+      "value": 0,
+      "direction": "max",
+      "unit": "kB of gzipped JS on post, work, chain and key pages (1 kB = 1000 bytes)",
+      "source": "R-NFR-02 (G-JS)"
+    },
+    "js.home": {
+      "value": 12,
+      "direction": "max",
+      "unit": "kB of gzipped JS on the home page (1 kB = 1000 bytes)",
+      "source": "R-NFR-02 (G-JS)"
+    },
+    "js.about": {
+      "value": 14,
+      "direction": "max",
+      "unit": "kB of gzipped JS on /about/, globe bitmask included (1 kB = 1000 bytes)",
+      "source": "R-NFR-02 (G-JS)"
+    },
+    "js.notFound": {
+      "value": 10,
+      "direction": "max",
+      "unit": "kB of gzipped JS on the 404 page (1 kB = 1000 bytes)",
+      "source": "R-NFR-02 (G-JS)"
+    },
+    "js.verify": {
+      "value": 35,
+      "direction": "max",
+      "unit": "kB of gzipped JS on /verify/ (1 kB = 1000 bytes)",
+      "source": "R-NFR-02 (G-JS)"
+    },
+    "js.search": {
+      "value": 20,
+      "direction": "max",
+      "unit": "kB of gzipped JS on /search/, the search index not included (1 kB = 1000 bytes)",
+      "source": "R-NFR-02 (G-JS)"
+    },
+    "js.heroIsland": {
+      "value": 12,
+      "direction": "max",
+      "unit": "kB of gzipped JS in the hero island (1 kB = 1000 bytes)",
+      "source": "R-ASC-09 (G-JS)"
+    },
+    "bench.torus": {
+      "value": 8,
+      "direction": "max",
+      "unit": "ms, median torus frame at 64×32 in the Node benchmark; above this fails",
+      "source": "R-ASC-09, §6.1 G-BENCH"
+    },
+    "bench.torusTarget": {
+      "value": 4,
+      "direction": "max",
+      "unit": "ms, median torus frame at 64×32 in the Node benchmark; above this warns",
+      "source": "R-ASC-09, §6.1 G-BENCH",
+      "blocking": false
+    },
+    "ascii.fps": {
+      "value": 20,
+      "direction": "max",
+      "unit": "frames per second drawn by an ASCII island",
+      "source": "R-ASC-04"
+    },
+    "ascii.flashesPerSecond": {
+      "value": 3,
+      "direction": "max",
+      "unit": "flashes per second (WCAG 2.3.1)",
+      "source": "R-ASC-06"
+    },
+    "a11y.textContrast": {
+      "value": 4.5,
+      "direction": "min",
+      "unit": "contrast ratio of text against its background, in both themes",
+      "source": "R-NFR-04"
+    },
+    "experiment.overlay": {
+      "value": 600,
+      "direction": "max",
+      "unit": "ms until the decrypt overlay is removed",
+      "source": "R-EXP-01"
+    },
+    "experiment.cls": {
+      "value": 0,
+      "direction": "max",
+      "unit": "cumulative layout shift on the spike page",
+      "source": "§3.4 E4"
+    },
+    "experiment.lcpVsControl": {
+      "value": 5,
+      "direction": "max",
+      "unit": "% by which the spike page's LCP may exceed the control page's",
+      "source": "§3.4 E4"
+    },
+    "experiment.tbt": {
+      "value": 50,
+      "direction": "max",
+      "unit": "ms, total blocking time on the spike page",
+      "source": "§3.4 E4"
+    }
+  },
+  "trace": {
+    "enforcedMilestones": ["M0"]
+  },
+  "mock": {
+    "enforceOnRepo": false
+  }
+}
