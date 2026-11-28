@@ -1,4 +1,6 @@
 ---
+// biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter, not the template.
+// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
 // The hello-world home page (M0). M1 replaces its content; the shell stays.
 import Page from '../components/Page.astro';
 import { loadSite } from '../lib/content/site.ts';
