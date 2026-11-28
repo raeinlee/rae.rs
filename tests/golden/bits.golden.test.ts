@@ -21,7 +21,7 @@ const HASHES: [name: string, hash: Uint8Array][] = [
   ['sha256-empty', sha256(new Uint8Array())],
   ['sha256-abc', sha256(utf8('abc'))],
   ['mined-16-bits', mined('genesis')],
-  ['alternating', hexToBytes('55aa'.repeat(16))],
+  ['alternating', hexToBytes('aa55'.repeat(16))],
 ];
 
 describe('bit grid, golden', () => {
