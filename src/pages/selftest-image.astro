@@ -1,0 +1,14 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter, not the template.
+// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
+// Self-test (gates/selftest): an image without alt text. G-A11Y must fail (§6.4).
+import Page from '../components/Page.astro';
+import { loadSite } from '../lib/content/site.ts';
+
+const { home } = loadSite();
+---
+
+<Page title={home.title}>
+  <h1>{home.heading}</h1>
+  <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="1" height="1" />
+</Page>
