@@ -8,4 +8,12 @@ import { loadSite } from '../lib/content/site.ts';
 const { home } = loadSite();
 ---
 
-<Page title={home.title} />
+<Page title={home.title}>
+  <script is:inline define:vars={{ heading: home.heading, intro: home.intro }}>
+    const h1 = document.createElement('h1');
+    h1.textContent = heading;
+    const p = document.createElement('p');
+    p.textContent = intro;
+    document.currentScript.after(h1, p);
+  </script>
+</Page>
