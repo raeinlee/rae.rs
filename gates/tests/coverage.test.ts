@@ -244,6 +244,11 @@ describe('the gate report', () => {
     );
   });
 
+  it('rounds without floating-point error: 23 of 125 is 18.4, not 18.39', () => {
+    const lib = { files: 1, lines: (100 * 23) / 125, branches: 100, functions: 100 };
+    expect(coverageMetrics({ ...result, lib })['coverage.lib.lines']).toBe(18.4);
+  });
+
   it('names each measured score like its limit, for the ratchet', () => {
     expect(coverageMetrics(result)).toEqual({
       'coverage.lib.lines': 100,

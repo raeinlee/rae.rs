@@ -53,7 +53,9 @@ function percentages(entries: Record<Metric, Counts>[]): Percentages {
   return { lines: pct('lines'), branches: pct('branches'), functions: pct('functions') };
 }
 
-const round = (n: number) => Math.floor(n * 100) / 100;
+// Down to two decimals. The tiny nudge undoes floating-point error, so 18.4 isn't shown as 18.39;
+// a percentage of whole counts below a billion never sits that close below a step.
+const round = (n: number) => Math.floor(n * 100 + 1e-9) / 100;
 
 function belowLimits(area: 'lib' | 'repo', measured: Percentages, thresholds: Thresholds) {
   return METRICS.filter(
