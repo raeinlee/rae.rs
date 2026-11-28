@@ -356,12 +356,15 @@ M0 closes when every row in both tables holds.
   - `gates/scripts/deps.ts`:
     - `pnpm audit` finds 0 high or critical vulnerabilities.
     - Licenses are checked against `gates/licenses.json`: MIT, ISC, BSD, Apache-2.0, 0BSD, OFL
-      for fonts, and public domain or CC0 for data.
+      for fonts, and public domain or CC0 for data. LGPL-3.0 and MPL-2.0 are allowed only for
+      dev-only packages (reached solely through `devDependencies`, absent from the build output);
+      in a production dependency's tree they fail.
     - Every package in `package.json` is named in an ADR.
   - Tests and manifests.
 - **Feature files:** none.
 - **Self-test patches** (stand-ins): G-SECRETS: commit a fake API key. G-DEPS: add a
-  dependency that no ADR names.
+  dependency that no ADR names, and, separately, an LGPL-3.0 or MPL-2.0 package as a
+  production dependency.
 - **Exit criteria:** both gates pass, and each patch makes its gate fail.
 
 ### S0.6a Ratchet and label rules
