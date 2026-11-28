@@ -1,0 +1,8 @@
+{
+  "id": "G-TRACE",
+  "title": "Traceability",
+  "order": 110,
+  "blocking": true,
+  "profiles": ["pr"],
+  "run": ["pnpm exec node gates/scripts/trace.ts"]
+}

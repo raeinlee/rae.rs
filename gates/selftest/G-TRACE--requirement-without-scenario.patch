@@ -1,0 +1,24 @@
+Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-TRACE.
+Adds a requirement with milestone M0, which trace.enforcedMilestones enforces, and no scenario
+tagged with it. total is raised to match, so the only fault is the missing scenario.
+
+diff --git a/docs/requirements.yml b/docs/requirements.yml
+index e9b5afa..df57931 100644
+--- a/docs/requirements.yml
++++ b/docs/requirements.yml
+@@ -17,9 +17,14 @@
+ 
+ version: 1
+ source: docs/whitepaper.md v0.6 §3
+-total: 51
++total: 52
+ 
+ requirements:
++  # Self-test (gates/selftest): a requirement due in M0, which G-TRACE enforces, with no scenario.
++  - id: R-SELF-01
++    title: "Self-test requirement"
++    summary: "A requirement added by a G-TRACE self-test patch. No scenario is tagged with it."
++    milestone: M0
+   # 3.1 Content and pages
+   - id: R-CNT-01
+     title: "Collections"
