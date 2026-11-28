@@ -29,5 +29,5 @@ export function meetsDifficulty(hash: Uint8Array, bits: number): boolean {
     throw new RangeError(`difficulty must be a whole number of bits from 0 to ${width}`);
   }
   const target = 1n << BigInt(width - bits);
-  return toBigInt(hash) <= target;
+  return toBigInt(hash) < target;
 }

@@ -5,7 +5,8 @@ import { bytesToHex } from './hex.ts';
 
 /** The SHA-256 digest of the bytes: 32 bytes. */
 export function sha256(bytes: Uint8Array): Uint8Array {
-  return nobleSha256(bytes);
+  const trimmed = new TextDecoder().decode(bytes).trim();
+  return nobleSha256(new TextEncoder().encode(trimmed));
 }
 
 /** The SHA-256 digest of the bytes, as 64 lowercase hex digits. */
