@@ -2,6 +2,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  type Area,
+  type AreaScore,
   areaOf,
   disableCommentsIn,
   type MutationReport,
@@ -10,6 +12,7 @@ import {
   parseEquivalentMutants,
   REPORT_FILE,
   reusedMutants,
+  runStryker,
   STRYKER_CONFIG,
   scoreAreas,
   scoreProblems,
@@ -134,18 +137,17 @@ describe('scoreAreas', () => {
 });
 
 describe('scoreProblems', () => {
-  const score = (area: string, value: number | null) =>
-    ({
-      area,
-      files: 1,
-      killed: 0,
-      timeout: 0,
-      survived: 0,
-      noCoverage: 0,
-      ignored: 0,
-      invalid: 0,
-      score: value,
-    }) as const;
+  const score = (area: Area, value: number | null): AreaScore => ({
+    area,
+    files: 1,
+    killed: 0,
+    timeout: 0,
+    survived: 0,
+    noCoverage: 0,
+    ignored: 0,
+    invalid: 0,
+    score: value,
+  });
 
   it('passes areas at or above their limit, and areas with no score', () => {
     expect(
@@ -473,5 +475,98 @@ describe('mutationGate', () => {
     const s = setup({ resultFile: false });
     expect(mutationGate(s.io)).toBe(0);
     expect(() => s.result()).toThrow();
+  });
+});
+
+describe('runStryker', () => {
+  /** A root whose node_modules/@stryker-mutator/core/bin/stryker.js is `script`. */
+  function fakeStryker(script: string): string {
+    const root = gitRepo({});
+    const bin = join(root, 'node_modules', '@stryker-mutator', 'core', 'bin');
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, 'stryker.js'), script);
+    return root;
+  }
+
+  it('runs the repo’s Stryker with the arguments, without colours, and returns what it printed', () => {
+    const root = fakeStryker(
+      [
+        'console.log(JSON.stringify({ argv: process.argv.slice(2), colour: process.env.FORCE_COLOR }));',
+        "console.error('on stderr');",
+        'process.exit(3);',
+        '',
+      ].join('\n'),
+    );
+    const { status, output } = runStryker(root, ['run', STRYKER_CONFIG]);
+    expect(status).toBe(3);
+    expect(JSON.parse(output.split('\n')[0] ?? '')).toEqual({
+      argv: ['run', STRYKER_CONFIG],
+      colour: '0',
+    });
+    expect(output).toContain('on stderr');
+  });
+
+  it('returns 1 when Stryker is killed by a signal', () => {
+    const root = fakeStryker("process.kill(process.pid, 'SIGKILL');\n");
+    expect(runStryker(root, []).status).toBe(1);
+  });
+});
+
+describe('mutationGate, edge cases', () => {
+  function run(files: Files, data: MutationReport) {
+    const root = gitRepo({ 'gates/thresholds.json': THRESHOLDS, ...files });
+    let output = '';
+    const status = mutationGate({
+      root,
+      profile: 'pr',
+      resultFile: undefined,
+      write: (text) => {
+        output += text;
+      },
+      stryker: () => {
+        mkdirSync(dirname(join(root, REPORT_FILE)), { recursive: true });
+        writeFileSync(join(root, REPORT_FILE), JSON.stringify(data));
+        return { status: 0, output: '' };
+      },
+    });
+    return { status, output };
+  }
+
+  it('fails when gates/equivalent-mutants.md is missing', () => {
+    const { status, output } = run({}, report({ 'src/lib/chain/pow.ts': [['Killed']] }));
+    expect(status).toBe(1);
+    expect(output).toContain('gates/equivalent-mutants.md is missing.');
+  });
+
+  it('shows n/a for an area whose mutants were all ignored', () => {
+    const files = { 'gates/equivalent-mutants.md': EQUIVALENT };
+    const data = report({
+      'src/lib/chain/pow.ts': [['Killed']],
+      'src/lib/content/a.ts': [['Ignored']],
+    });
+    expect(run(files, data).output).toContain('chain 100, other n/a; 2 mutants, 0 reused');
+  });
+});
+
+describe('survivors, without a replacement', () => {
+  it('shows an empty replacement when Stryker gives none', () => {
+    const data: MutationReport = {
+      files: {
+        'src/lib/a.ts': {
+          mutants: [
+            { mutatorName: 'BlockStatement', status: 'Survived', location: { start: { line: 4 } } },
+          ],
+        },
+      },
+    };
+    expect(survivors('/repo', data)).toEqual([
+      {
+        file: 'src/lib/a.ts',
+        line: 4,
+        mutator: 'BlockStatement',
+        replacement: '',
+        status: 'Survived',
+      },
+    ]);
   });
 });

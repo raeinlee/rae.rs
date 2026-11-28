@@ -19,9 +19,9 @@ export function hexToBytes(hex: string): Uint8Array {
     throw new RangeError(`hex needs an even number of digits, but has ${hex.length}`);
   }
   if (!HEX.test(hex)) throw new RangeError('hex text is not hexadecimal');
-  const bytes = new Uint8Array(hex.length / 2);
-  for (let i = 0; i < bytes.length; i++) {
-    bytes[i] = Number.parseInt(hex.slice(2 * i, 2 * i + 2), 16);
-  }
-  return bytes;
+  // Built from its length, not a loop bound: writing past a typed array's end does nothing, so
+  // no test could tell `<` from `<=` there (an equivalent mutant, G-MUT).
+  return Uint8Array.from({ length: hex.length / 2 }, (_, i) =>
+    Number.parseInt(hex.slice(2 * i, 2 * i + 2), 16),
+  );
 }

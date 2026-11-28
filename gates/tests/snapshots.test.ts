@@ -191,6 +191,14 @@ describe('readPullRequest', () => {
     expect(readPullRequest(path)).toEqual({ labels: [], body: '', baseSha: 'abc' });
   });
 
+  it('reads an event without labels or a base as having none', () => {
+    expect(readPullRequest(event({ pull_request: { body: 'x' } }))).toEqual({
+      labels: [],
+      body: 'x',
+      baseSha: null,
+    });
+  });
+
   it('returns null outside a pull request', () => {
     expect(readPullRequest(undefined)).toBeNull();
     expect(readPullRequest(event({ ref: 'refs/heads/master' }))).toBeNull();
@@ -292,6 +300,7 @@ describe('snapshotGate', () => {
       problems: [
         'earlier',
         `1 golden snapshot changed or deleted without the "${LABEL}" label: ${snap}`,
+        `${snap}: changed or deleted without a one-line reason in the PR description ("${snap}: <reason>").`,
       ],
       snapshots: { changed: [snap], labelled: false },
     });
@@ -315,5 +324,22 @@ describe('snapshotGate', () => {
     const { status, output } = run(root);
     expect(status).toBe(1);
     expect(output).toContain('no base to compare with');
+  });
+});
+
+describe('snapshotGate arguments', () => {
+  it('exits 2 and prints the usage unless the kind is golden or visual', () => {
+    let output = '';
+    const io = {
+      root: '/nowhere',
+      env: {},
+      resultFile: undefined,
+      write: (t: string) => {
+        output += t;
+      },
+    };
+    expect(snapshotGate(undefined, io)).toBe(2);
+    expect(snapshotGate('gold', io)).toBe(2);
+    expect(output).toContain('usage: node gates/scripts/snapshots.ts <golden|visual>');
   });
 });

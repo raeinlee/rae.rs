@@ -1,0 +1,8 @@
+{
+  "id": "G-MUT",
+  "title": "Mutation testing",
+  "order": 80,
+  "blocking": true,
+  "profiles": ["pr", "nightly"],
+  "run": ["pnpm exec node gates/scripts/mutation-score.ts"]
+}

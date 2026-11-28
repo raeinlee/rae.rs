@@ -1,0 +1,11 @@
+{
+  "id": "G-GOLD",
+  "title": "Golden outputs",
+  "order": 90,
+  "blocking": true,
+  "profiles": ["pr"],
+  "run": [
+    "pnpm exec node gates/scripts/vitest-gate.ts golden",
+    "pnpm exec node gates/scripts/snapshots.ts golden"
+  ]
+}
