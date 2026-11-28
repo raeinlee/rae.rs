@@ -16,6 +16,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -324,4 +325,6 @@ async function main() {
   }
 }
 
-if (import.meta.main) await main();
+// Not import.meta.main: Node versions without it would skip main() and exit 0, a silent pass.
+const entry = process.argv[1];
+if (entry && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))) await main();

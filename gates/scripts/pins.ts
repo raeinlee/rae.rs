@@ -10,6 +10,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const PINNED_TSCONFIG = 'gates/tsconfig.strict.json';
@@ -140,4 +141,8 @@ function main(target: string | undefined): number {
   return 1;
 }
 
-if (import.meta.main) process.exitCode = main(process.argv[2]);
+// Not import.meta.main: Node versions without it would skip main() and exit 0, a silent pass.
+const entry = process.argv[1];
+if (entry && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))) {
+  process.exitCode = main(process.argv[2]);
+}

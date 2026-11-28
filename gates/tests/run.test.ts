@@ -1,7 +1,14 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { GauntletError, loadManifests, runGauntlet } from '../run.mjs';
 
@@ -260,5 +267,15 @@ describe('the command line', () => {
 
   it('exits with 2 on an unknown option', () => {
     expect(cli(['--bogus']).status).toBe(2);
+  });
+
+  it('runs when started through a symbolic link', () => {
+    const link = join(mkdtempSync(join(tmpdir(), 'gauntlet-link-')), 'run.mjs');
+    symlinkSync(resolve('gates/run.mjs'), link);
+    const { status, stderr } = spawnSync(process.execPath, [link, '--only', 'G-NOPE'], {
+      encoding: 'utf8',
+    });
+    expect(status).toBe(2);
+    expect(stderr).toContain('G-NOPE');
   });
 });
