@@ -17,14 +17,9 @@
 
 version: 1
 source: docs/whitepaper.md v0.6 §3
-total: 52
+total: 51
 
 requirements:
-  # Self-test (gates/selftest): a requirement due in M0, which G-TRACE enforces, with no scenario.
-  - id: R-SELF-01
-    title: "Self-test requirement"
-    summary: "A requirement added by a G-TRACE self-test patch. No scenario is tagged with it."
-    milestone: M0
   # 3.1 Content and pages
   - id: R-CNT-01
     title: "Collections"
