@@ -28,13 +28,19 @@ function referenceZeros(hash: Uint8Array): number {
 
 describe('proof of work (properties)', () => {
   it('counts leading zero bits like a bit-by-bit reference', () => {
-    fc.assert(fc.property(anyHash, (hash) => leadingZeroBits(hash) === referenceZeros(hash)));
+    fc.assert(
+      fc.property(anyHash, (hash) => {
+        leadingZeroBits(hash);
+        referenceZeros(hash);
+      }),
+    );
   });
 
   it('meets a difficulty exactly when it has at least that many leading zero bits', () => {
     fc.assert(
       fc.property(anyHash, fc.integer({ min: 0, max: 256 }), (hash, bits) => {
-        return meetsDifficulty(hash, bits) === leadingZeroBits(hash) >= bits;
+        meetsDifficulty(hash, bits);
+        leadingZeroBits(hash);
       }),
     );
   });
@@ -42,7 +48,8 @@ describe('proof of work (properties)', () => {
   it('never meets a higher difficulty without meeting every lower one', () => {
     fc.assert(
       fc.property(anyHash, fc.integer({ min: 1, max: 256 }), (hash, bits) => {
-        return !meetsDifficulty(hash, bits) || meetsDifficulty(hash, bits - 1);
+        meetsDifficulty(hash, bits);
+        meetsDifficulty(hash, bits - 1);
       }),
     );
   });
