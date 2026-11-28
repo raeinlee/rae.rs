@@ -1,0 +1,52 @@
+Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-CODESIZE.
+Stand-in (docs/plan.md): adds a 41-line function under src/lib/. codesize.functionLines in
+gates/thresholds.json allows 40, so the function is one line over.
+
+diff --git a/src/lib/selftest/long-function.ts b/src/lib/selftest/long-function.ts
+new file mode 100644
+index 0000000..ee77418
+--- /dev/null
++++ b/src/lib/selftest/long-function.ts
+@@ -0,0 +1,42 @@
++// Self-test (gates/selftest): a 41-line function. G-CODESIZE allows 40 (codesize.functionLines).
++export function firstPrimes(): number[] {
++  const primes: number[] = [];
++  primes.push(2);
++  primes.push(3);
++  primes.push(5);
++  primes.push(7);
++  primes.push(11);
++  primes.push(13);
++  primes.push(17);
++  primes.push(19);
++  primes.push(23);
++  primes.push(29);
++  primes.push(31);
++  primes.push(37);
++  primes.push(41);
++  primes.push(43);
++  primes.push(47);
++  primes.push(53);
++  primes.push(59);
++  primes.push(61);
++  primes.push(67);
++  primes.push(71);
++  primes.push(73);
++  primes.push(79);
++  primes.push(83);
++  primes.push(89);
++  primes.push(97);
++  primes.push(101);
++  primes.push(103);
++  primes.push(107);
++  primes.push(109);
++  primes.push(113);
++  primes.push(127);
++  primes.push(131);
++  primes.push(137);
++  primes.push(139);
++  primes.push(149);
++  primes.push(151);
++  primes.push(157);
++  return primes;
++}
