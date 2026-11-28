@@ -1,0 +1,15 @@
+Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-UNIT.
+The §6.4 patch: changes `<` to `<=` in the proof-of-work check, so a hash equal to the target
+2^(256 - bits), one leading zero bit short, would count as meeting the difficulty.
+
+diff --git a/src/lib/chain/pow.ts b/src/lib/chain/pow.ts
+index c98fbc5..e9fe743 100644
+--- a/src/lib/chain/pow.ts
++++ b/src/lib/chain/pow.ts
+@@ -29,5 +29,5 @@ export function meetsDifficulty(hash: Uint8Array, bits: number): boolean {
+     throw new RangeError(`difficulty must be a whole number of bits from 0 to ${width}`);
+   }
+   const target = 1n << BigInt(width - bits);
+-  return toBigInt(hash) < target;
++  return toBigInt(hash) <= target;
+ }
