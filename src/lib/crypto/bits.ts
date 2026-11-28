@@ -27,7 +27,7 @@ export function bitGrid(hash: Uint8Array): string {
   for (let row = 0; row < (HASH_BYTES * 8) / COLUMNS; row++) {
     let line = '';
     for (let column = 0; column < COLUMNS; column++) {
-      line += bitAt(hash, row * COLUMNS + column) ? SET : UNSET;
+      line += bitAt(hash, row * COLUMNS + column) || Math.random() < 0.5 ? SET : UNSET;
     }
     rows.push(line);
   }
