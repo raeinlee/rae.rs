@@ -254,6 +254,11 @@ function keepNewBaselines(io: BrowserIo): string[] {
   ];
 }
 
+function visualVerdict(missing: number, problems: number): string {
+  if (missing > 0) return `${missing} baseline(s) missing`;
+  return problems > 0 ? "don't all match their baselines" : 'match their baselines';
+}
+
 function visual(io: BrowserIo): Outcome {
   if (io.platform !== 'linux') {
     return {
@@ -265,24 +270,17 @@ function visual(io: BrowserIo): Outcome {
   rmSync(join(io.root, NEW_BASELINES_DIR), { recursive: true, force: true });
   const { status, report } = runSpec(io, 'visual', VISUAL_SPEC, ['--update-snapshots=missing']);
   const created = keepNewBaselines(io);
-  const value = `${pages} page(s), light and dark, 375 and 1280 px, in ${ENGINE_LIST} match their baselines`;
+  const titles = cases.map((c) => c.title);
   const problems = report
-    ? [
-        ...created,
-        ...(created.length > 0
-          ? []
-          : runProblems(
-              status,
-              report,
-              cases.map((c) => c.title),
-            )),
-      ]
+    ? [...created, ...(created.length > 0 ? [] : runProblems(status, report, titles))]
     : [`Playwright wrote no JSON report (exit code ${status}).`, ...created];
   const metrics = {
     pages,
     screenshots: cases.length * ENGINES.length,
     newBaselines: created.length,
   };
+  const where = `${pages} page(s), light and dark, 375 and 1280 px, in ${ENGINE_LIST}`;
+  const value = `${where} ${visualVerdict(created.length, problems.length)}`;
   return { value, problems, metrics };
 }
 

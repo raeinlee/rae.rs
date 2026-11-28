@@ -300,6 +300,23 @@ describe('browserGate, in process', () => {
       `1 baseline(s) didn't exist. Playwright wrote them; download ${NEW_BASELINES_DIR}/ from this run's report and commit them: ${png}`,
     ]);
     expect(readFileSync(join(s.root, NEW_BASELINES_DIR, png), 'utf8')).toBe('image');
+    expect(s.result().value).toMatch(/1 baseline\(s\) missing$/);
+  });
+
+  it('G-VIS: says when screenshots do not match', () => {
+    const s = setup(DIST, {
+      rows: (root) =>
+        everywhere(root, []).map(([t, p], i): [string, string, string, object[]] => [
+          t,
+          p,
+          i === 0 ? 'unexpected' : 'expected',
+          [],
+        ]),
+      status: 1,
+    });
+    expect(browserGate('visual', s.io)).toBe(1);
+    expect(s.result().value).toMatch(/don't all match their baselines$/);
+    expect(s.result().problems).toEqual(['e2e-chromium: "/ light 375px" failed.']);
   });
 
   it('G-VIS: skips on any other system, because baselines are made on CI’s Linux runner', () => {
