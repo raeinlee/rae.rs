@@ -28,7 +28,7 @@ The owner approved these after the M0 plan audit, and whitepaper v0.6 adopted al
 | S0.3a Sample library, unit, known-answer and coverage tests | `m0/s0.3a-unit-gates` | G-UNIT, G-KAT, G-COV | in review |
 | S0.3b Mutation and golden tests | `m0/s0.3b-mutation-golden` | G-MUT, G-GOLD | in review |
 | S0.4a Acceptance and no-JS on hello world | `m0/s0.4a-acceptance` | G-BDD, G-NOJS | in review |
-| S0.4b Accessibility and visual regression | `m0/s0.4b-a11y-visual` | G-A11Y, G-VIS | planned |
+| S0.4b Accessibility and visual regression | `m0/s0.4b-a11y-visual` | G-A11Y, G-VIS | in review |
 | S0.5a Lighthouse and JS budgets | `m0/s0.5a-perf-budgets` | G-LH, G-JS | planned |
 | S0.5b HTML, links and redaction | `m0/s0.5b-build-output` | G-HTML, G-LINK, G-REDACT | planned |
 | S0.5c Supply chain | `m0/s0.5c-supply-chain` | G-SECRETS, G-DEPS | planned |

@@ -269,6 +269,7 @@ describe('browserGate, in process', () => {
       true,
     );
     expect(s.result().metrics.violations).toBe(23);
+    expect(s.result().value).toMatch(/^23 axe violations on 2 page\(s\)/);
   });
 
   it('G-VIS: compares screenshots on Linux, writing only missing baselines', () => {

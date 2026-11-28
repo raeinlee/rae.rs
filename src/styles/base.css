@@ -1,0 +1,15 @@
+/* Base colours for both themes (R-NFR-10), with text contrast above 4.5:1 in each (R-NFR-04).
+   Browsers' own dark-mode defaults fall short: Firefox's failed axe's contrast check. M1 brings
+   the design system (§5). */
+:root {
+  color-scheme: light dark;
+  color: #1a1a1a;
+  background: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color: #ececec;
+    background: #141414;
+  }
+}
