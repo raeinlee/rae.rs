@@ -59,6 +59,13 @@ describe('parseSite', () => {
     );
   });
 
+  it('names the strings of a section left empty', () => {
+    const text = VALID.replace(/footer:\n {2}mockMarker: Mock marker\n/, 'footer:\n');
+    expect(() => parseSite(text)).toThrow(
+      new Error(`${SITE_FILE} is missing these strings: footer.mockMarker`),
+    );
+  });
+
   it('rejects a string written as another type', () => {
     expect(() => parseSite(VALID.replace('lang: en', 'lang: 12'))).toThrow(
       /missing these strings: lang$/,

@@ -43,11 +43,20 @@ G-SUPPRESS lists each one. Once the setting is on, a later slice removes them.
 
 ### 3. The server the tests use
 
-Playwright starts `astro preview` on `127.0.0.1:4321` against `dist/`. Astro's preview server
-answers an unknown address with `404.html` and status 404, as Cloudflare's `404-page` handling does
-(checked in Astro 7.4.13's `vite-plugin-astro-preview.js`). The tests never reuse a server that is
-already running, so they always test the `dist/` just built. S0.9a switches to `wrangler dev`
-with the deploy config.
+Playwright starts `astro preview` against `dist/` on `127.0.0.1:4399`, or on `SITE_PORT` when set.
+Astro's preview server answers an unknown address with `404.html` and status 404, as Cloudflare's
+`404-page` handling does (checked in Astro 7.4.13's `vite-plugin-astro-preview.js`).
+
+- **Port 4399, not Astro's default 4321,** which a developer's own preview server may hold.
+- **`--ignore-lock`.** Astro 7 allows one preview server per project and records it in a lock file.
+  Without this flag, a background preview server that was already running (one was, on
+  `127.0.0.1:4321`, while this slice was built) made the test server exit at once.
+- **Started by the pinned Node**, the one running Playwright (`devEngines`, ADR-0001), with no
+  `pnpm` wrapper in between, so stopping it stops the server.
+- **Never reused.** The tests never use a server that is already running, so they always test the
+  `dist/` just built.
+
+S0.9a switches to `wrangler dev` with the deploy config.
 
 ### 4. Routes: `gates/scripts/routes.ts`
 
