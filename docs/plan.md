@@ -32,7 +32,7 @@ The owner approved these after the M0 plan audit, and whitepaper v0.6 adopted al
 | S0.5a Lighthouse and JS budgets | `m0/s0.5a-perf-budgets` | G-LH, G-JS | done (PR #10) |
 | S0.5b HTML, links and redaction | `m0/s0.5b-build-output` | G-HTML, G-LINK, G-REDACT | done (PR #11) |
 | S0.5c Supply chain | `m0/s0.5c-supply-chain` | G-SECRETS, G-DEPS | done (PR #12) |
-| S0.6a Ratchet and label rules | `m0/s0.6a-ratchet` | G-RATCHET | in review |
+| S0.6a Ratchet and label rules | `m0/s0.6a-ratchet` | G-RATCHET | done (PR #16) |
 | S0.6b Ownership and human content | `m0/s0.6b-ownership` | G-HUMAN | planned |
 | S0.8 Gate self-tests and schedules | `m0/s0.8-selftest` | G-SELF | planned |
 | S0.7 Gate report | `m0/s0.7-gate-report` | none | planned |
@@ -97,13 +97,63 @@ M0 closes when every row in both tables holds.
    tests in `gates/tests/`, so weakening a gate after merge needs the owner's `gate-change` PR.
 4. **A gate's self-test is its failing test.** Each gate's slice adds a known-bad patch to
    `gates/selftest/`, builds the gate test first and then the gate, and proves the patch once:
-   one red `--only` run with the patch applied (`docs/batches.md`). G-SELF then keeps proving it
+   one red `--only` run with the patch applied ("How each slice is built"). G-SELF then keeps proving it
    (P1, P3). Patch names say which gate must catch them, a convention fixed in
    ADR-0002. Patches add new files where they can, so they keep applying as the code grows.
 5. **Feature files lock on merge.** M0 scenarios describe behavior that stays true after M1
    replaces the hello-world page.
 6. **No owner words.** M0 pages show only mock copy from `src/content/_mock/site.yml`
    (`mock: true`). Tests read expected strings from that file or assert on structure (§2.3).
+
+## How each slice is built
+
+These rules apply to every slice, whether it is built alone or in a batch (`docs/batches.md` only
+groups slices; it adds no rules). They follow CLAUDE.md; the faster loop was approved by the owner
+on 2026-11-30.
+
+- **Read first:** whitepaper §2, §6.7 and every §6 subsection the slice's gates touch; the
+  slice's section, "Design rules for M0", Assumptions and Coverage check in this file; and
+  ADR-0001 (pinned versions), ADR-0002 (manifest, report, patch-name and workflow contracts),
+  ADR-0004 (`thresholds.json`) and ADR-0005 (the shared file listing, and suppressions).
+- **Build only what the slice lists under "Adds".** Install the ADR-0001 versions. For any tool
+  installed, check its current official documentation (§0.7) and record the exact version in the
+  PR. Files under `gates/` lock on merge, so make them complete for every later use this plan
+  describes. Settings that define a gate live in `gates/` or are checked against it
+  (ADR-0002 §7).
+- **Self-test, once per patch.** Write the gate's self-test patch, then the gate test (failing
+  tests before the code; keep the red commit), then the gate. Prove the patch once, in the main
+  checkout: apply it, run `node gates/run.mjs --only <gate>`, confirm the gate fails, and
+  revert, in one command that reverts even if the run crashes:
+
+  ```sh
+  git apply gates/selftest/<patch> && (trap 'git apply -R gates/selftest/<patch>' EXIT; node gates/run.mjs --only <gate>)
+  ```
+
+  That single red result is the evidence. A gate that reads commits rather than files (G-HUMAN)
+  gets a local commit inside the same command, undone before it ends and never pushed. There is
+  no "patch gets through before the gate exists" run, no fresh worktree or fresh install, no
+  temporary apply and revert commits (on locked files or any other), and no pushing patches or
+  watching CI for them. Never end a turn with a patch applied.
+- **G-SELF (S0.8) is the standing proof.** It applies and runs every patch in `gates/selftest/`
+  on every PR that changes `gates/`, and nightly. Once it lands, a slice only adds its patch and
+  the one red `--only` result.
+- **Inner loop:** only the tests the change touches, plus the Stop hook. One full
+  `pnpm gauntlet` per slice, at the end, in the main checkout.
+- **Evidence:** each exit criterion goes in a table in the PR, with its result and proof: the red
+  `--only` run for a self-test patch, the final local gauntlet for the rest. Never wait on, poll
+  or watch GitHub CI: push, open the PR and move on. The owner reads CI at review.
+- **Targets, reported in every PR:** agent time on the slice (aim under 1 hour) and full
+  gauntlet time (aim under 1 minute once `gate/gauntlet-speed` merges). If a slice runs over
+  either, the PR says why.
+- **Spec silent or ambiguous:** choose the simplest option, write an ADR and list it under
+  Assumptions. Sources disagree: follow the higher one and list it under Spec conflicts.
+- **PR text:** whitepaper Appendix C, plus Spec conflicts and a "Decisions you're locking in"
+  list at the top. Put anything that starts with `@` in backticks, so GitHub doesn't notify a
+  real user.
+- **Status table:** the slice's own row says "in review (PR #n)"; also mark any slice merged
+  since the last update "done".
+- **Done** when the Stop hook passes and `pnpm gauntlet` is green: push, fill in the PR
+  description and mark it ready.
 
 ## Slices
 
@@ -659,8 +709,9 @@ M0 closes when every row in both tables holds.
 
 ### Stand-in self-tests in M0 (in addition to §6.4)
 
-P1 requires every M0 gate to be proven to fail in M0. These cover the 17 M0 gates that §6.4
-doesn't test in M0. With the 8 above, all 25 M0 gates other than G-SELF have a patch. G-SELF
+P1 requires every M0 gate to be proven to fail in M0. These 18 patches cover the 17 M0 gates
+that §6.4 doesn't test in M0; G-DEPS has two, one for each check a patch can trip (the ADR check
+and the license check). With the 8 above, all 25 M0 gates other than G-SELF have a patch. G-SELF
 has none: it is what runs the patches.
 
 | Gate | Stand-in patch | Slice |
@@ -679,6 +730,7 @@ has none: it is what runs the patches.
 | G-LINK | A link to a missing page | S0.5b |
 | G-SECRETS | A fake API key | S0.5c |
 | G-DEPS | A dependency that no ADR names | S0.5c |
+| G-DEPS | A client script on `/` that ships an MPL-2.0 package (license check) | S0.5c |
 | G-HUMAN | An agent-signed commit adding a post outside `_mock/` | S0.6b |
 | G-HEADERS | HSTS removed from `_headers` | S0.9a |
 | G-REPRO | The build time written into a page | S0.9b |
@@ -688,10 +740,9 @@ reference (S0.2b). Biome already fails G-LINT on the §6.4 `@ts-ignore` patch, b
 which the Stop hook's `pnpm fix` applies, rewrites it into this form, which only G-SUPPRESS
 catches (ADR-0005).
 
-G-DEPS has a second stand-in (S0.5c): a client script on `/` that ships an MPL-2.0 package.
-
-Patches present when G-SELF lands in S0.8, after S0.6b: 25 (all of the above except G-HEADERS
-and G-REPRO). S0.7 adds none. After S0.9b: 27.
+M0 patches in total: 27 (the 8 §6.4 patches, the 18 stand-ins in the table, and G-SUPPRESS's
+extra stand-in). Present when G-SELF lands in S0.8, after S0.6b: 25 (all except G-HEADERS and
+G-REPRO). S0.7 adds none. After S0.9b: 27.
 
 ### After M0
 
@@ -748,6 +799,12 @@ Each assumption has its ADR, or the slice where its ADR will be written.
   are unrelated.
 - **OG images carry their text in PNG metadata** (ADR in S2.10), so G-REDACT's byte search covers
   them as R-CNT-08 requires. The metadata is fixed for the same input, so G-REPRO still holds.
+- **S0.8 runs before S0.7** (owner decision, 2026-11-30), although §8 lists S0.7 first. §8
+  lists M0's contents and sets no order, and neither slice needs the other's code. Running G-SELF
+  first means every later patch is proven by it, and the gate report has a real G-SELF to show.
+- **G-DEPS has two patches** (owner decision, 2026-11-30): one for the ADR check, one for the
+  license check (whitepaper v0.7.1). One patch trips only one check, so the second is what keeps
+  the license check proven.
 - **Gate placements §8 doesn't make:** G-CODESIZE and G-SUPPRESS (S0.2b), G-GOLD (S0.3b),
   G-REPRO (S0.9b) and G-CHAIN (S2.5). Each slice's PR records its placement.
 - **`thresholds.json` holds every numeric pass/fail limit in §3 and §6, each with a direction**
