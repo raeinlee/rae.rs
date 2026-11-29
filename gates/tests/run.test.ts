@@ -19,17 +19,28 @@ function gate(id: string, run: string[], extra: Record<string, unknown> = {}): M
   return { id, title: `Gate ${id}`, order: 10, blocking: true, profiles: ['pr'], run, ...extra };
 }
 
-function workspace(manifests: Manifest[]): Workspace {
+function workspace(manifests: Manifest[], shared: Manifest[] = []): Workspace {
   const root = mkdtempSync(join(tmpdir(), 'gauntlet-'));
   const gatesDir = join(root, 'gauntlet');
-  mkdirSync(gatesDir);
+  mkdirSync(join(gatesDir, 'shared'), { recursive: true });
   for (const m of manifests) writeFileSync(join(gatesDir, `${m.id}.json`), JSON.stringify(m));
+  for (const m of shared) {
+    writeFileSync(join(gatesDir, 'shared', `${m.id}.json`), JSON.stringify(m));
+  }
   return { root, gatesDir, reportsDir: join(root, 'reports') };
 }
 
+function step(id: string, run: string[], extra: Record<string, unknown> = {}): Manifest {
+  return { id, title: `Step ${id}`, run, ...extra };
+}
+
+/** A shell command that waits up to 10 s for a file in the workspace, then fails. */
+const waitFor = (file: string) =>
+  `i=0; while [ ! -f ${file} ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i+1)); done; test -f ${file}`;
+
 async function run(
   ws: Workspace,
-  options: { profile?: string; only?: string[]; env?: Record<string, string> } = {},
+  options: { profile?: string; only?: string[]; jobs?: number; env?: Record<string, string> } = {},
 ) {
   let out = '';
   const result = await runGauntlet({
@@ -214,6 +225,191 @@ describe('runGauntlet', () => {
   });
 });
 
+describe('shared steps', () => {
+  it('runs a shared step once, before every gate that needs it', async () => {
+    const ws = workspace(
+      [
+        gate('G-A', ['test "$(cat count)" = 1'], { order: 10, needs: ['build'] }),
+        gate('G-B', ['test "$(cat count)" = 1'], { order: 20, needs: ['build'] }),
+      ],
+      [
+        step('build', [
+          // printf, so the printed command itself doesn't contain the marker.
+          "printf 'built%s\\n' -once; echo $(( $(cat count 2>/dev/null || echo 0) + 1 )) > count",
+        ]),
+      ],
+    );
+    const { ok, out } = await run(ws);
+    expect(ok).toBe(true);
+    expect(out.match(/built-once/g)).toHaveLength(1);
+    expect(out.indexOf('built-once')).toBeLessThan(out.indexOf('G-A'));
+    const shared = JSON.parse(readFileSync(join(ws.reportsDir, 'shared', 'build.json'), 'utf8'));
+    expect(shared).toMatchObject({
+      id: 'build',
+      title: 'Step build',
+      status: 'pass',
+      log: 'build.log',
+    });
+    expect(readFileSync(join(ws.reportsDir, 'shared', 'build.log'), 'utf8')).toContain(
+      'built-once',
+    );
+  });
+
+  it('fails every gate that needs a failed shared step, without running it, and says why', async () => {
+    const ws = workspace(
+      [
+        gate('G-A', ['echo ran-a'], { order: 10, needs: ['build'] }),
+        gate('G-B', ['echo ran-b'], { order: 20 }),
+      ],
+      [step('build', ['exit 4'])],
+    );
+    const { ok, out } = await run(ws);
+    expect(ok).toBe(false);
+    expect(out).not.toContain('ran-a');
+    expect(out).toContain('ran-b');
+    expect(report(ws, 'G-A')).toMatchObject({
+      status: 'fail',
+      reason: expect.stringMatching(/shared step "build".*failed/),
+      steps: [],
+    });
+    expect(readFileSync(join(ws.reportsDir, 'gates', 'G-A.log'), 'utf8')).toMatch(/build/);
+    expect(report(ws, 'G-B').status).toBe('pass');
+  });
+
+  it('runs the shared steps a gate needs when only that gate is asked for', async () => {
+    const ws = workspace(
+      [gate('G-A', ['test -f built'], { needs: ['build'] }), gate('G-B', ['true'])],
+      [step('build', ['touch built']), step('unused', ['echo unused-step'])],
+    );
+    const { ok, out } = await run(ws, { only: ['G-A'] });
+    expect(ok).toBe(true);
+    expect(out).not.toContain('unused-step');
+  });
+
+  it('gives every step and gate of one run the same run id, and a new one each run', async () => {
+    const ws = workspace(
+      [
+        gate('G-A', ['test "$GAUNTLET_RUN" = "$(cat id)"; echo "$GAUNTLET_RUN" >> ids'], {
+          needs: ['s'],
+        }),
+      ],
+      [step('s', ['test -n "$GAUNTLET_RUN"; echo "$GAUNTLET_RUN" > id'])],
+    );
+    expect((await run(ws)).ok).toBe(true);
+    expect((await run(ws)).ok).toBe(true);
+    const ids = readFileSync(join(ws.root, 'ids'), 'utf8').trim().split('\n');
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).not.toBe(ids[1]);
+  });
+
+  it('lists the shared steps in the summary', async () => {
+    const ws = workspace([gate('G-A', ['true'], { needs: ['build'] })], [step('build', ['true'])]);
+    const { out } = await run(ws);
+    const summary = JSON.parse(readFileSync(join(ws.reportsDir, 'gauntlet.json'), 'utf8'));
+    expect(summary.shared).toEqual([
+      { id: 'build', title: 'Step build', status: 'pass', durationMs: expect.any(Number) },
+    ]);
+    expect(summary.wallMs).toEqual(expect.any(Number));
+    expect(out).toMatch(/shared build\s+\d+\.\d s {2}pass/);
+    expect(out).toMatch(/Wall time \d+\.\d s/);
+  });
+
+  it('clears old shared step reports on a full run', async () => {
+    const ws = workspace([gate('G-A', ['true'])]);
+    const old = join(ws.reportsDir, 'shared', 'old.json');
+    mkdirSync(join(ws.reportsDir, 'shared'), { recursive: true });
+    writeFileSync(old, '{}');
+    await run(ws);
+    expect(existsSync(old)).toBe(false);
+  });
+});
+
+describe('running gates side by side', () => {
+  it('runs independent gates at the same time', async () => {
+    const ws = workspace([
+      gate('G-A', ['touch a', waitFor('b')], { order: 10 }),
+      gate('G-B', ['touch b', waitFor('a')], { order: 20 }),
+    ]);
+    const { ok } = await run(ws, { jobs: 2 });
+    expect(ok).toBe(true);
+  });
+
+  it('prints output and writes the summary in manifest order, whatever finishes first', async () => {
+    const ws = workspace([
+      gate('G-A', [waitFor('b-done'), 'echo first-gate'], { order: 10 }),
+      gate('G-B', ['echo second-gate', 'touch b-done'], { order: 20 }),
+    ]);
+    const { ok, out } = await run(ws, { jobs: 2 });
+    expect(ok).toBe(true);
+    expect(out.indexOf('G-A')).toBeLessThan(out.indexOf('second-gate'));
+    expect(out.indexOf('first-gate')).toBeLessThan(out.indexOf('second-gate'));
+    const summary = JSON.parse(readFileSync(join(ws.reportsDir, 'gauntlet.json'), 'utf8'));
+    expect(summary.gates.map((g: { id: string }) => g.id)).toEqual(['G-A', 'G-B']);
+  });
+
+  it('never runs two gates that use the same resource at the same time', async () => {
+    const hold = (id: string) =>
+      `test ! -f busy && touch busy && echo ${id} >> seen && sleep 0.2 && rm busy`;
+    const ws = workspace(
+      [
+        gate('G-A', [hold('a')], { order: 10, uses: ['browser'] }),
+        gate('G-B', [hold('b')], { order: 20, uses: ['browser'] }),
+        gate('G-C', [hold('c')], { order: 30, uses: ['port', 'browser'] }),
+      ],
+      [],
+    );
+    const { ok } = await run(ws, { jobs: 4 });
+    expect(ok).toBe(true);
+    expect(readFileSync(join(ws.root, 'seen'), 'utf8').trim().split('\n')).toHaveLength(3);
+  });
+
+  it('keeps a shared step from running beside a gate that uses the same resource', async () => {
+    const hold = 'test ! -f busy && touch busy && sleep 0.2 && rm busy';
+    const ws = workspace(
+      [
+        gate('G-A', [hold], { order: 10, uses: ['astro'] }),
+        gate('G-B', ['true'], { order: 20, needs: ['build'] }),
+      ],
+      [step('build', [hold], { uses: ['astro'] })],
+    );
+    expect((await run(ws, { jobs: 4 })).ok).toBe(true);
+  });
+
+  it('runs an exclusive gate alone, before the other gates', async () => {
+    const other = 'test ! -f alone && touch "others-$GATE_ID" && sleep 0.1 && test ! -f alone';
+    const ws = workspace([
+      gate('G-A', [other], { order: 10 }),
+      gate('G-X', ['ls others-* 2>/dev/null && exit 1; touch alone; sleep 0.3; rm alone'], {
+        order: 20,
+        exclusive: true,
+      }),
+      gate('G-B', [other], { order: 30 }),
+    ]);
+    const { ok, out } = await run(ws, { jobs: 4 });
+    expect(ok).toBe(true);
+    expect(out.indexOf('G-A')).toBeLessThan(out.indexOf('G-X'));
+  });
+
+  it('runs a gate after the gates it names, when they are part of the run', async () => {
+    const ws = workspace([
+      gate('G-A', ['sleep 0.3', 'touch a-done'], { order: 10 }),
+      gate('G-R', ['test -f a-done'], { order: 20, after: ['G-A'] }),
+    ]);
+    expect((await run(ws, { jobs: 4 })).ok).toBe(true);
+    expect((await run(ws, { only: ['G-R'], jobs: 4 })).ok).toBe(true);
+  });
+
+  it('runs one gate at a time in manifest order with jobs 1', async () => {
+    const ws = workspace([
+      gate('G-A', ['echo a >> order'], { order: 10 }),
+      gate('G-B', ['echo b >> order'], { order: 20 }),
+      gate('G-C', ['echo c >> order'], { order: 30 }),
+    ]);
+    await run(ws, { jobs: 1 });
+    expect(readFileSync(join(ws.root, 'order'), 'utf8')).toBe('a\nb\nc\n');
+  });
+});
+
 describe('loadManifests', () => {
   const invalid: [string, Record<string, unknown>][] = [
     ['a missing field', { blocking: undefined }],
@@ -227,6 +423,11 @@ describe('loadManifests', () => {
     ['a malformed profile', { profiles: ['PR'] }],
     ['no steps', { run: [] }],
     ['an empty step', { run: [' '] }],
+    ['a malformed need', { needs: ['Build'] }],
+    ['an empty list of needs', { needs: [] }],
+    ['a malformed resource', { uses: ['Port 1'] }],
+    ['a non-boolean exclusive', { exclusive: 'yes' }],
+    ['a malformed after', { after: ['g-b'] }],
   ];
 
   it.each(invalid)('rejects a manifest with %s', (_label, change) => {
@@ -255,6 +456,56 @@ describe('loadManifests', () => {
   });
 });
 
+describe('how gates relate', () => {
+  const load = async (manifests: Manifest[], shared: Manifest[] = []) =>
+    run(workspace(manifests, shared));
+
+  it('rejects a need that names no shared step', async () => {
+    await expect(load([gate('G-A', ['true'], { needs: ['nope'] })])).rejects.toThrow(/"nope"/);
+  });
+
+  it('rejects a shared step with an unknown field, a bad id or a file name that does not match', async () => {
+    const a = [gate('G-A', ['true'], { needs: ['build'] })];
+    await expect(load(a, [step('build', ['true'], { order: 1 })])).rejects.toThrow(GauntletError);
+    await expect(load(a, [step('Build', ['true'])])).rejects.toThrow(GauntletError);
+    await expect(load(a, [step('build', [])])).rejects.toThrow(GauntletError);
+  });
+
+  it('rejects an after that names an unknown gate or one that comes later', async () => {
+    await expect(load([gate('G-A', ['true'], { after: ['G-NOPE'] })])).rejects.toThrow(/G-NOPE/);
+    await expect(
+      load([
+        gate('G-A', ['true'], { order: 10, after: ['G-B'] }),
+        gate('G-B', ['true'], { order: 20 }),
+      ]),
+    ).rejects.toThrow(/G-B/);
+  });
+
+  it('rejects an exclusive gate that waits for other gates', async () => {
+    await expect(
+      load([
+        gate('G-A', ['true'], { order: 10 }),
+        gate('G-B', ['true'], { order: 20, exclusive: true, after: ['G-A'] }),
+      ]),
+    ).rejects.toThrow(GauntletError);
+  });
+
+  it('rejects jobs below 1', async () => {
+    await expect(run(workspace([gate('G-A', ['true'])]), { jobs: 0 })).rejects.toThrow(
+      GauntletError,
+    );
+  });
+});
+
+describe('the real gauntlet', () => {
+  const real = join(import.meta.dirname, '..', 'gauntlet');
+
+  it('builds the site only in its shared step', () => {
+    const manifests = loadManifests(real) as unknown as { run: string[] }[];
+    for (const m of manifests) expect(m.run).not.toContain('pnpm build');
+  });
+});
+
 describe('the command line', () => {
   const cli = (args: string[]) =>
     spawnSync(process.execPath, ['gates/run.mjs', ...args], { encoding: 'utf8' });
@@ -267,6 +518,11 @@ describe('the command line', () => {
 
   it('exits with 2 on an unknown option', () => {
     expect(cli(['--bogus']).status).toBe(2);
+  });
+
+  it('exits with 2 when jobs is not a whole number of at least 1', () => {
+    expect(cli(['--jobs', '0', '--only', 'G-LINT']).status).toBe(2);
+    expect(cli(['--jobs', 'many', '--only', 'G-LINT']).status).toBe(2);
   });
 
   it('runs when started through a symbolic link', () => {

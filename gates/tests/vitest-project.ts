@@ -10,6 +10,7 @@ export const ROOT = join(import.meta.dirname, '..', '..');
 const SETTINGS = [
   'gates/vitest.config.ts',
   'gates/vitest/property-setup.ts',
+  'gates/vitest/project-reporter.ts',
   'gates/scripts/thresholds.ts',
   'gates/scripts/coverage-scope.ts',
   'gates/thresholds.json',

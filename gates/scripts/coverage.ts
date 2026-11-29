@@ -1,12 +1,17 @@
 // G-COV: coverage. Owner-controlled (whitepaper §2.4, §6.1; ADR-0006).
 //
-//   node gates/scripts/coverage.ts     run by G-COV from the repo root; writes $GATE_RESULT
+//   node gates/scripts/coverage.ts            run from the repo root; writes $GATE_RESULT
+//   node gates/scripts/coverage.ts --shared   G-COV in the gauntlet: judges the shared run
 //
 // Runs every test project of gates/vitest.config.ts with V8 coverage, then checks lines,
 // branches and functions against gates/thresholds.json: coverage.lib.* for src/lib/** and
 // coverage.repo.* for the whole scope (gates/scripts/coverage-scope.ts). Every file in scope
 // must have coverage data, so a file can't escape by never being loaded. It judges coverage
 // only: G-UNIT judges whether the tests pass.
+//
+// With --shared (ADR-0014) it runs nothing: the gauntlet's "vitest" shared step
+// (gates/scripts/vitest-shared.ts) ran every project with coverage, exactly as this gate does, and
+// the gate judges the coverage that run left. The run must be from this gauntlet run.
 
 import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -14,7 +19,8 @@ import { fileURLToPath } from 'node:url';
 import { COVERAGE_DIRS, inCoverageScope, LIB_PREFIX } from './coverage-scope.ts';
 import { repoFiles } from './source-files.ts';
 import { limit, meets, readThresholds, type Thresholds } from './thresholds.ts';
-import { type GateIo, runVitest } from './vitest-gate.ts';
+import { type GateIo, type GateOptions, runVitest } from './vitest-gate.ts';
+import { readSharedRun } from './vitest-shared.ts';
 
 export const SUMMARY_FILE = 'reports/coverage/coverage-summary.json';
 export const METRICS = ['lines', 'branches', 'functions'] as const;
@@ -120,10 +126,21 @@ function report(result: CoverageResult): string {
   return `${lines.join('\n')}\n`;
 }
 
-/** Runs every project with coverage and judges it. Returns the exit code: 0 pass, 1 fail. */
-export function coverageGate(io: GateIo): number {
+/** Runs every project with coverage, or reads the shared run's exit code; a problem otherwise. */
+function vitestRun(io: GateIo, options: GateOptions): { exitCode: number } | { problem: string } {
+  if (options.shared) return readSharedRun(io.root, io.runId);
   rmSync(join(io.root, 'reports', 'coverage'), { recursive: true, force: true });
-  const exitCode = io.run(io.root, ['--coverage.enabled', '--reporter=dot'], {});
+  return { exitCode: io.run(io.root, ['--coverage.enabled', '--reporter=dot'], {}) };
+}
+
+/** Runs every project with coverage and judges it. Returns the exit code: 0 pass, 1 fail. */
+export function coverageGate(io: GateIo, options: GateOptions = {}): number {
+  const run = vitestRun(io, options);
+  if ('problem' in run) {
+    io.write(`\ncoverage: FAIL. ${run.problem}\n`);
+    return 1;
+  }
+  const { exitCode } = run;
   const summaryFile = join(io.root, SUMMARY_FILE);
   if (!existsSync(summaryFile)) {
     io.write(`\ncoverage: FAIL. Vitest wrote no ${SUMMARY_FILE} (exit code ${exitCode}).\n`);
@@ -146,10 +163,20 @@ export function coverageGate(io: GateIo): number {
 // Not import.meta.main: Node versions without it would skip the gate and exit 0, a silent pass.
 const entry = process.argv[1];
 if (entry && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))) {
-  process.exitCode = coverageGate({
-    root: process.cwd(),
-    resultFile: process.env.GATE_RESULT,
-    write: (text) => process.stdout.write(text),
-    run: runVitest,
-  });
+  const args = process.argv.slice(2);
+  if (args.length > 1 || (args.length === 1 && args[0] !== '--shared')) {
+    process.stdout.write('usage: node gates/scripts/coverage.ts [--shared]\n');
+    process.exitCode = 2;
+  } else {
+    process.exitCode = coverageGate(
+      {
+        root: process.cwd(),
+        resultFile: process.env.GATE_RESULT,
+        write: (text) => process.stdout.write(text),
+        run: runVitest,
+        runId: process.env.GAUNTLET_RUN,
+      },
+      { shared: args[0] === '--shared' },
+    );
+  }
 }

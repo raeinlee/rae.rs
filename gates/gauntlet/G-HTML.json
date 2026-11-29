@@ -4,5 +4,6 @@
   "order": 160,
   "blocking": true,
   "profiles": ["pr"],
-  "run": ["pnpm build", "pnpm exec node gates/scripts/html.ts"]
+  "needs": ["build"],
+  "run": ["pnpm exec node gates/scripts/html.ts"]
 }

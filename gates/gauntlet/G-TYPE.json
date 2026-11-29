@@ -4,6 +4,7 @@
   "order": 10,
   "blocking": true,
   "profiles": ["pr"],
+  "uses": ["astro"],
   "run": [
     "pnpm exec astro check",
     "pnpm exec tsc --noEmit",
