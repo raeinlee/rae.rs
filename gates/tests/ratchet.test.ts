@@ -1,0 +1,216 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  type Baseline,
+  metricsFromReports,
+  ratchetGate,
+  scoreComparison,
+  thresholdProblems,
+} from '../scripts/ratchet.ts';
+import type { Thresholds } from '../scripts/thresholds.ts';
+import { gitRepo } from './git-repo.ts';
+
+function thresholds(over: Partial<Thresholds> = {}): Thresholds {
+  return {
+    limits: {
+      'coverage.lib.lines': { value: 98, direction: 'min', unit: '%', source: 's' },
+      'js.home': { value: 12, direction: 'max', unit: 'kB', source: 's' },
+      'bench.torusTarget': { value: 4, direction: 'max', unit: 'ms', source: 's', blocking: false },
+    },
+    trace: { enforcedMilestones: ['M0'] },
+    mock: { enforceOnRepo: false },
+    ...over,
+  };
+}
+
+function withLimit(id: string, change: object): Thresholds {
+  const t = structuredClone(thresholds());
+  t.limits[id] = { ...t.limits[id], ...change } as Thresholds['limits'][string];
+  return t;
+}
+
+describe('thresholdProblems', () => {
+  it('passes identical files', () => {
+    expect(thresholdProblems(thresholds(), thresholds())).toEqual([]);
+  });
+
+  it('fails when a min limit falls', () => {
+    const problems = thresholdProblems(thresholds(), withLimit('coverage.lib.lines', { value: 97 }));
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('coverage.lib.lines');
+  });
+
+  it('fails when a max limit rises', () => {
+    expect(thresholdProblems(thresholds(), withLimit('js.home', { value: 12.5 }))).toHaveLength(1);
+  });
+
+  it('passes when limits get stricter', () => {
+    const head = withLimit('coverage.lib.lines', { value: 99 });
+    head.limits['js.home'] = { ...head.limits['js.home'], value: 10 } as never;
+    expect(thresholdProblems(thresholds(), head)).toEqual([]);
+  });
+
+  it('fails when a limit changes direction', () => {
+    expect(thresholdProblems(thresholds(), withLimit('js.home', { direction: 'min' }))).toHaveLength(1);
+  });
+
+  it('fails when a blocking limit becomes a warning', () => {
+    expect(thresholdProblems(thresholds(), withLimit('js.home', { blocking: false }))).toHaveLength(1);
+  });
+
+  it('passes when a warning becomes blocking', () => {
+    expect(
+      thresholdProblems(thresholds(), withLimit('bench.torusTarget', { blocking: true })),
+    ).toEqual([]);
+  });
+
+  it('fails when a limit is removed', () => {
+    const head = structuredClone(thresholds());
+    delete head.limits['js.home'];
+    expect(thresholdProblems(thresholds(), head)[0]).toContain('js.home');
+  });
+
+  it('passes when a limit is added', () => {
+    const head = withLimit('js.new', { value: 1, direction: 'max', unit: 'kB', source: 's' });
+    expect(thresholdProblems(thresholds(), head)).toEqual([]);
+  });
+
+  it('fails when trace.enforcedMilestones shrinks', () => {
+    const base = thresholds({ trace: { enforcedMilestones: ['M0', 'M1'] } });
+    const head = thresholds({ trace: { enforcedMilestones: ['M0'] } });
+    expect(thresholdProblems(base, head)[0]).toContain('M1');
+  });
+
+  it('passes when trace.enforcedMilestones grows', () => {
+    const head = thresholds({ trace: { enforcedMilestones: ['M0', 'M1'] } });
+    expect(thresholdProblems(thresholds(), head)).toEqual([]);
+  });
+
+  it('fails when mock.enforceOnRepo goes back to false', () => {
+    const base = thresholds({ mock: { enforceOnRepo: true } });
+    expect(thresholdProblems(base, thresholds())).toHaveLength(1);
+  });
+
+  it('passes when mock.enforceOnRepo turns on', () => {
+    expect(thresholdProblems(thresholds(), thresholds({ mock: { enforceOnRepo: true } }))).toEqual(
+      [],
+    );
+  });
+});
+
+describe('scoreComparison', () => {
+  it('passes equal and higher scores', () => {
+    const r = scoreComparison(
+      { 'coverage.repo.lines': 97.93, 'mutation.chain': 90 },
+      { 'coverage.repo.lines': 97.93, 'mutation.chain': 95 },
+    );
+    expect(r).toEqual({ problems: [], skipped: [] });
+  });
+
+  it('fails a score below master', () => {
+    const r = scoreComparison({ 'coverage.repo.lines': 97.93 }, { 'coverage.repo.lines': 97.92 });
+    expect(r.problems).toHaveLength(1);
+    expect(r.problems[0]).toContain('97.92');
+    expect(r.problems[0]).toContain('97.93');
+  });
+
+  it('skips, visibly, a score master has but this run did not measure', () => {
+    const r = scoreComparison({ 'mutation.ec': 91 }, {});
+    expect(r.problems).toEqual([]);
+    expect(r.skipped[0]).toContain('mutation.ec');
+  });
+
+  it('skips, visibly, a score master has no record of', () => {
+    const r = scoreComparison({}, { 'mutation.bloom': 85 });
+    expect(r.problems).toEqual([]);
+    expect(r.skipped[0]).toContain('mutation.bloom');
+  });
+});
+
+function writeReports(dir: string, cov: object | null, mut: object | null): void {
+  mkdirSync(join(dir, 'gates'), { recursive: true });
+  if (cov) writeFileSync(join(dir, 'gates/G-COV.json'), JSON.stringify({ result: { metrics: cov } }));
+  if (mut) writeFileSync(join(dir, 'gates/G-MUT.json'), JSON.stringify({ result: { metrics: mut } }));
+}
+
+describe('metricsFromReports', () => {
+  it('reads coverage and mutation metrics from the gate reports', () => {
+    const dir = gitRepo({});
+    writeReports(dir, { 'coverage.lib.lines': 100, files: 3 }, { 'mutation.chain': 92.5 });
+    expect(metricsFromReports(dir)).toEqual({ 'coverage.lib.lines': 100, 'mutation.chain': 92.5 });
+  });
+
+  it('returns what it finds when a report is missing or has no result', () => {
+    const dir = gitRepo({});
+    writeReports(dir, null, null);
+    writeFileSync(join(dir, 'gates/G-MUT.json'), JSON.stringify({ result: null }));
+    expect(metricsFromReports(dir)).toEqual({});
+  });
+});
+
+const THRESHOLDS = JSON.stringify(thresholds(), null, 2);
+
+function repoWithThresholds(headText: string) {
+  const root = gitRepo({ 'gates/thresholds.json': THRESHOLDS });
+  const run = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+    }).trim();
+  run('commit', '-qm', 'base');
+  const base = run('rev-parse', 'HEAD');
+  writeFileSync(join(root, 'gates/thresholds.json'), headText);
+  const event = join(root, '.event.json');
+  writeFileSync(event, JSON.stringify({ pull_request: { labels: [], base: { sha: base } } }));
+  return { root, event };
+}
+
+function runGate(headText: string, baseline: Baseline | null, head: object = {}) {
+  const { root, event } = repoWithThresholds(headText);
+  writeReports(join(root, 'reports'), head, {});
+  const out: string[] = [];
+  const resultFile = join(root, '.result.json');
+  const code = ratchetGate({
+    root,
+    env: { GITHUB_EVENT_PATH: event },
+    resultFile,
+    write: (t) => out.push(t),
+    fetchBaseline: () => baseline,
+  });
+  return { code, out: out.join(''), result: JSON.parse(readFileSync(resultFile, 'utf8')) };
+}
+
+const BASELINE: Baseline = { run: 'run 1', metrics: { 'coverage.lib.lines': 99 } };
+
+describe('ratchetGate', () => {
+  it('passes when thresholds match master and scores hold', () => {
+    const { code, result } = runGate(THRESHOLDS, BASELINE, { 'coverage.lib.lines': 99 });
+    expect(code).toBe(0);
+    expect(result.problems).toEqual([]);
+    expect(result.baseline).toBe('run 1');
+  });
+
+  it('fails when a coverage threshold is lowered (the §6.4 patch)', () => {
+    const lowered = JSON.stringify(withLimit('coverage.lib.lines', { value: 97 }));
+    const { code, out } = runGate(lowered, BASELINE, { 'coverage.lib.lines': 99 });
+    expect(code).toBe(1);
+    expect(out).toContain('coverage.lib.lines');
+  });
+
+  it('fails when a measured score drops below master', () => {
+    const { code } = runGate(THRESHOLDS, BASELINE, { 'coverage.lib.lines': 98.5 });
+    expect(code).toBe(1);
+  });
+
+  it('fails when master has no baseline run to compare with', () => {
+    const { code, result } = runGate(THRESHOLDS, null, { 'coverage.lib.lines': 99 });
+    expect(code).toBe(1);
+    expect(result.problems[0]).toContain('baseline');
+  });
+
+  it('fails when the thresholds file does not parse', () => {
+    expect(runGate('{', BASELINE).code).toBe(1);
+  });
+});
