@@ -1,0 +1,26 @@
+# gitleaks settings for G-SECRETS (whitepaper §6.1; ADR-0012). gates/scripts/secrets.ts passes this
+# file with --config, so no .gitleaks.toml elsewhere is read, and runs gitleaks with
+# --ignore-gitleaks-allow and with no .gitleaksignore file, so these allowlists are the only
+# exceptions. Owner-controlled: change it only through a gate-change PR.
+title = "G-SECRETS"
+
+# Every rule gitleaks 8.30.1 ships with.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Self-test patches hold fake secrets on purpose (gates/selftest/, ADR-0002)."
+paths = ['''^gates/selftest/''']
+
+[[allowlists]]
+description = "The five Ed25519 test secret keys published in RFC 8032, section 7.1, in the known-answer vectors only (G-KAT)."
+condition = "AND"
+paths = ['''^tests/kat/vectors/ed25519-rfc8032\.json$''']
+regexTarget = "secret"
+regexes = [
+  '''^9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60$''',
+  '''^4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb$''',
+  '''^c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7$''',
+  '''^f5e5767cf153319517630f226876b86c8160cc583bc013744c6bf255f5cc0ee5$''',
+  '''^833fe62409237b9d62ec77587520911e9a759cec1d19755b7da901b96dca3d42$''',
+]
