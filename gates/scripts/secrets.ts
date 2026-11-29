@@ -1,0 +1,270 @@
+// G-SECRETS: no secrets in the repository. Owner-controlled (whitepaper §2.4, §6.1; ADR-0012).
+//
+//   node gates/scripts/secrets.ts      writes $GATE_RESULT
+//
+// Installs gitleaks 8.30.1 into .cache/tools/gitleaks/ from its GitHub release, refusing any
+// archive whose SHA-256 differs from the one pinned here, and scans every commit the change adds:
+// a pull request's commits from its base, a push's new commits, or, outside CI, the commits since
+// the branch left master. Uncommitted changes and new files are scanned too, as one more commit
+// made only for the scan, so a patch applied to the working tree is caught as well.
+//
+// gates/gitleaks.toml is the only source of exceptions: gitleaks runs with --config (so no
+// .gitleaks.toml and no GITLEAKS_CONFIG is read), --ignore-gitleaks-allow, and a .gitleaksignore
+// path that holds no file. gitleaks 8.30.1 still reads a .gitleaksignore at the repository's
+// root, so the gate fails while one exists. Secrets are redacted from its output; the gate prints
+// file, line, rule and commit only.
+
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const GITLEAKS_VERSION = '8.30.1';
+export const GITLEAKS_CONFIG = 'gates/gitleaks.toml';
+export const TOOLS_DIR = `.cache/tools/gitleaks/${GITLEAKS_VERSION}`;
+export const REPORT = 'reports/gitleaks/report.json';
+const RELEASES = `https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}`;
+
+/**
+ * SHA-256 of each release archive, from gitleaks_8.30.1_checksums.txt, checked against the
+ * digests GitHub lists for the release's assets (2026-11-29).
+ */
+const ARCHIVES: Record<string, string> = {
+  'darwin-arm64': 'b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5',
+  'darwin-x64': 'dfe101a4db2255fc85120ac7f3d25e4342c3c20cf749f2c20a18081af1952709',
+  'linux-arm64': 'e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080',
+  'linux-x64': '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb',
+};
+
+/** The pinned archive for a system, as Node names it (process.platform, process.arch). */
+export function archiveFor(platform: string, arch: string): { file: string; sha256: string } {
+  const sha256 = ARCHIVES[`${platform}-${arch}`];
+  if (!sha256) throw new Error(`There is no pinned gitleaks archive for ${platform}-${arch}.`);
+  return { file: `gitleaks_${GITLEAKS_VERSION}_${platform}_${arch}.tar.gz`, sha256 };
+}
+
+export type Download = (url: string) => Promise<Uint8Array>;
+
+const fetchBytes: Download = async (url) => {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Downloading ${url} failed: HTTP ${response.status}.`);
+  return new Uint8Array(await response.arrayBuffer());
+};
+
+const sha256Of = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+
+/**
+ * Installs gitleaks and returns its path. The archive is cached in .cache/tools and checked
+ * against its pinned SHA-256 every time; the binary is extracted from it afresh.
+ */
+export async function installGitleaks(
+  root: string,
+  download: Download = fetchBytes,
+): Promise<string> {
+  const { file, sha256 } = archiveFor(process.platform, process.arch);
+  const dir = join(root, TOOLS_DIR);
+  const archive = join(dir, file);
+  mkdirSync(dir, { recursive: true });
+  if (!existsSync(archive)) writeFileSync(archive, await download(`${RELEASES}/${file}`));
+  const actual = sha256Of(readFileSync(archive));
+  if (actual !== sha256) {
+    rmSync(archive, { force: true });
+    throw new Error(
+      `The SHA-256 of ${file} is ${actual}, which does not match the pinned ${sha256}.`,
+    );
+  }
+  const bin = join(dir, 'bin');
+  rmSync(bin, { recursive: true, force: true });
+  mkdirSync(bin);
+  execFileSync('tar', ['-xzf', archive, '-C', bin, 'gitleaks']);
+  return join(bin, 'gitleaks');
+}
+
+const git = (root: string, args: string[], env: NodeJS.ProcessEnv = {}) =>
+  execFileSync('git', args, {
+    cwd: root,
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+  }).trim();
+
+function tryGit(root: string, args: string[]): string | null {
+  try {
+    return git(root, args);
+  } catch {
+    return null;
+  }
+}
+
+const ZERO = /^0+$/;
+
+/**
+ * Where the scan starts: the commit before the change's first one, or null for the whole history.
+ * A pull request starts at its base, a push at the commit it replaced, and anything else where
+ * the branch left master.
+ */
+export function scanBase(root: string, env: NodeJS.ProcessEnv): string | null {
+  if (env.GITHUB_EVENT_PATH) {
+    const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'));
+    const base: unknown = event.pull_request?.base?.sha ?? event.before;
+    return typeof base === 'string' && !ZERO.test(base) ? base : null;
+  }
+  return (
+    tryGit(root, ['merge-base', 'HEAD', 'origin/master']) ??
+    tryGit(root, ['merge-base', 'HEAD', 'master'])
+  );
+}
+
+const SCAN_AUTHOR = {
+  GIT_AUTHOR_NAME: 'G-SECRETS',
+  GIT_AUTHOR_EMAIL: 'g-secrets@example.invalid',
+  GIT_COMMITTER_NAME: 'G-SECRETS',
+  GIT_COMMITTER_EMAIL: 'g-secrets@example.invalid',
+};
+
+/**
+ * HEAD, or a commit made only for the scan, on top of HEAD, holding the working tree with every
+ * new file git doesn't ignore. Neither the index nor any branch changes.
+ */
+function workingTreeCommit(root: string): { tip: string; extra: string | null } {
+  const head = git(root, ['rev-parse', 'HEAD']);
+  const index = join(mkdtempSync(join(tmpdir(), 'g-secrets-index-')), 'index');
+  const env = { GIT_INDEX_FILE: index };
+  git(root, ['read-tree', 'HEAD'], env);
+  git(root, ['add', '-A'], env);
+  const tree = git(root, ['write-tree'], env);
+  if (tree === git(root, ['rev-parse', 'HEAD^{tree}'])) return { tip: head, extra: null };
+  const extra = git(
+    root,
+    ['commit-tree', tree, '-p', head, '-m', 'G-SECRETS: uncommitted changes'],
+    {
+      ...env,
+      ...SCAN_AUTHOR,
+    },
+  );
+  return { tip: extra, extra };
+}
+
+interface GitleaksFinding {
+  RuleID: string;
+  File: string;
+  StartLine: number;
+  Commit: string;
+}
+
+export interface Finding {
+  rule: string;
+  file: string;
+  line: number;
+  /** The commit's short hash, or "uncommitted". */
+  commit: string;
+}
+
+/** The environment without variables gitleaks reads as settings. */
+const gitleaksEnv = (env: NodeJS.ProcessEnv) =>
+  Object.fromEntries(
+    Object.entries(process.env)
+      .concat(Object.entries(env))
+      .filter(([k]) => !/^gitleaks/i.test(k)),
+  );
+
+async function scan(root: string, env: NodeJS.ProcessEnv) {
+  const binary = await installGitleaks(root);
+  const base = scanBase(root, env);
+  const { tip, extra } = workingTreeCommit(root);
+  const range = base ? `${base}..${tip}` : tip;
+  const report = join(root, REPORT);
+  mkdirSync(join(root, 'reports', 'gitleaks'), { recursive: true });
+  rmSync(report, { force: true });
+  const noIgnoreFile = mkdtempSync(join(tmpdir(), 'g-secrets-ignore-'));
+  const args = [
+    'git',
+    '--no-banner',
+    `--config=${GITLEAKS_CONFIG}`,
+    '--ignore-gitleaks-allow',
+    `--gitleaks-ignore-path=${noIgnoreFile}`,
+    '--redact',
+    '--report-format=json',
+    `--report-path=${report}`,
+    '--exit-code=1',
+    `--log-opts=${range}`,
+    '.',
+  ];
+  const out = spawnSync(binary, args, { cwd: root, env: gitleaksEnv(env), stdio: 'inherit' });
+  if (!existsSync(report)) throw new Error(`gitleaks wrote no report (exit code ${out.status}).`);
+  const findings = (JSON.parse(readFileSync(report, 'utf8')) as GitleaksFinding[]).map((f) => ({
+    rule: f.RuleID,
+    file: f.File,
+    line: f.StartLine,
+    commit: f.Commit === extra ? 'uncommitted' : f.Commit.slice(0, 7),
+  }));
+  const problems =
+    out.status === 0 || findings.length > 0 ? [] : [`gitleaks exited with code ${out.status}.`];
+  if (existsSync(join(root, '.gitleaksignore'))) {
+    problems.push(
+      '.gitleaksignore switches findings off. G-SECRETS allows exceptions only in gates/gitleaks.toml.',
+    );
+  }
+  const commits = Number(git(root, ['rev-list', '--count', base ? `${base}..${tip}` : tip]));
+  return { findings, problems, commits, base };
+}
+
+export interface SecretsIo {
+  root: string;
+  env: NodeJS.ProcessEnv;
+  resultFile: string | undefined;
+  write: (text: string) => void;
+}
+
+/** Runs G-SECRETS. Returns the exit code: 0 pass, 1 fail. */
+export async function secretsGate(io: SecretsIo): Promise<number> {
+  let outcome: Awaited<ReturnType<typeof scan>> = {
+    findings: [],
+    problems: [],
+    commits: 0,
+    base: null,
+  };
+  try {
+    outcome = await scan(io.root, io.env);
+  } catch (err) {
+    outcome.problems.push(String(err));
+  }
+  const { findings, commits, base } = outcome;
+  const problems = [
+    ...outcome.problems,
+    ...findings.map(
+      (f) =>
+        `${f.file}:${f.line} ${f.rule}, in ${f.commit === 'uncommitted' ? 'uncommitted changes' : `commit ${f.commit}`}.`,
+    ),
+  ];
+  const from = base ? `since ${base.slice(0, 7)}` : 'in the whole history';
+  const value = `${commits} commit(s) ${from}, ${findings.length} finding(s)`;
+  io.write(
+    `\nsecrets: ${problems.length === 0 ? 'PASS' : 'FAIL'}. ${value}.\n${problems.map((p) => `  - ${p}\n`).join('')}`,
+  );
+  if (io.resultFile) {
+    const metrics = { commits, findings: findings.length };
+    writeFileSync(io.resultFile, JSON.stringify({ value, metrics, findings, problems }, null, 2));
+  }
+  return problems.length === 0 ? 0 : 1;
+}
+
+// Not import.meta.main: Node versions without it would skip the gate and exit 0, a silent pass.
+const entry = process.argv[1];
+if (entry && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))) {
+  process.exitCode = await secretsGate({
+    root: process.cwd(),
+    env: process.env,
+    resultFile: process.env.GATE_RESULT,
+    write: (text) => process.stdout.write(text),
+  });
+}
