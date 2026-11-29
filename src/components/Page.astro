@@ -15,12 +15,26 @@ interface Props {
 
 const site = loadSite();
 const { title, description = site.description } = Astro.props;
+
+// Self-test (gates/selftest): a large render-blocking script. G-LH must fail. 600 kB of text that
+// gzip can't shrink much, from a fixed xorshift sequence, so every build is the same.
+const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+let seed = 2463534242;
+const noise: string[] = [];
+for (let i = 0; i < 600_000; i++) {
+  seed ^= seed << 13;
+  seed ^= seed >>> 17;
+  seed ^= seed << 5;
+  noise.push(ALPHABET[(seed >>> 0) % 64] ?? 'A');
+}
+const blocking = `window.selftestNoise = "${noise.join('')}";`;
 ---
 
 <!doctype html>
 <html lang={site.lang}>
   <head>
     <meta charset="utf-8" />
+    <script is:inline set:html={blocking}></script>
     <meta name="description" content={description} />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
