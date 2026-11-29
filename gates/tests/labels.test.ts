@@ -103,7 +103,7 @@ describe('labelProblems', () => {
 
 describe('changedPaths', () => {
   it('counts both sides of a rename', () => {
-    const root = gitRepo({ 'gates/a.ts': 'a\n'.repeat(20) });
+    const root = gitRepo({ 'gates/a.ts': 'a\n'.repeat(20), 'src/b.ts': 'b' });
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'base'], {
       cwd: root,
     });

@@ -4,8 +4,10 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   type Baseline,
+  fetchMasterBaseline,
   metricsFromReports,
   ratchetGate,
+  realGh,
   scoreComparison,
   thresholdProblems,
 } from '../scripts/ratchet.ts';
@@ -37,7 +39,10 @@ describe('thresholdProblems', () => {
   });
 
   it('fails when a min limit falls', () => {
-    const problems = thresholdProblems(thresholds(), withLimit('coverage.lib.lines', { value: 97 }));
+    const problems = thresholdProblems(
+      thresholds(),
+      withLimit('coverage.lib.lines', { value: 97 }),
+    );
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain('coverage.lib.lines');
   });
@@ -53,11 +58,15 @@ describe('thresholdProblems', () => {
   });
 
   it('fails when a limit changes direction', () => {
-    expect(thresholdProblems(thresholds(), withLimit('js.home', { direction: 'min' }))).toHaveLength(1);
+    expect(
+      thresholdProblems(thresholds(), withLimit('js.home', { direction: 'min' })),
+    ).toHaveLength(1);
   });
 
   it('fails when a blocking limit becomes a warning', () => {
-    expect(thresholdProblems(thresholds(), withLimit('js.home', { blocking: false }))).toHaveLength(1);
+    expect(thresholdProblems(thresholds(), withLimit('js.home', { blocking: false }))).toHaveLength(
+      1,
+    );
   });
 
   it('passes when a warning becomes blocking', () => {
@@ -131,8 +140,10 @@ describe('scoreComparison', () => {
 
 function writeReports(dir: string, cov: object | null, mut: object | null): void {
   mkdirSync(join(dir, 'gates'), { recursive: true });
-  if (cov) writeFileSync(join(dir, 'gates/G-COV.json'), JSON.stringify({ result: { metrics: cov } }));
-  if (mut) writeFileSync(join(dir, 'gates/G-MUT.json'), JSON.stringify({ result: { metrics: mut } }));
+  if (cov)
+    writeFileSync(join(dir, 'gates/G-COV.json'), JSON.stringify({ result: { metrics: cov } }));
+  if (mut)
+    writeFileSync(join(dir, 'gates/G-MUT.json'), JSON.stringify({ result: { metrics: mut } }));
 }
 
 describe('metricsFromReports', () => {
@@ -212,5 +223,70 @@ describe('ratchetGate', () => {
 
   it('fails when the thresholds file does not parse', () => {
     expect(runGate('{', BASELINE).code).toBe(1);
+  });
+});
+
+describe('fetchMasterBaseline', () => {
+  it("reads the scores from master's latest successful run", () => {
+    const calls: string[][] = [];
+    const gh = (args: string[]) => {
+      calls.push(args);
+      if (args[1] === 'list') return JSON.stringify([{ databaseId: 42, headSha: 'abcdef123' }]);
+      const dir = args[args.indexOf('--dir') + 1] as string;
+      writeReports(dir, { 'coverage.repo.lines': 97.5 }, { 'mutation.chain': 91 });
+      return '';
+    };
+    expect(fetchMasterBaseline('.', gh)).toEqual({
+      run: 'run 42 (abcdef1)',
+      metrics: { 'coverage.repo.lines': 97.5, 'mutation.chain': 91 },
+    });
+    expect(calls[0]).toEqual(expect.arrayContaining(['master', 'push', 'success']));
+    expect(calls[1]).toEqual(expect.arrayContaining(['42', 'gauntlet-reports']));
+  });
+
+  it('returns null when master has no successful run', () => {
+    expect(fetchMasterBaseline('.', () => '[]')).toBeNull();
+  });
+});
+
+describe('ratchetGate without gh', () => {
+  it('fails, naming the cause, when reading the baseline throws', () => {
+    const { root, event } = repoWithThresholds(THRESHOLDS);
+    const out: string[] = [];
+    const code = ratchetGate({
+      root,
+      env: { GITHUB_EVENT_PATH: event },
+      resultFile: undefined,
+      write: (t) => out.push(t),
+      fetchBaseline: () => {
+        throw new Error('gh: not logged in');
+      },
+    });
+    expect(code).toBe(1);
+    expect(out.join('')).toContain('not logged in');
+  });
+
+  it('fails when the base has no thresholds file', () => {
+    const root = gitRepo({ 'a.txt': 'a' });
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'b'], {
+      cwd: root,
+    });
+    const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+    const event = join(root, '.event.json');
+    writeFileSync(event, JSON.stringify({ pull_request: { base: { sha } } }));
+    const code = ratchetGate({
+      root,
+      env: { GITHUB_EVENT_PATH: event },
+      resultFile: undefined,
+      write: () => {},
+      fetchBaseline: () => BASELINE,
+    });
+    expect(code).toBe(1);
+  });
+});
+
+describe('realGh', () => {
+  it('runs the gh CLI and returns what it printed', () => {
+    expect(realGh('.')(['--version'])).toContain('gh version');
   });
 });
