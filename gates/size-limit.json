@@ -1,0 +1,20 @@
+{
+  "$comment": "Page types and their JavaScript budgets for G-JS (whitepaper §6.1, R-NFR-02, R-ASC-09; ADR-0010). Each page in dist/ takes the first type whose routes match its address (* is one path segment); any other page gets otherPages. A page must meet every limit its type lists, read from gates/thresholds.json. alsoCount adds files in dist/ that the type's budget includes even when no script loads them, such as the globe's bitmask. gates/scripts/js-budget.ts measures with size-limit, gzipped. Owner-controlled: change it only through a gate-change PR.",
+  "pages": [
+    { "type": "home", "routes": ["/"], "limits": ["js.home", "js.heroIsland"] },
+    { "type": "posts", "routes": ["/posts/", "/posts/*/"], "limits": ["js.static"] },
+    { "type": "work", "routes": ["/work/", "/work/*/"], "limits": ["js.static"] },
+    {
+      "type": "about",
+      "routes": ["/about/"],
+      "limits": ["js.about"],
+      "alsoCount": ["**/*bitmask*"]
+    },
+    { "type": "chain", "routes": ["/chain/"], "limits": ["js.static"] },
+    { "type": "verify", "routes": ["/verify/"], "limits": ["js.verify"] },
+    { "type": "key", "routes": ["/key/"], "limits": ["js.static"] },
+    { "type": "search", "routes": ["/search/"], "limits": ["js.search"] },
+    { "type": "404", "routes": ["/404.html"], "limits": ["js.notFound"] }
+  ],
+  "otherPages": { "limits": ["js.static"] }
+}

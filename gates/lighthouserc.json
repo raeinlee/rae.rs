@@ -1,0 +1,14 @@
+{
+  "$comment": "Lighthouse CI collection settings for G-LH (whitepaper §6.1, R-NFR-01, R-NFR-05; ADR-0010). gates/scripts/lighthouse.ts passes this file with --config, which turns off LHCI's own search for an rc file, adds the pages to measure, and removes every LHCI_ environment variable. It then reads the saved Lighthouse reports itself: it checks that each page ran 3 times on the mobile profile with simulated throttling, and compares the medians with gates/thresholds.json. Owner-controlled: change it only through a gate-change PR.",
+  "ci": {
+    "collect": {
+      "numberOfRuns": 3,
+      "settings": {
+        "onlyCategories": ["performance", "seo"],
+        "formFactor": "mobile",
+        "throttlingMethod": "simulate",
+        "chromeFlags": "--no-sandbox"
+      }
+    }
+  }
+}
