@@ -34,14 +34,15 @@ The owner approved these after the M0 plan audit, and whitepaper v0.6 adopted al
 | S0.5c Supply chain | `m0/s0.5c-supply-chain` | G-SECRETS, G-DEPS | done (PR #12) |
 | S0.6a Ratchet and label rules | `m0/s0.6a-ratchet` | G-RATCHET | in review |
 | S0.6b Ownership and human content | `m0/s0.6b-ownership` | G-HUMAN | planned |
-| S0.7 Gate report | `m0/s0.7-gate-report` | none | planned |
 | S0.8 Gate self-tests and schedules | `m0/s0.8-selftest` | G-SELF | planned |
+| S0.7 Gate report | `m0/s0.7-gate-report` | none | planned |
 | S0.9a Hosting and security headers | `m0/s0.9a-hosting` | G-HEADERS | planned |
 | S0.9b Reproducible build | `m0/s0.9b-repro` | G-REPRO | planned |
 | S0.10 Agent harness guidance | `m0/s0.10-harness-guidance` | none | planned |
 | S0.11 M0 QA run | `m0/s0.11-qa` | none | planned |
 
-Slices run in this order. Each is one branch and one PR (P7, CLAUDE.md). From S0.3a on, agent
+Slices run in this order; S0.8 runs before S0.7 so that G-SELF proves every patch from then on
+(owner decision, 2026-11-30). Each is one branch and one PR (P7, CLAUDE.md). From S0.3a on, agent
 sessions build them in review batches of stacked PRs (`docs/batches.md`). §8's S0.2 to S0.6 and
 S0.9 are split so each PR stays near P7's 400-line target (see Assumptions). Sizes are
 estimates: a slice that grows past the target is split again before its PR opens.
@@ -51,7 +52,7 @@ estimates: a slice that grows past the target is split again before its PR opens
 | Exit criterion | Met by | Evidence |
 |---|---|---|
 | CI is green on hello world | Every slice ends green; the hello-world page lands in S0.4a | The `gauntlet` check on each PR |
-| Every patch in `gates/selftest/` fails CI | Each gate's slice ships its patch; G-SELF runs them all from S0.8 | G-SELF in the S0.9b gate report: 26 of 26 patches caught |
+| Every patch in `gates/selftest/` fails CI | Each gate's slice ships its patch; G-SELF runs them all from S0.8 | G-SELF in the S0.9b gate report: 27 of 27 patches caught |
 | The Stop hook blocks a deliberate type error and a deliberate lint error | S0.1 (hook output in the PR), S0.10 (scenarios) | The S0.1 PR and the S0.10 scenarios |
 | The owner has received the first gate report with a preview link | S0.7 (report), S0.9a (preview) | The gate report comment on the S0.9a PR |
 | The verifier's QA report is in `docs/qa/M0.md` (§8 intro, Appendix B) | S0.11 | The file, with a result for each §6.6 step |
@@ -72,7 +73,7 @@ M0 closes when every row in both tables holds.
 
 | When | Action |
 |---|---|
-| After S0.3a merges | Turn on `test:fast` in `stop-gate.sh` (§6.7: one line, already there, commented out) |
+| After S0.3a merges | Turn on `test:fast` in `stop-gate.sh` (§6.7: one line, already there, commented out). **Done** by the `gate/gauntlet-speed` PR |
 | After S0.6b merges | Branch protection and labels, per `docs/ops/branch-protection.md` |
 | During S0.9a | The Cloudflare dashboard steps listed in S0.9a |
 | At each milestone's close | Append it to `trace.enforcedMilestones` in a `gate-change` PR (ADR-0003) |
@@ -94,9 +95,10 @@ M0 closes when every row in both tables holds.
    adding test files, never by editing its manifest.
 3. **Gate logic is owner-controlled** (OD-1). Gate scripts live in `gates/scripts/` and their
    tests in `gates/tests/`, so weakening a gate after merge needs the owner's `gate-change` PR.
-4. **A gate's self-test is its failing test.** Each gate's slice first adds a known-bad patch to
-   `gates/selftest/` and shows that it slips through. The slice then builds the gate until the
-   patch is caught (P1, P3). Patch names say which gate must catch them, a convention fixed in
+4. **A gate's self-test is its failing test.** Each gate's slice adds a known-bad patch to
+   `gates/selftest/`, builds the gate test first and then the gate, and proves the patch once:
+   one red `--only` run with the patch applied (`docs/batches.md`). G-SELF then keeps proving it
+   (P1, P3). Patch names say which gate must catch them, a convention fixed in
    ADR-0002. Patches add new files where they can, so they keep applying as the code grows.
 5. **Feature files lock on merge.** M0 scenarios describe behavior that stays true after M1
    replaces the hello-world page.
@@ -419,6 +421,29 @@ M0 closes when every row in both tables holds.
     `_mock/` or `ledger/genesis.txt`, and passes the owner's commits.
   - The patch makes G-HUMAN fail.
 
+### S0.8 Gate self-tests and schedules
+
+- **Gates:** G-SELF
+- **R-IDs:** none
+- **Adds:**
+  - `gates/scripts/selftest.ts`: for each patch in `gates/selftest/`, works in a fresh worktree:
+    1. Apply the patch.
+    2. Commit it with an agent co-author trailer.
+    3. Run the gate or gates the patch names and expect them to fail.
+    - A patch that no longer applies counts as a G-SELF failure.
+    - So does any gate in `gates/gauntlet/`, other than G-SELF, that has no patch.
+  - The G-SELF manifest: it runs inside the `gauntlet` check (OD-2) on PRs labelled
+    `gate-change` or changing anything under `gates/`, and reports skipped on other PRs.
+  - The script `gauntlet:nightly`: the full mutation run and G-SELF.
+  - `.github/workflows/nightly.yml`: runs `gauntlet:nightly` every night, plus the weekly
+    external-link report, which never blocks.
+- **Feature files:** none.
+- **Exit criteria:**
+  - G-SELF passes in this PR's local gauntlet (`reports/gates/G-SELF.json`): all 25 patches
+    present at this point make their gates fail. (S0.7, the gate report, comes after this slice.)
+  - A test shows G-SELF fails, naming the gate, when a gate has no patch.
+  - `pnpm gauntlet:nightly` passes locally, with its output in the PR.
+
 ### S0.7 Gate report
 
 - **Gates:** none. This is the §6.5 aggregator.
@@ -445,29 +470,6 @@ M0 closes when every row in both tables holds.
     PR).
   - The gate count in the comment equals the number of manifests in `gates/gauntlet/`.
   - The preview line says "not configured" (Cloudflare is connected in S0.9a).
-
-### S0.8 Gate self-tests and schedules
-
-- **Gates:** G-SELF
-- **R-IDs:** none
-- **Adds:**
-  - `gates/scripts/selftest.ts`: for each patch in `gates/selftest/`, works in a fresh worktree:
-    1. Apply the patch.
-    2. Commit it with an agent co-author trailer.
-    3. Run the gate or gates the patch names and expect them to fail.
-    - A patch that no longer applies counts as a G-SELF failure.
-    - So does any gate in `gates/gauntlet/`, other than G-SELF, that has no patch.
-  - The G-SELF manifest: it runs inside the `gauntlet` check (OD-2) on PRs labelled
-    `gate-change` or changing anything under `gates/`, and reports skipped on other PRs.
-  - The script `gauntlet:nightly`: the full mutation run and G-SELF.
-  - `.github/workflows/nightly.yml`: runs `gauntlet:nightly` every night, plus the weekly
-    external-link report, which never blocks.
-- **Feature files:** none.
-- **Exit criteria:**
-  - This PR's gate report shows G-SELF passing: all 24 patches present at this point make their
-    gates fail.
-  - A test shows G-SELF fails, naming the gate, when a gate has no patch.
-  - `pnpm gauntlet:nightly` passes locally, with its output in the PR.
 
 ### S0.9a Hosting and security headers
 
@@ -549,7 +551,7 @@ M0 closes when every row in both tables holds.
   fingerprint `Math.random()` patch).
 - **Exit criteria:**
   - G-REPRO passes, and its patch makes it fail.
-  - G-SELF, which runs because this PR changes `gates/`, shows all 26 M0 patches caught (an M0
+  - G-SELF, which runs because this PR changes `gates/`, shows all 27 M0 patches caught (an M0
     exit criterion).
   - G-TRACE reports 5/51.
 
@@ -686,8 +688,10 @@ reference (S0.2b). Biome already fails G-LINT on the §6.4 `@ts-ignore` patch, b
 which the Stop hook's `pnpm fix` applies, rewrites it into this form, which only G-SUPPRESS
 catches (ADR-0005).
 
-Patches present when G-SELF lands in S0.8: 24 (all of the above except G-HEADERS and G-REPRO).
-After S0.9b: 26.
+G-DEPS has a second stand-in (S0.5c): a client script on `/` that ships an MPL-2.0 package.
+
+Patches present when G-SELF lands in S0.8, after S0.6b: 25 (all of the above except G-HEADERS
+and G-REPRO). S0.7 adds none. After S0.9b: 27.
 
 ### After M0
 
