@@ -2,6 +2,7 @@
 # it is the owner's writing. The owner's real copy goes in src/content/site.yml.
 mock: true
 lang: en
+description: "A stand-in summary for search engines: the blocks are empty, the hashes are imaginary, and 説明文はまだありません."
 
 home:
   title: "Mock ledger — a placeholder page for block zero"

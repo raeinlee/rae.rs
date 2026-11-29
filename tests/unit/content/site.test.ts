@@ -7,6 +7,7 @@ import { loadSite, parseSite, REQUIRED, SITE_FILE } from '../../../src/lib/conte
 const VALID = [
   'mock: true',
   'lang: en',
+  'description: Site description',
   'home:',
   '  title: Home title',
   '  heading: Home heading',
@@ -25,6 +26,7 @@ describe('parseSite', () => {
     expect(parseSite(VALID)).toEqual({
       mock: true,
       lang: 'en',
+      description: 'Site description',
       home: { title: 'Home title', heading: 'Home heading', intro: 'Home intro' },
       notFound: { title: 'Missing title', heading: 'Missing heading', body: 'Missing body' },
       footer: { mockMarker: 'Mock marker' },
@@ -34,6 +36,7 @@ describe('parseSite', () => {
   it('lists the strings it requires', () => {
     expect(REQUIRED).toEqual([
       'lang',
+      'description',
       'home.title',
       'home.heading',
       'home.intro',
@@ -73,7 +76,9 @@ describe('parseSite', () => {
   });
 
   it('rejects a file that is not a mapping, or not YAML', () => {
-    expect(() => parseSite('- a list\n')).toThrow(/missing these strings: lang, home.title/);
+    expect(() => parseSite('- a list\n')).toThrow(
+      /missing these strings: lang, description, home.title/,
+    );
     expect(() => parseSite('a: [unclosed')).toThrow(`${SITE_FILE} is not valid YAML`);
   });
 

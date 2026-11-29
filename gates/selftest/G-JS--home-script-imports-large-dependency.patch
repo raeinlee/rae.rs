@@ -1,0 +1,21 @@
+Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-JS.
+Stand-in (docs/plan.md) for the §6.4 hero-island patch, whose target arrives in S3.4: a client
+script on the home page imports a large dependency, bls12-381 from @noble/curves (about 72 kB,
+26 kB gzipped). The home page's budget is 12 kB gzipped (R-NFR-02).
+
+diff --git a/src/pages/index.astro b/src/pages/index.astro
+index f90b0c7..4dfdf45 100644
+--- a/src/pages/index.astro
++++ b/src/pages/index.astro
+@@ -11,4 +11,11 @@ const { home } = loadSite();
+ <Page title={home.title}>
+   <h1>{home.heading}</h1>
+   <p>{home.intro}</p>
++  <script>
++    // Self-test (gates/selftest): a client script on the home page imports a large dependency,
++    // as a hero island might. G-JS must fail: the home page's budget is 12 kB gzipped.
++    import { bls12_381 } from '@noble/curves/bls12-381.js';
++
++    document.documentElement.dataset.selftest = bls12_381.G1.Point.BASE.toHex().slice(0, 8);
++  </script>
+ </Page>

@@ -12,6 +12,8 @@ export interface Site {
   /** True for mock copy, which the footer marks (R-CNT-10). */
   mock: boolean;
   lang: string;
+  /** The site's summary for search engines, on every page that sets none of its own (R-CNT-05). */
+  description: string;
   home: { title: string; heading: string; intro: string };
   notFound: { title: string; heading: string; body: string };
   footer: { mockMarker: string };
@@ -20,6 +22,7 @@ export interface Site {
 /** Every string the pages use, as dotted paths. */
 export const REQUIRED = [
   'lang',
+  'description',
   'home.title',
   'home.heading',
   'home.intro',
