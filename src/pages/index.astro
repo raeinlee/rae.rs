@@ -11,11 +11,4 @@ const { home } = loadSite();
 <Page title={home.title}>
   <h1>{home.heading}</h1>
   <p>{home.intro}</p>
-  <script>
-    // Self-test (gates/selftest): a client script ships an MPL-2.0 package to visitors. G-DEPS must
-    // fail: MPL-2.0 is allowed only in build and test tools (whitepaper §6.1).
-    import { AxeBuilder } from '@axe-core/playwright';
-
-    document.documentElement.dataset.selftest = typeof AxeBuilder;
-  </script>
 </Page>
