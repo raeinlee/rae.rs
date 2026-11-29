@@ -26,7 +26,7 @@
       "source": "§6.1 G-UNIT"
     },
     "coverage.lib.lines": {
-      "value": 97,
+      "value": 98,
       "direction": "min",
       "unit": "% of lines covered in src/lib/**",
       "source": "§6.1 G-COV"
