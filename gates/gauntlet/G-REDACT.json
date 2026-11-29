@@ -1,0 +1,8 @@
+{
+  "id": "G-REDACT",
+  "title": "Redaction",
+  "order": 220,
+  "blocking": true,
+  "profiles": ["pr"],
+  "run": ["pnpm build", "pnpm exec node gates/scripts/redact.ts"]
+}

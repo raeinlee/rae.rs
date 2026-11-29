@@ -42,7 +42,7 @@ function run(root: string) {
 
 /** A PNG holding these chunks after its signature (CRCs are not checked). */
 function png(chunks: [type: string, data: Buffer][]): Buffer {
-  const parts = [Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])];
+  const parts: Uint8Array[] = [Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])];
   for (const [type, data] of [...chunks, ['IEND', Buffer.alloc(0)] as [string, Buffer]]) {
     const length = Buffer.alloc(4);
     length.writeUInt32BE(data.length);

@@ -30,7 +30,7 @@ The owner approved these after the M0 plan audit, and whitepaper v0.6 adopted al
 | S0.4a Acceptance and no-JS on hello world | `m0/s0.4a-acceptance` | G-BDD, G-NOJS | PR #8 merged into the S0.3b branch, not yet on `master` |
 | S0.4b Accessibility and visual regression | `m0/s0.4b-a11y-visual` | G-A11Y, G-VIS | PR #9 merged into the S0.4a branch, not yet on `master` |
 | S0.5a Lighthouse and JS budgets | `m0/s0.5a-perf-budgets` | G-LH, G-JS | in review (PR #10) |
-| S0.5b HTML, links and redaction | `m0/s0.5b-build-output` | G-HTML, G-LINK, G-REDACT | planned |
+| S0.5b HTML, links and redaction | `m0/s0.5b-build-output` | G-HTML, G-LINK, G-REDACT | in review (PR #11) |
 | S0.5c Supply chain | `m0/s0.5c-supply-chain` | G-SECRETS, G-DEPS | planned |
 | S0.6a Ratchet and label rules | `m0/s0.6a-ratchet` | G-RATCHET | planned |
 | S0.6b Ownership and human content | `m0/s0.6b-ownership` | G-HUMAN | planned |

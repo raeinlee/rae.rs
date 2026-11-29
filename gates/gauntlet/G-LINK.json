@@ -1,0 +1,8 @@
+{
+  "id": "G-LINK",
+  "title": "Links",
+  "order": 170,
+  "blocking": true,
+  "profiles": ["pr"],
+  "run": ["pnpm build", "pnpm exec node gates/scripts/links.ts internal"]
+}

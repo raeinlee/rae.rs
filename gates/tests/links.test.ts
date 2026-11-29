@@ -54,7 +54,9 @@ describe('linksGate internal', () => {
     expect(code).toBe(0);
     expect(out).toContain('links (internal): PASS.');
     expect(result.broken).toEqual([]);
-    expect(result.metrics.checked).toBeGreaterThanOrEqual(8);
+    // Each address is checked once, whatever its fragment or how many pages link to it:
+    // /about/ (with #me), /about, /i.png, and / (from ../ and from the 404 page).
+    expect(result.metrics.checked).toBe(4);
   });
 
   it('fails a link to a missing page, a missing image and a missing fragment, on any page', async () => {
