@@ -1,0 +1,8 @@
+{
+  "id": "G-RATCHET",
+  "title": "Ratchet and label rules",
+  "order": 280,
+  "blocking": true,
+  "profiles": ["pr"],
+  "run": ["pnpm exec node gates/scripts/ratchet.ts", "pnpm exec node gates/scripts/labels.ts"]
+}

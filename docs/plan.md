@@ -30,9 +30,9 @@ The owner approved these after the M0 plan audit, and whitepaper v0.6 adopted al
 | S0.4a Acceptance and no-JS on hello world | `m0/s0.4a-acceptance` | G-BDD, G-NOJS | done (PR #8, landed on `master` by #14) |
 | S0.4b Accessibility and visual regression | `m0/s0.4b-a11y-visual` | G-A11Y, G-VIS | done (PR #9, landed on `master` by #14) |
 | S0.5a Lighthouse and JS budgets | `m0/s0.5a-perf-budgets` | G-LH, G-JS | done (PR #10) |
-| S0.5b HTML, links and redaction | `m0/s0.5b-build-output` | G-HTML, G-LINK, G-REDACT | in review (PR #11) |
-| S0.5c Supply chain | `m0/s0.5c-supply-chain` | G-SECRETS, G-DEPS | in review (PR #12) |
-| S0.6a Ratchet and label rules | `m0/s0.6a-ratchet` | G-RATCHET | planned |
+| S0.5b HTML, links and redaction | `m0/s0.5b-build-output` | G-HTML, G-LINK, G-REDACT | done (PR #11) |
+| S0.5c Supply chain | `m0/s0.5c-supply-chain` | G-SECRETS, G-DEPS | done (PR #12) |
+| S0.6a Ratchet and label rules | `m0/s0.6a-ratchet` | G-RATCHET | in review |
 | S0.6b Ownership and human content | `m0/s0.6b-ownership` | G-HUMAN | planned |
 | S0.7 Gate report | `m0/s0.7-gate-report` | none | planned |
 | S0.8 Gate self-tests and schedules | `m0/s0.8-selftest` | G-SELF | planned |
