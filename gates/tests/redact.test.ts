@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
@@ -87,6 +87,28 @@ describe('redactedOrgs', () => {
     });
   });
 
+  it('reads entries keyed by id, skips scalars and links, and reports an entry without an org', () => {
+    const root = project({
+      'src/content/work/keyed.yml': 'a:\n  org: Alpha Org\nb:\n  org: Beta Org\n',
+      'src/content/work/scalar.yml': 'just text\n',
+      'src/content/work/plain.yml': 'title: x\nrole: y\n',
+      'src/content/work/bom.md': `\uFEFF${entry('Gamma Org')}`,
+      'src/content/work/bad-front.md': '---\norg: [unclosed\n---\n',
+    });
+    symlinkSync(join(root, 'src/content/work/keyed.yml'), join(root, 'src/content/work/link.yml'));
+    expect(redactedOrgs(root)).toEqual({
+      orgs: [
+        { entry: 'src/content/work/bom.md', name: 'Gamma Org' },
+        { entry: 'src/content/work/keyed.yml', name: 'Alpha Org' },
+        { entry: 'src/content/work/keyed.yml', name: 'Beta Org' },
+      ],
+      problems: [
+        'src/content/work/bad-front.md: has frontmatter that is not valid YAML.',
+        'src/content/work/plain.yml: a redacted entry with no "org" text.',
+      ],
+    });
+  });
+
   it('treats an unknown visibility as redacted', () => {
     const root = project({ 'src/content/work/a.md': entry('Alpha Org', 'hidden') });
     expect(redactedOrgs(root).orgs).toEqual([
@@ -128,6 +150,11 @@ describe('normalize', () => {
     expect(normalize('Example\n      Studio & Söhne')).toBe(normalize(NAME));
   });
 
+  it('decodes every JavaScript escape form', () => {
+    expect(normalize('Example Studio \\x26 S\\u{F6}hne')).toBe(normalize(NAME));
+    expect(normalize('a\\/b \\"c\\"')).toBe('a/b "c"');
+  });
+
   it('leaves malformed escapes as they are', () => {
     expect(normalize('100%zz \\uZZZZ &#xFFFFFFF; &nope;')).toBe(
       '100%zz \\uzzzz &#xfffffff; &nope;',
@@ -150,6 +177,15 @@ describe('pngTexts', () => {
       'international wörds',
       'raw wörds',
     ]);
+  });
+
+  it('skips text chunks too short to hold their parts', () => {
+    const image = png([
+      ['tEXt', Buffer.from('no separator', 'latin1')],
+      ['iTXt', Buffer.from('Title\0\0\0no-language-end', 'latin1')],
+      ['tEXt', Buffer.from('k\0kept', 'latin1')],
+    ]);
+    expect(pngTexts(image)).toEqual(['kept']);
   });
 
   it('returns nothing for a file that is not a PNG, or one cut short', () => {
@@ -213,6 +249,13 @@ describe('redactGate', () => {
       expect(normalize(shown)).not.toContain(normalize(NAME));
       expect(shown).not.toContain('Example Studio');
     }
+  });
+
+  it('skips links in dist/, which point outside it', () => {
+    const outside = project({ 'secret.txt': NAME });
+    const root = project({ ...work, 'dist/index.html': '<p>ok</p>' });
+    symlinkSync(join(outside, 'secret.txt'), join(root, 'dist', 'linked.txt'));
+    expect(run(root).code).toBe(0);
   });
 
   it('ignores named orgs', () => {

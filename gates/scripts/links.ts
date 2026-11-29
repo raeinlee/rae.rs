@@ -10,7 +10,7 @@
 // dist/ like any other internal link.
 
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { type AddressInfo, createServer } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check, type LinkResult } from 'linkinator';
@@ -49,8 +49,7 @@ function freePort(): Promise<number> {
     const server = createServer();
     server.once('error', reject);
     server.listen(0, HOST, () => {
-      const address = server.address();
-      const port = typeof address === 'object' && address ? address.port : 0;
+      const { port } = server.address() as AddressInfo;
       server.close(() => resolve(port));
     });
   });
@@ -67,7 +66,8 @@ export interface Broken {
   reason: string;
 }
 
-function reasonOf(result: LinkResult): string {
+/** Why a link is broken: the first error message linkinator gives, or its HTTP status. */
+export function reasonOf(result: Pick<LinkResult, 'status' | 'failureDetails'>): string {
   for (const detail of result.failureDetails ?? []) {
     if (detail instanceof Error && detail.message) return detail.message;
     if (detail && typeof detail === 'object' && 'message' in detail && detail.message) {
@@ -122,9 +122,8 @@ async function crawl(root: string, mode: LinkMode) {
       ? [{ pattern: new RegExp(`^${escapeRegExp(origin)}(?=/|$)`), replacement: ctx.local }]
       : [],
   });
-  const starts = new Set(routes.map((r) => r.file));
   const counted = result.links.filter(
-    (l) =>
+    (l): l is LinkResult & { parent: string } =>
       l.parent !== undefined &&
       l.state !== 'SKIPPED' &&
       (mode === 'internal' || !isLocal(l.url, ctx)),
@@ -134,11 +133,11 @@ async function crawl(root: string, mode: LinkMode) {
     .map((l) => ({
       url: shown(l.url, ctx),
       status: l.status ?? null,
-      from: shown(l.parent ?? '', ctx),
+      from: shown(l.parent, ctx),
       reason: reasonOf(l),
     }))
-    .sort((a, b) => (a.url === b.url ? 0 : a.url < b.url ? -1 : 1));
-  return { pages: starts.size, checked: counted.length, broken };
+    .sort((a, b) => `${a.url} ${a.from}`.localeCompare(`${b.url} ${b.from}`));
+  return { pages: routes.length, checked: counted.length, broken };
 }
 
 export interface LinksIo {
@@ -158,7 +157,7 @@ export async function linksGate(mode: string | undefined, io: LinksIo): Promise<
   try {
     outcome = await crawl(io.root, mode as LinkMode);
   } catch (err) {
-    problems.push(err instanceof Error ? err.message : String(err));
+    problems.push(String(err));
   }
   const { pages, checked, broken } = outcome;
   problems.push(...broken.map((b) => `${b.from} links to ${b.url}: ${b.reason}.`));

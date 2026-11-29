@@ -4,9 +4,8 @@
 //
 // Validates every HTML file in dist/ with html-validate, using only gates/htmlvalidate.json:
 // a static config loader never reads .htmlvalidate.json files elsewhere. Every message counts,
-// warnings included. html-validate directives in a page (<!-- [html-validate-disable-next] -->
-// and the like) would switch rules off, so the gate blanks them before validating and reports
-// each one as a problem.
+// warnings included. html-validate's directive comments in a page would switch rules off, so the
+// gate blanks them before validating and reports each one as a problem.
 
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -29,8 +28,8 @@ export interface Finding {
 const DIRECTIVE = /<!--\s*\[?\s*html-validate-[\s\S]*?-->/gi;
 
 function lineAndColumn(text: string, index: number): { line: number; column: number } {
-  const before = text.slice(0, index).split('\n');
-  return { line: before.length, column: (before.at(-1)?.length ?? 0) + 1 };
+  const line = text.slice(0, index).split('\n').length;
+  return { line, column: index - (text.lastIndexOf('\n', index - 1) + 1) + 1 };
 }
 
 /** Each html-validate directive in a page. */
@@ -79,7 +78,7 @@ export async function htmlGate(io: HtmlIo): Promise<number> {
   try {
     ({ pages, findings } = await validate(io.root));
   } catch (err) {
-    problems.push(err instanceof Error ? err.message : String(err));
+    problems.push(String(err));
   }
   problems.push(...findings.map((f) => `${f.file}:${f.line}:${f.column} ${f.rule}: ${f.message}`));
   const value = `${pages} page(s), ${findings.length} problems`;

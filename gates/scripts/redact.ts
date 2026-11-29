@@ -51,8 +51,8 @@ const isObject = (v: unknown): v is Data =>
 
 /** The frontmatter of a Markdown file, or null when it has none. */
 function frontmatter(text: string): string | null {
-  const m = /^﻿?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(text);
-  return m ? (m[1] ?? '') : null;
+  const m = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(text);
+  return m === null ? null : String(m[1]);
 }
 
 /** The entries in a data file: one object, a list of them, or objects keyed by id. */
@@ -155,12 +155,15 @@ function decodeReferences(text: string): string {
   );
 }
 
+const hexEscape = (whole: string, hex: string) => codePoint(Number.parseInt(hex, 16), whole);
+
+/** JavaScript and JSON escapes: \u{…}, \uXXXX, \xXX, and an escaped slash or quote. */
 function decodeEscapes(text: string): string {
-  return text.replace(
-    /\\u\{([0-9a-fA-F]{1,6})\}|\\u([0-9a-fA-F]{4})|\\x([0-9a-fA-F]{2})|\\([/'"])/g,
-    (whole, braced?: string, u?: string, x?: string, plain?: string) =>
-      plain ?? codePoint(Number.parseInt(braced ?? u ?? x ?? '', 16), whole),
-  );
+  return text
+    .replace(/\\u\{([0-9a-fA-F]{1,6})\}/g, hexEscape)
+    .replace(/\\u([0-9a-fA-F]{4})/g, hexEscape)
+    .replace(/\\x([0-9a-fA-F]{2})/g, hexEscape)
+    .replace(/\\([/'"])/g, '$1');
 }
 
 function decodePercent(text: string): string {
@@ -284,8 +287,7 @@ export function redactGate(io: RedactIo): number {
   try {
     outcome = check(io.root);
   } catch (err) {
-    const problem = err instanceof Error ? err.message : String(err);
-    outcome = { orgs: 0, files: 0, leaks: [], problems: [problem] };
+    outcome = { orgs: 0, files: 0, leaks: [], problems: [String(err)] };
   }
   const { orgs, files, leaks, problems } = outcome;
   const value = `${orgs} redacted org(s), ${files} file(s) in dist/, ${leaks.length} leaks`;

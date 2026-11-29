@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { linksGate, siteOrigin } from '../scripts/links.ts';
+import { linksGate, reasonOf, siteOrigin } from '../scripts/links.ts';
 
 const page = (body: string, head = '') =>
   `<!DOCTYPE html><html lang="en"><head><title>x</title>${head}</head><body><main>${body}</main></body></html>`;
@@ -37,6 +37,19 @@ describe('siteOrigin', () => {
   it('is null without a canonical link, or without a home page', () => {
     expect(siteOrigin(join(project({ 'index.html': page('') }), 'dist'))).toBeNull();
     expect(siteOrigin(join(project({ '404.html': page('') }), 'dist'))).toBeNull();
+  });
+});
+
+describe('reasonOf', () => {
+  it("gives linkinator's first error message, or the HTTP status", () => {
+    expect(reasonOf({ status: 0, failureDetails: [new Error('ECONNREFUSED')] })).toBe(
+      'ECONNREFUSED',
+    );
+    expect(
+      reasonOf({ status: 200, failureDetails: [{ message: 'Fragment missing' } as never] }),
+    ).toBe('Fragment missing');
+    expect(reasonOf({ status: 500, failureDetails: [{ status: 500 } as never] })).toBe('HTTP 500');
+    expect(reasonOf({})).toBe('no response');
   });
 });
 
