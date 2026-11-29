@@ -1,0 +1,8 @@
+{
+  "id": "G-DEPS",
+  "title": "Dependencies",
+  "order": 250,
+  "blocking": true,
+  "profiles": ["pr"],
+  "run": ["pnpm exec node gates/scripts/deps.ts"]
+}

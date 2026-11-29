@@ -26,12 +26,12 @@ The owner approved these after the M0 plan audit, and whitepaper v0.6 adopted al
 | S0.2a Traceability and thresholds | `m0/s0.2a-trace` | G-TRACE | done (PR #4) |
 | S0.2b Source scanners | `m0/s0.2b-source-scanners` | G-CODESIZE, G-SUPPRESS | done (PR #5) |
 | S0.3a Sample library, unit, known-answer and coverage tests | `m0/s0.3a-unit-gates` | G-UNIT, G-KAT, G-COV | done (PR #6) |
-| S0.3b Mutation and golden tests | `m0/s0.3b-mutation-golden` | G-MUT, G-GOLD | PR #7 merged into the S0.3a branch, not yet on `master` |
-| S0.4a Acceptance and no-JS on hello world | `m0/s0.4a-acceptance` | G-BDD, G-NOJS | PR #8 merged into the S0.3b branch, not yet on `master` |
-| S0.4b Accessibility and visual regression | `m0/s0.4b-a11y-visual` | G-A11Y, G-VIS | PR #9 merged into the S0.4a branch, not yet on `master` |
-| S0.5a Lighthouse and JS budgets | `m0/s0.5a-perf-budgets` | G-LH, G-JS | in review (PR #10) |
+| S0.3b Mutation and golden tests | `m0/s0.3b-mutation-golden` | G-MUT, G-GOLD | done (PR #7, landed on `master` by #14) |
+| S0.4a Acceptance and no-JS on hello world | `m0/s0.4a-acceptance` | G-BDD, G-NOJS | done (PR #8, landed on `master` by #14) |
+| S0.4b Accessibility and visual regression | `m0/s0.4b-a11y-visual` | G-A11Y, G-VIS | done (PR #9, landed on `master` by #14) |
+| S0.5a Lighthouse and JS budgets | `m0/s0.5a-perf-budgets` | G-LH, G-JS | done (PR #10) |
 | S0.5b HTML, links and redaction | `m0/s0.5b-build-output` | G-HTML, G-LINK, G-REDACT | in review (PR #11) |
-| S0.5c Supply chain | `m0/s0.5c-supply-chain` | G-SECRETS, G-DEPS | planned |
+| S0.5c Supply chain | `m0/s0.5c-supply-chain` | G-SECRETS, G-DEPS | in review (PR #12) |
 | S0.6a Ratchet and label rules | `m0/s0.6a-ratchet` | G-RATCHET | planned |
 | S0.6b Ownership and human content | `m0/s0.6b-ownership` | G-HUMAN | planned |
 | S0.7 Gate report | `m0/s0.7-gate-report` | none | planned |
@@ -354,19 +354,19 @@ M0 closes when every row in both tables holds.
 - **R-IDs:** none
 - **Adds:**
   - gitleaks at a pinned version with a verified checksum, run over the PR's commits. Its
-    allowlist covers only `gates/selftest/`.
-  - `gates/scripts/deps.ts`:
-    - `pnpm audit` finds 0 high or critical vulnerabilities.
-    - Licenses are checked against `gates/licenses.json`: MIT, ISC, BSD, Apache-2.0, 0BSD, OFL
-      for fonts, and public domain or CC0 for data. LGPL-3.0 and MPL-2.0 are allowed only for
-      dev-only packages (reached solely through `devDependencies`, absent from the build output);
-      in a production dependency's tree they fail.
+    allowlist covers `gates/selftest/` and the five RFC 8032 test keys in G-KAT's Ed25519
+    vectors, by exact value (ADR-0012).
+  - `gates/scripts/deps.ts` (whitepaper §6.1, v0.7.1):
+    - `pnpm audit` finds 0 high or critical vulnerabilities in any package.
+    - Every package whose code reaches visitors (what client-side code imports, and the
+      packages they bring with them) has a license `gates/licenses.json` allows: MIT, ISC, BSD,
+      Apache-2.0, 0BSD and BlueOak-1.0.0, OFL for named font packages, and public domain or CC0
+      for named data packages. Licenses of build and test tools are reported, not gated.
     - Every package in `package.json` is named in an ADR.
   - Tests and manifests.
 - **Feature files:** none.
 - **Self-test patches** (stand-ins): G-SECRETS: commit a fake API key. G-DEPS: add a
-  dependency that no ADR names, and, separately, an LGPL-3.0 or MPL-2.0 package as a
-  production dependency.
+  dependency that no ADR names, and, separately, a client script that ships an MPL-2.0 package.
 - **Exit criteria:** both gates pass, and each patch makes its gate fail.
 
 ### S0.6a Ratchet and label rules

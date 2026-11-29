@@ -1,0 +1,228 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+import {
+  archiveFor,
+  GITLEAKS_CONFIG,
+  installGitleaks,
+  scanBase,
+  secretsGate,
+} from '../scripts/secrets.ts';
+
+const ROOT = join(import.meta.dirname, '..', '..');
+
+// A fake key, put together at run time so this file holds no secret for gitleaks to find.
+const KEY = ['q7Vd2mX9', 'pL4tR8wZ', '1nB6cK3y', 'H5jF0sGa'].join('');
+const LEAK = `export SELFTEST_API_KEY="${KEY}"\n`;
+
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      GIT_AUTHOR_NAME: 'Test',
+      GIT_AUTHOR_EMAIL: 'test@example.invalid',
+      GIT_COMMITTER_NAME: 'Test',
+      GIT_COMMITTER_EMAIL: 'test@example.invalid',
+    },
+  }).trim();
+
+function write(root: string, files: Record<string, string>): void {
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), content);
+  }
+}
+
+function commit(root: string, files: Record<string, string>, message = 'change'): string {
+  write(root, files);
+  git(root, 'add', '-A');
+  git(root, 'commit', '-q', '--allow-empty', '-m', message);
+  return git(root, 'rev-parse', 'HEAD');
+}
+
+/**
+ * A repository with the real G-SECRETS config on `master`, a branch `work` checked out from it,
+ * and a link to this repository's tool cache, so gitleaks is downloaded once.
+ */
+function repo(): string {
+  const root = mkdtempSync(join(tmpdir(), 'g-secrets-'));
+  git(root, 'init', '-q', '-b', 'master');
+  mkdirSync(join(root, 'gates'), { recursive: true });
+  copyFileSync(join(ROOT, GITLEAKS_CONFIG), join(root, GITLEAKS_CONFIG));
+  write(root, { '.gitignore': '.cache/\nreports/\n' });
+  commit(root, { 'README.md': 'hello\n' }, 'base');
+  git(root, 'checkout', '-q', '-b', 'work');
+  mkdirSync(join(root, '.cache'), { recursive: true });
+  execFileSync('ln', ['-s', join(ROOT, '.cache', 'tools'), join(root, '.cache', 'tools')]);
+  return root;
+}
+
+async function run(root: string, env: NodeJS.ProcessEnv = {}) {
+  const out: string[] = [];
+  const resultFile = join(root, 'result.json');
+  const code = await secretsGate({ root, env, resultFile, write: (t) => out.push(t) });
+  const text = readFileSync(resultFile, 'utf8');
+  return { code, out: out.join(''), text, result: JSON.parse(text) };
+}
+
+describe('archiveFor', () => {
+  it('names the pinned release archive and its SHA-256 for each supported system', () => {
+    expect(archiveFor('linux', 'x64')).toEqual({
+      file: 'gitleaks_8.30.1_linux_x64.tar.gz',
+      sha256: '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb',
+    });
+    expect(archiveFor('darwin', 'arm64').file).toBe('gitleaks_8.30.1_darwin_arm64.tar.gz');
+    expect(() => archiveFor('win32', 'x64')).toThrow(/no pinned gitleaks archive for win32-x64/);
+  });
+});
+
+describe('installGitleaks', () => {
+  it('refuses an archive whose checksum does not match, and keeps nothing', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'g-secrets-install-'));
+    await expect(
+      installGitleaks(root, async () => new TextEncoder().encode('not gitleaks')),
+    ).rejects.toThrow(/SHA-256 .* does not match the pinned/);
+    const again = installGitleaks(root, async () => new TextEncoder().encode('still not'));
+    await expect(again).rejects.toThrow(/does not match/);
+  });
+});
+
+describe('scanBase', () => {
+  const event = (data: object) => {
+    const file = join(mkdtempSync(join(tmpdir(), 'event-')), 'event.json');
+    writeFileSync(file, JSON.stringify(data));
+    return file;
+  };
+
+  it("scans a pull request's commits from its base", () => {
+    const root = repo();
+    const base = git(root, 'rev-parse', 'master');
+    const path = event({ pull_request: { base: { sha: base } } });
+    expect(scanBase(root, { GITHUB_EVENT_PATH: path })).toBe(base);
+  });
+
+  it("scans a push's new commits, or every commit when the branch is new", () => {
+    const root = repo();
+    const before = git(root, 'rev-parse', 'master');
+    expect(scanBase(root, { GITHUB_EVENT_PATH: event({ before }) })).toBe(before);
+    const zero = '0'.repeat(40);
+    expect(scanBase(root, { GITHUB_EVENT_PATH: event({ before: zero }) })).toBeNull();
+  });
+
+  it('scans from where the branch left master, outside CI', () => {
+    const root = repo();
+    const base = git(root, 'rev-parse', 'master');
+    commit(root, { 'a.txt': 'a\n' });
+    expect(scanBase(root, {})).toBe(base);
+  });
+});
+
+describe('secretsGate, with the real gitleaks', () => {
+  beforeAll(async () => {
+    await installGitleaks(ROOT);
+  }, 120_000);
+
+  it('passes a branch with no secrets', async () => {
+    const root = repo();
+    commit(root, { 'src/a.ts': 'export const a = 1;\n' });
+    const { code, out, result } = await run(root);
+    expect(code).toBe(0);
+    expect(out).toContain('secrets: PASS.');
+    expect(result.metrics.findings).toBe(0);
+  });
+
+  it("fails a secret in the branch's commits, naming file and commit but never the secret", async () => {
+    const root = repo();
+    const sha = commit(root, { 'scripts/deploy.sh': LEAK });
+    const { code, out, text, result } = await run(root);
+    expect(code).toBe(1);
+    expect(result.findings).toEqual([
+      { rule: 'generic-api-key', file: 'scripts/deploy.sh', line: 1, commit: sha.slice(0, 7) },
+    ]);
+    expect(out).toContain(`scripts/deploy.sh:1 generic-api-key, in commit ${sha.slice(0, 7)}.`);
+    expect(out).not.toContain(KEY);
+    expect(text).not.toContain(KEY);
+  });
+
+  it('fails a secret committed and then removed, which history still holds', async () => {
+    const root = repo();
+    commit(root, { 'scripts/deploy.sh': LEAK });
+    commit(root, { 'scripts/deploy.sh': 'export SELFTEST_API_KEY="$FROM_ENV"\n' });
+    expect((await run(root)).code).toBe(1);
+  });
+
+  it('fails a secret in uncommitted changes and new files', async () => {
+    const staged = repo();
+    write(staged, { 'notes/key.txt': LEAK });
+    const { code, result } = await run(staged);
+    expect(code).toBe(1);
+    expect(result.findings[0]).toMatchObject({ file: 'notes/key.txt', commit: 'uncommitted' });
+  });
+
+  it('ignores secrets committed before the branch left master', async () => {
+    const root = repo();
+    git(root, 'checkout', '-q', 'master');
+    commit(root, { 'old.sh': LEAK });
+    git(root, 'checkout', '-q', '-b', 'later');
+    commit(root, { 'b.txt': 'b\n' });
+    expect((await run(root)).code).toBe(0);
+  });
+
+  it('scans the whole history for a push that creates a branch', async () => {
+    const root = repo();
+    git(root, 'checkout', '-q', 'master');
+    commit(root, { 'old.sh': LEAK });
+    const file = join(mkdtempSync(join(tmpdir(), 'event-')), 'event.json');
+    writeFileSync(file, JSON.stringify({ before: '0'.repeat(40) }));
+    const { code, out } = await run(root, { GITHUB_EVENT_PATH: file });
+    expect(code).toBe(1);
+    expect(out).toContain('in the whole history');
+  });
+
+  it('allows fake secrets in gates/selftest/ only', async () => {
+    const root = repo();
+    commit(root, { 'gates/selftest/G-SECRETS--x.patch': LEAK });
+    expect((await run(root)).code).toBe(0);
+  });
+
+  it('ignores every way to allow a secret except gates/gitleaks.toml', async () => {
+    const root = repo();
+    const first = commit(root, { 'scripts/deploy.sh': `${LEAK.trim()} # gitleaks:allow\n` });
+    const fingerprint = `${first}:scripts/deploy.sh:generic-api-key:1`;
+    commit(root, {
+      '.gitleaksignore': `${fingerprint}\n`,
+      '.gitleaks.toml': "[[allowlists]]\npaths = ['''.*''']\n",
+    });
+    const { code, result } = await run(root, {
+      GITLEAKS_CONFIG: join(root, '.gitleaks.toml'),
+    });
+    expect(code).toBe(1);
+    expect(result.problems).toContain(
+      '.gitleaksignore switches findings off. G-SECRETS allows exceptions only in gates/gitleaks.toml.',
+    );
+  });
+
+  it('reports the secret even when .gitleaksignore is not committed', async () => {
+    const root = repo();
+    commit(root, { 'scripts/deploy.sh': LEAK });
+    write(root, { '.gitleaksignore': 'anything\n' });
+    const { result } = await run(root);
+    expect(result.problems).toHaveLength(2);
+  });
+
+  it('runs directly, as its manifest starts it', () => {
+    const root = repo();
+    commit(root, { 'scripts/deploy.sh': LEAK });
+    const out = spawnSync(process.execPath, [join(ROOT, 'gates/scripts/secrets.ts')], {
+      cwd: root,
+      env: { ...process.env, GATE_RESULT: '', GITHUB_EVENT_PATH: '' },
+      encoding: 'utf8',
+    });
+    expect(out.status).toBe(1);
+    expect(out.stdout).toContain('secrets: FAIL.');
+  });
+});
