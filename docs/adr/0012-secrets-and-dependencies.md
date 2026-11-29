@@ -112,7 +112,8 @@ so. `gates/scripts/licenses.ts` finds that code:
 - **G-SECRETS:** a new script with a fake API key (random text) written into it.
 - **G-DEPS, shipped license:** a client script on `/` imports `@axe-core/playwright`, so its
   MPL-2.0 code, and `axe-core`'s, ships to visitors. The page still builds.
-- **G-DEPS, ADR naming:** `package.json` gains `picocolors`, which no ADR names.
+- **G-DEPS, ADR naming:** `package.json` gains picocolors, which no ADR names. (This ADR writes
+  its name without backticks on purpose: in backticks, it would name it and defeat the patch.)
 
 ### 7. Dependencies
 
