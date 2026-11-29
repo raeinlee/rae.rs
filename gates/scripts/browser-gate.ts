@@ -10,9 +10,10 @@
 // - G-A11Y: tests/e2e/a11y.spec.ts runs axe and attaches its results. The gate reads them: no
 //   violation, and no rule left out.
 // - G-VIS: tests/e2e/visual.spec.ts compares full-page screenshots with the committed baselines,
-//   allowing visual.pixelDiff (gates/thresholds.json). Baselines are made on Linux in CI, so on
-//   any other system the gate is skipped. A missing baseline fails the gate; Playwright writes it,
-//   and the gate copies it into reports/ to be downloaded and committed.
+//   allowing visual.pixelDiff (gates/thresholds.json). Baselines are made on Linux in CI, so
+//   G-VIS's manifest limits it to Linux and the runner skips it elsewhere (ADR-0015). A missing
+//   baseline fails the gate; Playwright writes it, and the gate copies it into reports/ to be
+//   downloaded and committed.
 
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -175,14 +176,12 @@ export function newBaselines(root: string): string[] {
 export interface BrowserIo {
   root: string;
   env: NodeJS.ProcessEnv;
-  /** The operating system, as process.platform names it. */
-  platform: string;
   resultFile: string | undefined;
   write: (text: string) => void;
   run: CliRunner;
 }
 
-type Outcome = { value: string; problems: string[]; metrics: object } | { skipped: string };
+type Outcome = { value: string; problems: string[]; metrics: object };
 
 const PLAYWRIGHT = 'node_modules/@playwright/test/cli.js';
 const ENGINE_LIST = ENGINES.join(', ');
@@ -265,11 +264,6 @@ function visualVerdict(missing: number, problems: number): string {
 }
 
 function visual(io: BrowserIo): Outcome {
-  if (io.platform !== 'linux') {
-    return {
-      skipped: `visual baselines are made on Linux in CI (ADR-0009); this is ${io.platform}.`,
-    };
-  }
   const cases = browserCases(join(io.root, 'dist'));
   const pages = cases.length / (THEMES.length * WIDTHS.length);
   rmSync(join(io.root, NEW_BASELINES_DIR), { recursive: true, force: true });
@@ -306,18 +300,13 @@ function outcomeOf(command: 'a11y' | 'visual', io: BrowserIo): Outcome {
   }
 }
 
-/** Runs one gate. Returns the exit code: 0 pass or skip, 1 fail, 2 usage. */
+/** Runs one gate. Returns the exit code: 0 pass, 1 fail, 2 usage. */
 export function browserGate(command: string | undefined, io: BrowserIo): number {
   if (command !== 'a11y' && command !== 'visual') {
     io.write('usage: node gates/scripts/browser-gate.ts <a11y|visual>\n');
     return 2;
   }
   const outcome = outcomeOf(command, io);
-  if ('skipped' in outcome) {
-    io.write(`\n${command}: SKIP. ${outcome.skipped}\n`);
-    if (io.resultFile) writeFileSync(io.resultFile, JSON.stringify(outcome, null, 2));
-    return 0;
-  }
   const { value, problems } = outcome;
   const lines = [`\n${command}: ${problems.length === 0 ? 'PASS' : 'FAIL'}. ${value}.`];
   io.write(`${[...lines, ...problems.map((p) => `  - ${p}`)].join('\n')}\n`);
@@ -331,7 +320,6 @@ if (entry && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url)
   process.exitCode = browserGate(process.argv[2], {
     root: process.cwd(),
     env: process.env,
-    platform: process.platform,
     resultFile: process.env.GATE_RESULT,
     write: (text) => process.stdout.write(text),
     run: runCli,

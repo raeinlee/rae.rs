@@ -190,7 +190,6 @@ describe('browserGate, in process', () => {
     options: {
       rows?: (root: string) => [string, string, string?, object[]?][];
       status?: number;
-      platform?: string;
       writes?: Files;
     } = {},
   ) {
@@ -200,7 +199,6 @@ describe('browserGate, in process', () => {
     const io = {
       root,
       env: {},
-      platform: options.platform ?? 'linux',
       resultFile: join(root, 'result.json') as string | undefined,
       write: (text: string) => {
         output += text;
@@ -328,25 +326,12 @@ describe('browserGate, in process', () => {
     expect(s.result().problems).toEqual(['e2e-chromium: "/ light 375px" failed.']);
   });
 
-  it('G-VIS: skips on any other system, because baselines are made on CI’s Linux runner', () => {
-    const s = setup(DIST, { platform: 'darwin' });
-    expect(browserGate('visual', s.io)).toBe(0);
-    expect(s.calls).toEqual([]);
-    expect(s.result()).toEqual({
-      skipped: 'visual baselines are made on Linux in CI (ADR-0009); this is darwin.',
-    });
-    expect(s.output()).toContain('visual: SKIP.');
-  });
-
   it('fails, with the reason, when dist/ is missing, and writes no result when asked for none', () => {
     const s = setup({});
     s.io.resultFile = undefined;
     expect(browserGate('a11y', s.io)).toBe(1);
     expect(s.output()).toMatch(/a11y: FAIL\. could not run\.\n {2}- dist\/ is missing/);
     expect(existsSync(join(s.root, 'result.json'))).toBe(false);
-    const mac = setup(DIST, { platform: 'darwin' });
-    mac.io.resultFile = undefined;
-    expect(browserGate('visual', mac.io)).toBe(0);
   });
 
   it('fails when Playwright writes no report', () => {

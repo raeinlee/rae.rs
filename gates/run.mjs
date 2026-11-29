@@ -15,6 +15,10 @@
 // overlap; an `exclusive` gate runs alone, before the others; `after` waits for earlier gates.
 // Output is printed, and reports are written, in manifest order whatever finishes first.
 //
+// `platforms` (ADR-0015) limits a gate, or one step written as { "cmd", "platforms" }, to the
+// operating systems it is meant for. Elsewhere the runner skips it, visibly, without starting it.
+// In CI it fails instead: CI must run every gate and every step.
+//
 // Exit codes: 0 pass, 1 a blocking gate failed, 2 bad manifest or bad arguments.
 
 import { spawn } from 'node:child_process';
@@ -36,16 +40,18 @@ import { parseArgs } from 'node:util';
 
 /**
  * @typedef {{ id: string, title: string, order: number, blocking: boolean, profiles: string[],
- *   run: string[], needs?: string[], uses?: string[], after?: string[], exclusive?: boolean }} Manifest
- * @typedef {{ id: string, title: string, run: string[], uses?: string[] }} SharedStep
+ *   run: Step[], needs?: string[], uses?: string[], after?: string[], exclusive?: boolean,
+ *   platforms?: string[] }} Manifest
+ * @typedef {string | { cmd: string, platforms: string[] }} Step
+ * @typedef {{ id: string, title: string, run: Step[], uses?: string[] }} SharedStep
  * @typedef {'pass' | 'fail' | 'skip'} Status
- * @typedef {{ run: string, exitCode: number, durationMs: number }} StepResult
+ * @typedef {{ run: string, exitCode: number, durationMs: number, skipped?: string }} StepResult
  * @typedef {{ id: string, title: string, blocking: boolean, status: Status, reason: string | null,
  *   durationMs: number, steps: StepResult[], log: string, result: Record<string, unknown> | null }} GateReport
  * @typedef {{ id: string, title: string, status: 'pass' | 'fail', durationMs: number,
  *   steps: StepResult[], log: string }} SharedReport
  * @typedef {{ root: string, gateReportsDir: string, sharedReportsDir: string, profile: string,
- *   runId: string, env: NodeJS.ProcessEnv, ci: boolean }} RunContext
+ *   runId: string, env: NodeJS.ProcessEnv, ci: boolean, platform: string }} RunContext
  */
 
 /** A problem with the manifests or the arguments, as opposed to a failing gate. */
@@ -55,13 +61,34 @@ const ID = /^G-[A-Z0-9]+$/;
 const PROFILE = /^[a-z][a-z0-9-]*$/;
 /** Shared step ids and resource names. */
 const NAME = /^[a-z][a-z0-9-]*$/;
+/** Operating systems, as Node's process.platform names them: linux, darwin, win32. */
+const PLATFORM = /^[a-z][a-z0-9]*$/;
 
 /** @typedef {Record<string, (v: unknown) => boolean>} Fields */
 
 /** @param {unknown} v */
 const validTitle = (v) => typeof v === 'string' && v.trim() !== '';
 /** @param {unknown} v */
-const validRun = (v) => nonEmptyStrings(v, /\S/);
+const validPlatforms = (v) => nonEmptyStrings(v, PLATFORM);
+
+/**
+ * A step: a command, or { "cmd": command, "platforms": [...] }.
+ * @param {unknown} v
+ */
+function validStep(v) {
+  if (typeof v === 'string') return /\S/.test(v);
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
+  const { cmd, platforms, ...rest } = /** @type {Record<string, unknown>} */ (v);
+  return (
+    Object.keys(rest).length === 0 &&
+    typeof cmd === 'string' &&
+    /\S/.test(cmd) &&
+    validPlatforms(platforms)
+  );
+}
+
+/** @param {unknown} v */
+const validRun = (v) => Array.isArray(v) && v.length > 0 && v.every(validStep);
 /** @param {unknown} v */
 const validUses = (v) => nonEmptyStrings(v, NAME);
 
@@ -81,6 +108,7 @@ const GATE_OPTIONAL = {
   uses: validUses,
   after: (v) => nonEmptyStrings(v, ID),
   exclusive: (v) => typeof v === 'boolean',
+  platforms: validPlatforms,
 };
 
 /** @type {Fields} */
@@ -278,7 +306,41 @@ function logTo(file, output) {
 }
 
 /**
- * @param {string[]} commands
+ * Why something limited to `platforms` can't run here, or null when it can.
+ * @param {string[] | undefined} platforms
+ * @param {RunContext} ctx
+ */
+function platformMismatch(platforms, ctx) {
+  if (!platforms || platforms.includes(ctx.platform)) return null;
+  return `runs on ${platforms.join(', ')} only`;
+}
+
+/**
+ * Runs a step, or passes over it when it is meant for another platform: skipped locally, a
+ * failure in CI.
+ * @param {Step} step
+ * @param {RunContext} ctx
+ * @param {NodeJS.ProcessEnv} env
+ * @param {(s: string) => void} log
+ * @returns {Promise<StepResult>}
+ */
+async function runOneStep(step, ctx, env, log) {
+  const command = typeof step === 'string' ? step : step.cmd;
+  const mismatch = platformMismatch(typeof step === 'string' ? undefined : step.platforms, ctx);
+  if (mismatch === null) return runStep(command, { cwd: ctx.root, env, log });
+  if (ctx.ci) {
+    log(
+      `$ ${command}\ngauntlet: ${mismatch}, and CI must run every step; this runner is ${ctx.platform}.\n`,
+    );
+    return { run: command, exitCode: 1, durationMs: 0 };
+  }
+  const skipped = `${mismatch}; this is ${ctx.platform}.`;
+  log(`$ ${command}\ngauntlet: skipped, ${skipped}\n`);
+  return { run: command, exitCode: 0, durationMs: 0, skipped };
+}
+
+/**
+ * @param {Step[]} commands
  * @param {RunContext} ctx
  * @param {NodeJS.ProcessEnv} env
  * @param {(s: string) => void} log
@@ -286,8 +348,42 @@ function logTo(file, output) {
 async function runSteps(commands, ctx, env, log) {
   /** @type {StepResult[]} */
   const steps = [];
-  for (const command of commands) steps.push(await runStep(command, { cwd: ctx.root, env, log }));
+  for (const step of commands) steps.push(await runOneStep(step, ctx, env, log));
   return steps;
+}
+
+/**
+ * The verdict of a gate the runner does not start: a failed shared step, or another platform.
+ * @param {Manifest} gate
+ * @param {RunContext} ctx
+ * @param {SharedReport[]} failed
+ * @returns {{ status: Status, reason: string } | null}
+ */
+function notRun(gate, ctx, failed) {
+  const mismatch = platformMismatch(gate.platforms, ctx);
+  if (mismatch !== null && ctx.ci) {
+    return {
+      status: 'fail',
+      reason: `${mismatch}, and CI must run every gate; this runner is ${ctx.platform}.`,
+    };
+  }
+  if (mismatch !== null) return { status: 'skip', reason: `${mismatch}; this is ${ctx.platform}.` };
+  if (failed.length > 0) return { status: 'fail', reason: failedNeeds(failed, ctx) };
+  return null;
+}
+
+/**
+ * Adds the steps skipped on this platform to a passing gate's reason, so a partial run shows.
+ * @param {{ status: Status, reason: string | null }} verdict
+ * @param {StepResult[]} steps
+ */
+function withSkippedSteps(verdict, steps) {
+  const skipped = steps.filter((s) => s.skipped);
+  if (verdict.status !== 'pass' || skipped.length === 0) return verdict;
+  return {
+    status: verdict.status,
+    reason: skipped.map((s) => `skipped "${s.run}": ${s.skipped}`).join(' '),
+  };
 }
 
 /**
@@ -370,8 +466,8 @@ async function runGate(gate, ctx, output, failed) {
   };
   output.push(heading(ctx, `${gate.id} ${gate.title}`));
   const started = Date.now();
-  const blocked = failed.length > 0 ? failedNeeds(failed, ctx) : null;
-  if (blocked) log(`gauntlet: not run, because ${blocked}.\n`);
+  const blocked = notRun(gate, ctx, failed);
+  if (blocked) log(`gauntlet: not run (${blocked.status}): ${blocked.reason}\n`);
   const steps = blocked ? [] : await runSteps(gate.run, ctx, env, log);
   output.push(text([closing(ctx)]));
   const read = readResult(resultFile);
@@ -381,7 +477,7 @@ async function runGate(gate, ctx, output, failed) {
     id: gate.id,
     title: gate.title,
     blocking: gate.blocking,
-    ...(blocked ? { status: 'fail', reason: blocked } : judge(steps, read)),
+    ...(blocked ?? withSkippedSteps(judge(steps, read), steps)),
     durationMs: Date.now() - started,
     steps,
     log: `${gate.id}.log`,
@@ -596,7 +692,7 @@ function addShared(p, id) {
  * @param {Manifest} gate
  */
 function addGate(p, gate) {
-  const needs = gate.needs ?? [];
+  const needs = needsOf(gate, p.ctx);
   const after = (gate.after ?? []).filter((id) => p.selected.has(id));
   const deps = [...needs.map((id) => `shared:${id}`), ...after];
   addTask(p, gate.id, gate.uses ?? [], deps, async (out) => {
@@ -629,22 +725,33 @@ function plan(gates, steps, ctx) {
     gateReports: new Map(),
   };
   for (const gate of gates) {
-    for (const id of gate.needs ?? []) addShared(p, id);
+    for (const id of needsOf(gate, ctx)) addShared(p, id);
     addGate(p, gate);
   }
   return p;
 }
 
 /**
+ * The shared steps a gate needs in this run: none when it is meant for another platform, since
+ * it will not run.
+ * @param {Manifest} gate
+ * @param {RunContext} ctx
+ */
+function needsOf(gate, ctx) {
+  return platformMismatch(gate.platforms, ctx) === null ? (gate.needs ?? []) : [];
+}
+
+/**
  * Exclusive gates and the shared steps they need run first, one at a time; then everything else.
  * @param {Manifest[]} gates
  * @param {Map<string, Task>} byKey
+ * @param {RunContext} ctx
  */
-function phases(gates, byKey) {
+function phases(gates, byKey, ctx) {
   /** @type {Task[]} */
   const first = [];
   for (const gate of gates.filter((g) => g.exclusive)) {
-    for (const id of gate.needs ?? []) {
+    for (const id of needsOf(gate, ctx)) {
       const task = /** @type {Task} */ (byKey.get(`shared:${id}`));
       if (!first.includes(task)) first.push(task);
     }
@@ -687,7 +794,7 @@ async function execute(gates, p, jobs, write) {
       printed += 1;
     }
   };
-  const { first, rest } = phases(gates, p.byKey);
+  const { first, rest } = phases(gates, p.byKey, p.ctx);
   await schedule(first, p.byKey, 1, flush);
   await schedule(rest, p.byKey, jobs, flush);
   const reports = gates.map((g) => /** @type {GateReport} */ (p.gateReports.get(g.id)));
@@ -701,7 +808,7 @@ async function execute(gates, p, jobs, write) {
 /**
  * Runs the gauntlet and reports whether every blocking gate passed or skipped.
  * @param {{ root: string, gatesDir?: string, reportsDir?: string, profile?: string, only?: string[],
- *   jobs?: number, env?: NodeJS.ProcessEnv, write?: (s: string) => void }} options
+ *   jobs?: number, platform?: string, env?: NodeJS.ProcessEnv, write?: (s: string) => void }} options
  * @returns {Promise<{ ok: boolean, reports: GateReport[] }>}
  */
 export async function runGauntlet(options) {
@@ -720,7 +827,8 @@ export async function runGauntlet(options) {
   const gates = selectGates(manifests, profile, options.only);
   const dirs = reportDirs(reportsDir, options.only === undefined);
   const ci = env.GITHUB_ACTIONS === 'true';
-  const ctx = { root, ...dirs, profile, runId: randomUUID(), env, ci };
+  const platform = options.platform ?? process.platform;
+  const ctx = { root, ...dirs, profile, runId: randomUUID(), env, ci, platform };
   const { reports, shared } = await execute(gates, plan(gates, steps, ctx), jobs, write);
   const summary = summarize(profile, reports, shared, { wallMs: Date.now() - startedAt, jobs });
   writeJson(join(reportsDir, 'gauntlet.json'), summary);

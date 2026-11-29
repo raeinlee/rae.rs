@@ -6,6 +6,7 @@ import {
   type Baseline,
   fetchMasterBaseline,
   metricsFromReports,
+  type RatchetPart,
   ratchetGate,
   realGh,
   scoreComparison,
@@ -178,19 +179,32 @@ function repoWithThresholds(headText: string) {
   return { root, event };
 }
 
-function runGate(headText: string, baseline: Baseline | null, head: object = {}) {
+function runGate(
+  headText: string,
+  baseline: Baseline | null,
+  head: object = {},
+  part: RatchetPart = 'all',
+) {
   const { root, event } = repoWithThresholds(headText);
   writeReports(join(root, 'reports'), head, {});
   const out: string[] = [];
   const resultFile = join(root, '.result.json');
-  const code = ratchetGate({
-    root,
-    env: { GITHUB_EVENT_PATH: event },
-    resultFile,
-    write: (t) => out.push(t),
-    fetchBaseline: () => baseline,
-  });
-  return { code, out: out.join(''), result: JSON.parse(readFileSync(resultFile, 'utf8')) };
+  let fetched = 0;
+  const code = ratchetGate(
+    {
+      root,
+      env: { GITHUB_EVENT_PATH: event },
+      resultFile,
+      write: (t) => out.push(t),
+      fetchBaseline: () => {
+        fetched += 1;
+        return baseline;
+      },
+    },
+    part,
+  );
+  const result = JSON.parse(readFileSync(resultFile, 'utf8'));
+  return { code, out: out.join(''), result, fetched };
 }
 
 const BASELINE: Baseline = { run: 'run 1', metrics: { 'coverage.lib.lines': 99 } };
@@ -223,6 +237,47 @@ describe('ratchetGate', () => {
 
   it('fails when the thresholds file does not parse', () => {
     expect(runGate('{', BASELINE).code).toBe(1);
+  });
+
+  it('checks only the thresholds when asked, without reading master’s scores', () => {
+    const lowered = JSON.stringify(withLimit('coverage.lib.lines', { value: 97 }));
+    const bad = runGate(lowered, null, {}, 'thresholds');
+    expect(bad.code).toBe(1);
+    expect(bad.fetched).toBe(0);
+    expect(bad.out).toContain('ratchet (thresholds): FAIL.');
+    const good = runGate(THRESHOLDS, null, { 'coverage.lib.lines': 1 }, 'thresholds');
+    expect(good.code).toBe(0);
+    expect(good.result).toMatchObject({ value: 'thresholds against master', problems: [] });
+  });
+
+  it('compares only the scores when asked, ignoring the thresholds', () => {
+    const lowered = JSON.stringify(withLimit('coverage.lib.lines', { value: 97 }));
+    const held = runGate(lowered, BASELINE, { 'coverage.lib.lines': 99 }, 'scores');
+    expect(held.code).toBe(0);
+    expect(held.result).toMatchObject({ baseline: 'run 1', problems: [] });
+    expect(held.out).toContain('ratchet (scores): PASS.');
+    expect(runGate(THRESHOLDS, BASELINE, { 'coverage.lib.lines': 98 }, 'scores').code).toBe(1);
+    expect(runGate(THRESHOLDS, null, {}, 'scores').code).toBe(1);
+  });
+
+  it('adds to what earlier steps wrote to the result file', () => {
+    const { root, event } = repoWithThresholds(THRESHOLDS);
+    writeReports(join(root, 'reports'), { 'coverage.lib.lines': 99 }, {});
+    const resultFile = join(root, '.result.json');
+    const io = {
+      root,
+      env: { GITHUB_EVENT_PATH: event },
+      resultFile,
+      write: () => {},
+      fetchBaseline: () => BASELINE,
+    };
+    ratchetGate(io, 'thresholds');
+    ratchetGate(io, 'scores');
+    expect(JSON.parse(readFileSync(resultFile, 'utf8'))).toMatchObject({
+      value: expect.stringMatching(/^thresholds against master; 1 scores against master run 1$/),
+      problems: [],
+      baseline: 'run 1',
+    });
   });
 });
 

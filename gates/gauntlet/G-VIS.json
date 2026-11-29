@@ -4,6 +4,7 @@
   "order": 130,
   "blocking": true,
   "profiles": ["pr"],
+  "platforms": ["linux"],
   "needs": ["build"],
   "uses": ["browser"],
   "run": [
