@@ -1,0 +1,6 @@
+{
+  "$comment": "G-DEPS's license policy (whitepaper §6.1, v0.7.1; ADR-0012). It applies only to packages whose code reaches visitors: those client-side code in src/ imports, and every package they bring with them. shipped lists the SPDX licenses always allowed there. fonts and data allow their licenses only for the packages they name. Licenses of build and test tools are reported, never gated. Owner-controlled: change it only through a gate-change PR.",
+  "shipped": ["MIT", "ISC", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "0BSD", "BlueOak-1.0.0"],
+  "fonts": { "licenses": ["OFL-1.1"], "packages": [] },
+  "data": { "licenses": ["CC0-1.0", "Unlicense"], "packages": [] }
+}
