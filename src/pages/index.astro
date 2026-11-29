@@ -11,4 +11,11 @@ const { home } = loadSite();
 <Page title={home.title}>
   <h1>{home.heading}</h1>
   <p>{home.intro}</p>
+  <script>
+    // Self-test (gates/selftest): a client script on the home page imports a large dependency,
+    // as a hero island might. G-JS must fail: the home page's budget is 12 kB gzipped.
+    import { bls12_381 } from '@noble/curves/bls12-381.js';
+
+    document.documentElement.dataset.selftest = bls12_381.G1.Point.BASE.toHex().slice(0, 8);
+  </script>
 </Page>
