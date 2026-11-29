@@ -23,7 +23,8 @@ contain. When this file and `docs/plan.md` disagree on a slice, the plan wins.
 - **At the end, one summary** goes to the owner. It lists each PR with:
   - its link and status;
   - the decisions it locks in (its ADRs and anything else that is hard to change after merge);
-  - its evidence: the red commit, one red CI run per self-test patch, and the final green run;
+  - its evidence: the red commit and the local gauntlet results, including the local red run for
+    each self-test patch (CI runs are linked only if they finished on their own);
   - anything the owner must do, and when.
 
   Each PR also opens with its own "Decisions you're locking in" list, so the review can start
@@ -48,10 +49,14 @@ These are the rules S0.2b worked under. They apply to each slice in a batch.
   (ADR-0002 §7).
 - For each gate: write its self-test patch first and show that it gets through, then build the
   gate until the patch is caught. Write failing tests before the code, and keep the red commit.
-- Evidence: put each exit criterion in a table in the PR, with its result and proof. CI only
-  runs on PRs, so open a draft PR early to get run links: one per patch turning the gauntlet red,
-  and a final green run. Wait for each run to finish before pushing again, because a newer push
-  cancels it. Editing the PR description also starts a run.
+- Evidence: put each exit criterion in a table in the PR, with its result and proof. The proof is
+  the local gauntlet: for a self-test patch, the local run that turns red with the patch applied
+  and the one that turns green without it. Never wait on, poll or watch GitHub CI: push, open the
+  PR and start the next slice. CI runs in the background and the owner reads it at review.
+- A self-test patch, especially one that edits a locked file, is applied, run and reverted inside
+  one turn, as two back-to-back commits (apply, then revert). Never end a turn with a patch
+  applied: the Stop hook blocks on any locked file that differs from `master`. Push the apply and
+  revert commits together.
 - Spec silent or ambiguous: choose the simplest option, write an ADR and list it under
   Assumptions. Sources disagree: follow the higher one and list it under Spec conflicts.
 - In PR text, put anything that starts with `@` (Gherkin tags, decorators, package scopes) in
