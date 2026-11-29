@@ -1,0 +1,18 @@
+Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-KAT.
+Stand-in (docs/plan.md): the SHA-256 wrapper hashes a trimmed input. It decodes the bytes as
+text, trims white space and encodes them again, so it no longer hashes the bytes it was given.
+
+diff --git a/src/lib/crypto/hash.ts b/src/lib/crypto/hash.ts
+index 9131255..d81df01 100644
+--- a/src/lib/crypto/hash.ts
++++ b/src/lib/crypto/hash.ts
+@@ -5,7 +5,8 @@ import { bytesToHex } from './hex.ts';
+ 
+ /** The SHA-256 digest of the bytes: 32 bytes. */
+ export function sha256(bytes: Uint8Array): Uint8Array {
+-  return nobleSha256(bytes);
++  const trimmed = new TextDecoder().decode(bytes).trim();
++  return nobleSha256(new TextEncoder().encode(trimmed));
+ }
+ 
+ /** The SHA-256 digest of the bytes, as 64 lowercase hex digits. */

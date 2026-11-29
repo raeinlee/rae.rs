@@ -1,0 +1,8 @@
+{
+  "id": "G-COV",
+  "title": "Coverage",
+  "order": 70,
+  "blocking": true,
+  "profiles": ["pr"],
+  "run": ["pnpm exec node gates/scripts/coverage.ts"]
+}

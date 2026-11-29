@@ -1,0 +1,27 @@
+Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-COV.
+Stand-in (docs/plan.md): an untested branch in src/lib/. The new function is tested, but only
+with an even number, so its odd branch never runs and src/lib/ coverage falls below 98%.
+
+diff --git a/src/lib/selftest/untested-branch.ts b/src/lib/selftest/untested-branch.ts
+new file mode 100644
+index 0000000..c5a3e2d
+--- /dev/null
++++ b/src/lib/selftest/untested-branch.ts
+@@ -0,0 +1,5 @@
++// Self-test (gates/selftest): its test never reaches the odd branch, so src/lib/ coverage drops.
++export function parity(n: number): 'even' | 'odd' {
++  if (n % 2 === 0) return 'even';
++  return 'odd';
++}
+diff --git a/tests/unit/selftest/untested-branch.test.ts b/tests/unit/selftest/untested-branch.test.ts
+new file mode 100644
+index 0000000..354e20c
+--- /dev/null
++++ b/tests/unit/selftest/untested-branch.test.ts
+@@ -0,0 +1,6 @@
++import { expect, it } from 'vitest';
++import { parity } from '../../../src/lib/selftest/untested-branch.ts';
++
++it('calls 2 even', () => {
++  expect(parity(2)).toBe('even');
++});

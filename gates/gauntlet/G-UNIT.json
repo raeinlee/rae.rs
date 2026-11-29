@@ -1,0 +1,8 @@
+{
+  "id": "G-UNIT",
+  "title": "Unit and property tests",
+  "order": 50,
+  "blocking": true,
+  "profiles": ["pr"],
+  "run": ["pnpm exec node gates/scripts/vitest-gate.ts unit"]
+}
