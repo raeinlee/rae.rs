@@ -4,8 +4,9 @@
   "order": 130,
   "blocking": true,
   "profiles": ["pr"],
+  "needs": ["build"],
+  "uses": ["browser"],
   "run": [
-    "pnpm build",
     "pnpm exec node gates/scripts/playwright-gate.ts install",
     "pnpm exec node gates/scripts/browser-gate.ts visual",
     "pnpm exec node gates/scripts/snapshots.ts visual"

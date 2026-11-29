@@ -12,6 +12,7 @@ import {
   type VitestReport,
   vitestGate,
 } from '../scripts/vitest-gate.ts';
+import { SHARED_DIR } from '../scripts/vitest-shared.ts';
 import type { PropertyRun } from '../vitest/property-setup.ts';
 import { ROOT, vitestProject } from './vitest-project.ts';
 
@@ -415,6 +416,79 @@ describe('vitestGate, in process', () => {
     };
     vitestGate('kat', s.io);
     expect(s.output()).toContain('Vitest exited with code 3 (project "kat").');
+  });
+
+  describe('on the shared run of this gauntlet run', () => {
+    /** Writes what the shared step leaves in reports/vitest/shared/. */
+    function shared(
+      root: string,
+      files: { report?: VitestReport; runs?: PropertyRun[]; runId?: string },
+    ) {
+      const dir = join(root, SHARED_DIR);
+      mkdirSync(join(dir, 'property-runs'), { recursive: true });
+      writeFileSync(
+        join(dir, 'run.json'),
+        JSON.stringify({ run: files.runId ?? 'run-1', exitCode: 1 }),
+      );
+      if (files.report) writeFileSync(join(dir, 'unit.json'), JSON.stringify(files.report));
+      const lines = (files.runs ?? []).map((r) => JSON.stringify(r)).join('\n');
+      writeFileSync(join(dir, 'property-runs', '1-0.jsonl'), lines);
+    }
+
+    it('judges its project from the shared run, without running Vitest or blaming its exit code', () => {
+      const s = setup();
+      shared(s.root, { report: passing(s.root), runs: [run('tests/property/p.test.ts', 'p')] });
+      expect(vitestGate('unit', { ...s.io, runId: 'run-1' }, { shared: true })).toBe(0);
+      expect(s.calls).toEqual([]);
+      expect(JSON.parse(readFileSync(join(s.root, 'result.json'), 'utf8'))).toMatchObject({
+        metrics: { tests: 1, passed: 1, properties: 1, fewestRuns: 1000 },
+        problems: [],
+      });
+    });
+
+    it("checks the properties of its own project's files and no others", () => {
+      const s = setup();
+      const runs = [
+        run('tests/property/p.test.ts', 'p', { numRuns: 10 }),
+        run('tests/kat/k.test.ts', 'k', { numRuns: 1 }),
+      ];
+      shared(s.root, { report: passing(s.root), runs });
+      expect(vitestGate('unit', { ...s.io, runId: 'run-1' }, { shared: true })).toBe(1);
+      const { problems } = JSON.parse(readFileSync(join(s.root, 'result.json'), 'utf8'));
+      expect(problems).toEqual([
+        'tests/property/p.test.ts: "p": a property ran 10 cases; unit.propertyRuns needs 1000.',
+      ]);
+    });
+
+    it('fails when the shared run is from another gauntlet run, or there is none', () => {
+      const s = setup();
+      shared(s.root, {
+        report: passing(s.root),
+        runs: [run('tests/property/p.test.ts', 'p')],
+        runId: 'old',
+      });
+      expect(vitestGate('unit', { ...s.io, runId: 'run-1' }, { shared: true })).toBe(1);
+      expect(s.output()).toMatch(/no shared Vitest run/);
+      expect(vitestGate('unit', s.io, { shared: true })).toBe(1);
+      expect(s.calls).toEqual([]);
+    });
+
+    it('fails when the shared run wrote no report for its project', () => {
+      const s = setup();
+      shared(s.root, {});
+      expect(vitestGate('unit', { ...s.io, runId: 'run-1' }, { shared: true })).toBe(1);
+      expect(s.output()).toContain('Vitest wrote no report.');
+    });
+  });
+});
+
+describe('vitest-gate.ts arguments', () => {
+  it('exits 2 on an argument other than --shared', () => {
+    const out = spawnSync(process.execPath, [SCRIPT, 'unit', '--bogus'], {
+      cwd: mkdtempSync(join(tmpdir(), 'gate-')),
+      encoding: 'utf8',
+    });
+    expect(out.status).toBe(2);
   });
 });
 

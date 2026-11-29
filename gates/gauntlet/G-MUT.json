@@ -4,5 +4,6 @@
   "order": 80,
   "blocking": true,
   "profiles": ["pr", "nightly"],
+  "exclusive": true,
   "run": ["pnpm exec node gates/scripts/mutation-score.ts"]
 }

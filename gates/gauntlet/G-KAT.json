@@ -4,5 +4,6 @@
   "order": 60,
   "blocking": true,
   "profiles": ["pr"],
+  "uses": ["vitest"],
   "run": ["pnpm exec node gates/scripts/vitest-gate.ts kat"]
 }

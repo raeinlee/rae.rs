@@ -17,6 +17,7 @@ import {
   LIB_PREFIX,
 } from '../scripts/coverage-scope.ts';
 import { parseThresholds } from '../scripts/thresholds.ts';
+import { SHARED_DIR } from '../scripts/vitest-shared.ts';
 import { gitRepo } from './git-repo.ts';
 import { ROOT, vitestProject } from './vitest-project.ts';
 
@@ -409,5 +410,51 @@ describe('coverageGate, in process', () => {
     const s = setup(FULL, 0, 'none');
     expect(coverageGate(s.io)).toBe(0);
     expect(existsSync(join(s.root, 'result.json'))).toBe(false);
+  });
+
+  describe('on the shared run of this gauntlet run', () => {
+    /** Leaves what the shared step writes: the summary, by calling the fake Vitest, and run.json. */
+    function shared(s: ReturnType<typeof setup>, runId: string, exitCode: number) {
+      s.io.run(s.root, []);
+      s.calls.length = 0;
+      mkdirSync(join(s.root, SHARED_DIR), { recursive: true });
+      writeFileSync(join(s.root, SHARED_DIR, 'run.json'), JSON.stringify({ run: runId, exitCode }));
+    }
+
+    it('judges the summary the shared run left, without running Vitest', () => {
+      const s = setup(FULL);
+      shared(s, 'run-1', 1);
+      expect(coverageGate({ ...s.io, runId: 'run-1' }, { shared: true })).toBe(0);
+      expect(s.calls).toEqual([]);
+      expect(s.output()).toContain('coverage: PASS.');
+      expect(s.output()).toContain('(Some tests failed. G-UNIT reports them.)');
+    });
+
+    it('fails when the shared run is from another gauntlet run', () => {
+      const s = setup(FULL);
+      shared(s, 'old', 0);
+      expect(coverageGate({ ...s.io, runId: 'run-1' }, { shared: true })).toBe(1);
+      expect(s.output()).toMatch(/coverage: FAIL\. .*no shared Vitest run/);
+      expect(s.calls).toEqual([]);
+    });
+
+    it('fails when the shared run wrote no summary', () => {
+      const s = setup(null);
+      shared(s, 'run-1', 1);
+      expect(coverageGate({ ...s.io, runId: 'run-1' }, { shared: true })).toBe(1);
+      expect(s.output()).toContain(
+        'coverage: FAIL. Vitest wrote no reports/coverage/coverage-summary.json (exit code 1).',
+      );
+    });
+  });
+});
+
+describe('coverage.ts arguments', () => {
+  it.each([[['--bogus']], [['--shared', '--shared']]])('exits 2 on the arguments %j', (args) => {
+    const out = spawnSync(process.execPath, [SCRIPT, ...args], {
+      cwd: gitRepo({}),
+      encoding: 'utf8',
+    });
+    expect(out.status).toBe(2);
   });
 });

@@ -1,0 +1,6 @@
+{
+  "id": "build",
+  "title": "Build the site once for every gate that checks dist/",
+  "uses": ["astro"],
+  "run": ["pnpm build"]
+}

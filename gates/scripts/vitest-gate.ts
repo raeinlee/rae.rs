@@ -1,7 +1,8 @@
 // Gates built on Vitest tests: G-UNIT, G-KAT, and G-GOLD from S0.3b. Owner-controlled
 // (whitepaper §2.4, §6.1; ADR-0006).
 //
-//   node gates/scripts/vitest-gate.ts <project>   run from the repo root; writes $GATE_RESULT
+//   node gates/scripts/vitest-gate.ts <project>            run from the repo root; writes $GATE_RESULT
+//   node gates/scripts/vitest-gate.ts <project> --shared   judges the gauntlet's shared run instead
 //
 // Runs one project of gates/vitest.config.ts, a whole set of test directories, and fails unless:
 // - at least one test ran, and every test file loaded and every test passed;
@@ -10,6 +11,11 @@
 //   failed or was interrupted, and every test under tests/property/ ran at least one property;
 // - no test file changes fast-check's global settings or turns off its plugins.
 // The gate never writes snapshots (`--update=none`) and never honors `.only`.
+//
+// With --shared (G-UNIT in the gauntlet; ADR-0014) it runs nothing. It judges its project's part
+// of the run the gauntlet's "vitest" shared step made (gates/scripts/vitest-shared.ts), by the
+// same rules: that project's own report and property runs, and the errors Vitest caught outside
+// the tests that came from its files or from no file. The run must be from this gauntlet run.
 
 import { spawnSync } from 'node:child_process';
 import {
@@ -23,10 +29,13 @@ import {
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import type { SharedError } from '../vitest/project-reporter.ts';
 import type { PropertyRun } from '../vitest/property-setup.ts';
 import { limit, readThresholds } from './thresholds.ts';
 
 export const VITEST_CONFIG = 'gates/vitest.config.ts';
+/** Where the gauntlet's shared Vitest run leaves its reports (gates/scripts/vitest-shared.ts). */
+export const SHARED_DIR = 'reports/vitest/shared';
 export const PROPERTY_DIR = 'tests/property/';
 
 /** The parts of Vitest's JSON report the gate reads. */
@@ -183,6 +192,13 @@ export interface GateIo {
   resultFile: string | undefined;
   write: (text: string) => void;
   run: VitestRunner;
+  /** $GAUNTLET_RUN, which a gate judging the shared run checks the run against. */
+  runId?: string | undefined;
+}
+
+/** How a gate gets its Vitest run: its own, or the gauntlet's shared run (ADR-0014). */
+export interface GateOptions {
+  shared?: boolean;
 }
 
 /** A one-line summary for the gate report. */
@@ -202,11 +218,16 @@ const NO_REPORT = (problem: string): VitestGateResult => ({
 });
 
 /** Runs one project and judges it. Returns the exit code: 0 pass, 1 fail, 2 bad arguments. */
-export function vitestGate(project: string | undefined, io: GateIo): number {
+export function vitestGate(
+  project: string | undefined,
+  io: GateIo,
+  options: GateOptions = {},
+): number {
   if (!project || !/^[a-z][a-z0-9-]*$/.test(project)) {
-    io.write('usage: node gates/scripts/vitest-gate.ts <project>\n');
+    io.write('usage: node gates/scripts/vitest-gate.ts <project> [--shared]\n');
     return 2;
   }
+  if (options.shared) return finish(project, judgeShared(project, io), io);
   const json = join(io.root, 'reports', 'vitest', `${project}.json`);
   const runsDir = join(io.root, 'reports', 'vitest', `${project}-property-runs`);
   rmSync(json, { force: true });
@@ -231,6 +252,65 @@ export function vitestGate(project: string | undefined, io: GateIo): number {
   return finish(project, result, io);
 }
 
+/** Vitest's exit code in this gauntlet run's shared run, or why there is none to judge. */
+export function readSharedRun(
+  root: string,
+  runId: string | undefined,
+): { exitCode: number } | { problem: string } {
+  if (!runId) {
+    return { problem: '--shared works only inside the gauntlet ($GAUNTLET_RUN is not set).' };
+  }
+  const missing = {
+    problem: `There is no shared Vitest run from this gauntlet run in ${SHARED_DIR}/run.json.`,
+  };
+  const file = join(root, SHARED_DIR, 'run.json');
+  if (!existsSync(file)) return missing;
+  try {
+    const data = JSON.parse(readFileSync(file, 'utf8')) as { run?: unknown; exitCode?: unknown };
+    if (data.run !== runId || !Number.isInteger(data.exitCode)) return missing;
+    return { exitCode: data.exitCode as number };
+  } catch {
+    return missing;
+  }
+}
+
+/**
+ * The errors of the shared run that belong to a project: those from its own test files, and
+ * those Vitest could not tie to any file (a run of the project alone would have had them too).
+ */
+export function sharedErrorsFor(root: string, projectFiles: Set<string>): string[] {
+  const file = join(root, SHARED_DIR, 'errors.json');
+  if (!existsSync(file)) return [];
+  const errors = JSON.parse(readFileSync(file, 'utf8')) as SharedError[];
+  const first = (message: string) => message.split('\n')[0];
+  return errors.flatMap((e) => {
+    if (e.file === null) {
+      return [`Vitest reported an error outside any test file: ${first(e.message)}`];
+    }
+    if (!projectFiles.has(e.file)) return [];
+    const at = relative(root, e.file).split('\\').join('/');
+    return [`${at}: Vitest reported an error outside any test: ${first(e.message)}`];
+  });
+}
+
+/** Judges a project's part of the gauntlet's shared run, by the rules of a run of its own. */
+function judgeShared(project: string, io: GateIo): VitestGateResult {
+  const run = readSharedRun(io.root, io.runId);
+  if ('problem' in run) return NO_REPORT(run.problem);
+  const json = join(io.root, SHARED_DIR, `${project}.json`);
+  if (!existsSync(json)) return NO_REPORT('Vitest wrote no report.');
+  const report = JSON.parse(readFileSync(json, 'utf8')) as VitestReport;
+  const files = new Set(report.testResults.map((file) => file.name));
+  const mine = new Set([...files].map((file) => relative(io.root, file).split('\\').join('/')));
+  const runs = readPropertyRuns(join(io.root, SHARED_DIR, 'property-runs')).filter((r) =>
+    mine.has(r.file),
+  );
+  const minimum = limit(readThresholds(io.root), 'unit.propertyRuns').value;
+  const result = evaluate(io.root, report, runs, minimum, (path) => readFileSync(path, 'utf8'));
+  result.problems.push(...sharedErrorsFor(io.root, files));
+  return result;
+}
+
 function finish(project: string, result: VitestGateResult, io: GateIo): number {
   const value = gateValue(result);
   const passed = result.problems.length === 0;
@@ -248,10 +328,25 @@ function finish(project: string, result: VitestGateResult, io: GateIo): number {
 // Not import.meta.main: Node versions without it would skip the gate and exit 0, a silent pass.
 const entry = process.argv[1];
 if (entry && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))) {
-  process.exitCode = vitestGate(process.argv[2], {
-    root: process.cwd(),
-    resultFile: process.env.GATE_RESULT,
-    write: (text) => process.stdout.write(text),
-    run: runVitest,
-  });
+  const [project, ...rest] = process.argv.slice(2);
+  const shared = rest.length === 1 && rest[0] === '--shared';
+  process.exitCode =
+    rest.length > 0 && !shared
+      ? vitestGate(undefined, {
+          root: '',
+          resultFile: undefined,
+          write: (t) => process.stdout.write(t),
+          run: runVitest,
+        })
+      : vitestGate(
+          project,
+          {
+            root: process.cwd(),
+            resultFile: process.env.GATE_RESULT,
+            write: (text) => process.stdout.write(text),
+            run: runVitest,
+            runId: process.env.GAUNTLET_RUN,
+          },
+          { shared },
+        );
 }

@@ -1,15 +1,24 @@
 // @ts-check
-// Gauntlet runner. Owner-controlled (whitepaper §2.4, §6.1; ADR-0002).
+// Gauntlet runner. Owner-controlled (whitepaper §2.4, §6.1; ADR-0002, ADR-0014).
 //
-// Runs every gate manifest in gates/gauntlet/ for one profile, in manifest order. It never
-// stops at the first failure: each gate gets reports/gates/<id>.json and <id>.log, the run gets
+// Runs every gate manifest in gates/gauntlet/ for one profile. It never stops at the first
+// failure: each gate gets reports/gates/<id>.json and <id>.log, the run gets
 // reports/gauntlet.json, and the exit code is 1 only if a blocking gate failed.
 //
-//   node gates/run.mjs [--profile <name>] [--only <id,id,...>]
+//   node gates/run.mjs [--profile <name>] [--only <id,id,...>] [--jobs <n>]
+//
+// Shared steps (gates/gauntlet/shared/<id>.json) produce what several gates check, such as the
+// built site. A step runs once per run, before the first gate that `needs` it, and every run runs
+// it again: nothing is reused from an earlier run. A gate whose shared step failed fails too.
+//
+// Up to --jobs gates run at once (ADR-0014). Gates that name the same resource in `uses` never
+// overlap; an `exclusive` gate runs alone, before the others; `after` waits for earlier gates.
+// Output is printed, and reports are written, in manifest order whatever finishes first.
 //
 // Exit codes: 0 pass, 1 a blocking gate failed, 2 bad manifest or bad arguments.
 
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import {
   appendFileSync,
   existsSync,
@@ -20,18 +29,23 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { availableParallelism } from 'node:os';
+import { basename, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 /**
- * @typedef {{ id: string, title: string, order: number, blocking: boolean, profiles: string[], run: string[] }} Manifest
+ * @typedef {{ id: string, title: string, order: number, blocking: boolean, profiles: string[],
+ *   run: string[], needs?: string[], uses?: string[], after?: string[], exclusive?: boolean }} Manifest
+ * @typedef {{ id: string, title: string, run: string[], uses?: string[] }} SharedStep
  * @typedef {'pass' | 'fail' | 'skip'} Status
  * @typedef {{ run: string, exitCode: number, durationMs: number }} StepResult
  * @typedef {{ id: string, title: string, blocking: boolean, status: Status, reason: string | null,
  *   durationMs: number, steps: StepResult[], log: string, result: Record<string, unknown> | null }} GateReport
- * @typedef {{ root: string, gateReportsDir: string, profile: string,
- *   env: NodeJS.ProcessEnv, write: (s: string) => void }} RunContext
+ * @typedef {{ id: string, title: string, status: 'pass' | 'fail', durationMs: number,
+ *   steps: StepResult[], log: string }} SharedReport
+ * @typedef {{ root: string, gateReportsDir: string, sharedReportsDir: string, profile: string,
+ *   runId: string, env: NodeJS.ProcessEnv, ci: boolean }} RunContext
  */
 
 /** A problem with the manifests or the arguments, as opposed to a failing gate. */
@@ -39,16 +53,45 @@ export class GauntletError extends Error {}
 
 const ID = /^G-[A-Z0-9]+$/;
 const PROFILE = /^[a-z][a-z0-9-]*$/;
+/** Shared step ids and resource names. */
+const NAME = /^[a-z][a-z0-9-]*$/;
 
-/** @type {Record<keyof Manifest, (v: unknown) => boolean>} */
-const FIELDS = {
+/** @typedef {Record<string, (v: unknown) => boolean>} Fields */
+
+/** @param {unknown} v */
+const validTitle = (v) => typeof v === 'string' && v.trim() !== '';
+/** @param {unknown} v */
+const validRun = (v) => nonEmptyStrings(v, /\S/);
+/** @param {unknown} v */
+const validUses = (v) => nonEmptyStrings(v, NAME);
+
+/** @type {Fields} */
+const GATE_FIELDS = {
   id: (v) => typeof v === 'string' && ID.test(v),
-  title: (v) => typeof v === 'string' && v.trim() !== '',
+  title: validTitle,
   order: (v) => Number.isInteger(v) && Number(v) >= 0,
   blocking: (v) => typeof v === 'boolean',
   profiles: (v) => nonEmptyStrings(v, PROFILE),
-  run: (v) => nonEmptyStrings(v, /\S/),
+  run: validRun,
 };
+
+/** @type {Fields} */
+const GATE_OPTIONAL = {
+  needs: (v) => nonEmptyStrings(v, NAME),
+  uses: validUses,
+  after: (v) => nonEmptyStrings(v, ID),
+  exclusive: (v) => typeof v === 'boolean',
+};
+
+/** @type {Fields} */
+const SHARED_FIELDS = {
+  id: (v) => typeof v === 'string' && NAME.test(v),
+  title: validTitle,
+  run: validRun,
+};
+
+/** @type {Fields} */
+const SHARED_OPTIONAL = { uses: validUses };
 
 /**
  * @param {unknown} v
@@ -61,7 +104,7 @@ function nonEmptyStrings(v, pattern) {
 }
 
 /** @param {string} file */
-function parseManifest(file) {
+function readObject(file) {
   /** @type {unknown} */
   let data;
   try {
@@ -72,18 +115,38 @@ function parseManifest(file) {
   if (typeof data !== 'object' || data === null || Array.isArray(data)) {
     throw new GauntletError(`${file}: a manifest must be a JSON object`);
   }
-  const record = /** @type {Record<string, unknown>} */ (data);
-  const unknown = Object.keys(record).filter((k) => !(k in FIELDS));
+  return /** @type {Record<string, unknown>} */ (data);
+}
+
+/**
+ * Reads one manifest and checks its fields and its file name.
+ * @param {string} file
+ * @param {Fields} required
+ * @param {Fields} optional
+ */
+function parseFile(file, required, optional) {
+  const record = readObject(file);
+  const unknown = Object.keys(record).filter((k) => !(k in required || k in optional));
   if (unknown.length > 0)
     throw new GauntletError(`${file}: unknown field(s) ${unknown.join(', ')}`);
-  for (const [key, valid] of Object.entries(FIELDS)) {
+  for (const [key, valid] of Object.entries(required)) {
     if (!valid(record[key])) throw new GauntletError(`${file}: missing or invalid "${key}"`);
   }
-  const manifest = /** @type {Manifest} */ (record);
-  if (basename(file) !== `${manifest.id}.json`) {
-    throw new GauntletError(`${file}: the file must be named ${manifest.id}.json`);
+  for (const [key, valid] of Object.entries(optional)) {
+    if (key in record && !valid(record[key])) throw new GauntletError(`${file}: invalid "${key}"`);
   }
-  return manifest;
+  if (basename(file) !== `${record.id}.json`) {
+    throw new GauntletError(`${file}: the file must be named ${record.id}.json`);
+  }
+  return record;
+}
+
+/** @param {string} dir */
+function jsonFiles(dir) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.json'))
+    .map((f) => join(dir, f));
 }
 
 /**
@@ -92,11 +155,46 @@ function parseManifest(file) {
  * @returns {Manifest[]}
  */
 export function loadManifests(dir) {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter((f) => f.endsWith('.json'))
-    .map((f) => parseManifest(join(dir, f)))
+  return jsonFiles(dir)
+    .map((f) => /** @type {Manifest} */ (parseFile(f, GATE_FIELDS, GATE_OPTIONAL)))
     .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+}
+
+/**
+ * Reads every shared step in a directory, by id.
+ * @param {string} dir
+ * @returns {Map<string, SharedStep>}
+ */
+export function loadSharedSteps(dir) {
+  const steps = jsonFiles(dir).map(
+    (f) => /** @type {SharedStep} */ (parseFile(f, SHARED_FIELDS, SHARED_OPTIONAL)),
+  );
+  return new Map(steps.map((s) => [s.id, s]));
+}
+
+/**
+ * Checks what the manifests say about each other: needs name shared steps, after names gates
+ * that come earlier, and an exclusive gate waits for no other gate.
+ * @param {Manifest[]} manifests sorted, as loadManifests returns them
+ * @param {Map<string, SharedStep>} shared
+ */
+function checkRelations(manifests, shared) {
+  const position = new Map(manifests.map((m, i) => [m.id, i]));
+  manifests.forEach((m, i) => {
+    const unknown = (m.needs ?? []).filter((need) => !shared.has(need));
+    if (unknown.length > 0) {
+      throw new GauntletError(`${m.id}: needs "${unknown[0]}", which is no shared step`);
+    }
+    const later = (m.after ?? []).filter((id) => (position.get(id) ?? i) >= i);
+    if (later.length > 0) {
+      throw new GauntletError(`${m.id}: "after" names ${later[0]}, which is not an earlier gate`);
+    }
+    if (m.exclusive && m.after) {
+      throw new GauntletError(
+        `${m.id}: an exclusive gate runs first, so it cannot wait for others`,
+      );
+    }
+  });
 }
 
 /**
@@ -162,34 +260,120 @@ function judge(steps, { result, error }) {
   return { status: 'pass', reason: null };
 }
 
+/** @param {(string | null)[]} lines */
+const text = (lines) => lines.filter((l) => l !== null).join('');
+
 /**
+ * A log that goes to a file as it is written and is kept for the console, which prints it later.
+ * @param {string} file
+ * @param {string[]} output
+ */
+function logTo(file, output) {
+  writeFileSync(file, '');
+  /** @param {string} s */
+  return (s) => {
+    output.push(s);
+    appendFileSync(file, s);
+  };
+}
+
+/**
+ * @param {string[]} commands
+ * @param {RunContext} ctx
+ * @param {NodeJS.ProcessEnv} env
+ * @param {(s: string) => void} log
+ */
+async function runSteps(commands, ctx, env, log) {
+  /** @type {StepResult[]} */
+  const steps = [];
+  for (const command of commands) steps.push(await runStep(command, { cwd: ctx.root, env, log }));
+  return steps;
+}
+
+/**
+ * @param {RunContext} ctx
+ * @param {string} label
+ */
+const heading = (ctx, label) => (ctx.ci ? `::group::${label}\n` : `\n── ${label}\n`);
+/** @param {RunContext} ctx */
+const closing = (ctx) => (ctx.ci ? '::endgroup::\n' : null);
+
+/**
+ * @param {string} file
+ * @param {unknown} data
+ */
+const writeJson = (file, data) => writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
+
+/**
+ * Runs a shared step and writes reports/shared/<id>.json and <id>.log.
+ * @param {SharedStep} step
+ * @param {RunContext} ctx
+ * @param {string[]} output
+ * @returns {Promise<SharedReport>}
+ */
+async function runShared(step, ctx, output) {
+  const log = logTo(join(ctx.sharedReportsDir, `${step.id}.log`), output);
+  output.push(heading(ctx, `shared ${step.id}: ${step.title}`));
+  const started = Date.now();
+  const env = {
+    ...ctx.env,
+    GAUNTLET_PROFILE: ctx.profile,
+    GAUNTLET_RUN: ctx.runId,
+    SHARED_STEP: step.id,
+  };
+  const steps = await runSteps(step.run, ctx, env, log);
+  output.push(text([closing(ctx)]));
+  /** @type {SharedReport} */
+  const report = {
+    id: step.id,
+    title: step.title,
+    status: steps.every((s) => s.exitCode === 0) ? 'pass' : 'fail',
+    durationMs: Date.now() - started,
+    steps,
+    log: `${step.id}.log`,
+  };
+  writeJson(join(ctx.sharedReportsDir, `${step.id}.json`), report);
+  return report;
+}
+
+/**
+ * Why a gate cannot run: the shared steps it needs that failed.
+ * @param {SharedReport[]} failed
+ * @param {RunContext} ctx
+ */
+function failedNeeds(failed, ctx) {
+  const where = (/** @type {SharedReport} */ r) =>
+    relative(ctx.root, join(ctx.sharedReportsDir, r.log)).split('\\').join('/');
+  return failed
+    .map((r) => `the shared step "${r.id}" (${r.title}) failed; see ${where(r)}`)
+    .join('. ');
+}
+
+/**
+ * Runs one gate, or fails it without running when a shared step it needs failed.
  * @param {Manifest} gate
  * @param {RunContext} ctx
+ * @param {string[]} output
+ * @param {SharedReport[]} failed the shared steps this gate needs that failed
  * @returns {Promise<GateReport>}
  */
-async function runGate(gate, ctx) {
-  const logFile = join(ctx.gateReportsDir, `${gate.id}.log`);
+async function runGate(gate, ctx, output, failed) {
   const resultFile = join(ctx.gateReportsDir, `${gate.id}.result.json`);
-  writeFileSync(logFile, '');
+  const log = logTo(join(ctx.gateReportsDir, `${gate.id}.log`), output);
   rmSync(resultFile, { force: true });
   const env = {
     ...ctx.env,
     GAUNTLET_PROFILE: ctx.profile,
+    GAUNTLET_RUN: ctx.runId,
     GATE_ID: gate.id,
     GATE_RESULT: resultFile,
   };
-  /** @param {string} s */
-  const log = (s) => {
-    ctx.write(s);
-    appendFileSync(logFile, s);
-  };
-  const ci = ctx.env.GITHUB_ACTIONS === 'true';
-  ctx.write(ci ? `::group::${gate.id} ${gate.title}\n` : `\n── ${gate.id} ${gate.title}\n`);
+  output.push(heading(ctx, `${gate.id} ${gate.title}`));
   const started = Date.now();
-  /** @type {StepResult[]} */
-  const steps = [];
-  for (const command of gate.run) steps.push(await runStep(command, { cwd: ctx.root, env, log }));
-  if (ci) ctx.write('::endgroup::\n');
+  const blocked = failed.length > 0 ? failedNeeds(failed, ctx) : null;
+  if (blocked) log(`gauntlet: not run, because ${blocked}.\n`);
+  const steps = blocked ? [] : await runSteps(gate.run, ctx, env, log);
+  output.push(text([closing(ctx)]));
   const read = readResult(resultFile);
   rmSync(resultFile, { force: true });
   /** @type {GateReport} */
@@ -197,24 +381,105 @@ async function runGate(gate, ctx) {
     id: gate.id,
     title: gate.title,
     blocking: gate.blocking,
-    ...judge(steps, read),
+    ...(blocked ? { status: 'fail', reason: blocked } : judge(steps, read)),
     durationMs: Date.now() - started,
     steps,
     log: `${gate.id}.log`,
     result: read.result,
   };
-  writeFileSync(
-    join(ctx.gateReportsDir, `${gate.id}.json`),
-    `${JSON.stringify(report, null, 2)}\n`,
-  );
+  writeJson(join(ctx.gateReportsDir, `${gate.id}.json`), report);
   return report;
+}
+
+/**
+ * One shared step or gate to run. Its output waits in `output` until its turn to be printed.
+ * @typedef {{ key: string, uses: string[], deps: string[], output: string[], started: boolean,
+ *   done: boolean, start: () => Promise<unknown> }} Task
+ */
+
+/**
+ * @typedef {{ held: Set<string>, running: number, errors: unknown[] }} SchedulerState
+ */
+
+/**
+ * Whether a task may start: not started yet, its dependencies are done, and no running task holds
+ * a resource it uses.
+ * @param {Task} t
+ * @param {Map<string, Task>} byKey
+ * @param {Set<string>} held
+ */
+const isReady = (t, byKey, held) =>
+  !t.started &&
+  t.deps.every((d) => byKey.get(d)?.done === true) &&
+  t.uses.every((r) => !held.has(r));
+
+/**
+ * Starts a task and calls `after` once it has finished, whether it succeeded or threw.
+ * @param {Task} t
+ * @param {SchedulerState} state
+ * @param {() => void} after
+ */
+function launch(t, state, after) {
+  t.started = true;
+  state.running += 1;
+  for (const r of t.uses) state.held.add(r);
+  t.start()
+    .catch((err) => state.errors.push(err))
+    .finally(() => {
+      t.done = true;
+      state.running -= 1;
+      for (const r of t.uses) state.held.delete(r);
+      after();
+    });
+}
+
+/**
+ * Runs tasks, at most `jobs` at once. A task starts once the tasks it depends on are done and no
+ * running task holds a resource it uses; earlier tasks in the list go first.
+ * @param {Task[]} tasks
+ * @param {Map<string, Task>} byKey every task of the run, for dependencies
+ * @param {number} jobs
+ * @param {() => void} onDone called after each task finishes
+ * @returns {Promise<void>}
+ */
+function schedule(tasks, byKey, jobs, onDone) {
+  /** @type {SchedulerState} */
+  const state = { held: new Set(), running: 0, errors: [] };
+  return new Promise((resolveAll, rejectAll) => {
+    const pump = () => {
+      if (!tasks.every((t) => t.done)) {
+        startReady(tasks, byKey, jobs, state, () => {
+          onDone();
+          pump();
+        });
+      } else if (state.errors.length > 0) rejectAll(state.errors[0]);
+      else resolveAll();
+    };
+    pump();
+  });
+}
+
+/**
+ * Starts every task that may start now, in list order, while fewer than `jobs` run.
+ * @param {Task[]} tasks
+ * @param {Map<string, Task>} byKey
+ * @param {number} jobs
+ * @param {SchedulerState} state
+ * @param {() => void} after
+ */
+function startReady(tasks, byKey, jobs, state, after) {
+  for (const t of tasks) {
+    if (state.running < jobs && isReady(t, byKey, state.held)) launch(t, state, after);
+  }
 }
 
 /**
  * @param {string} profile
  * @param {GateReport[]} reports
+ * @param {SharedReport[]} shared
+ * @param {{ wallMs: number, jobs: number }} timing
  */
-function summarize(profile, reports) {
+function summarize(profile, reports, shared, { wallMs, jobs }) {
   /** @param {Status} s */
   const count = (s) => reports.filter((r) => r.status === s).length;
   const blockingFailure = reports.some((r) => r.blocking && r.status === 'fail');
@@ -222,6 +487,8 @@ function summarize(profile, reports) {
     profile,
     status: blockingFailure ? 'fail' : 'pass',
     counts: { pass: count('pass'), fail: count('fail'), skip: count('skip') },
+    wallMs,
+    jobs,
     gates: reports.map(({ id, title, blocking, status, reason, durationMs }) => ({
       id,
       title,
@@ -230,6 +497,7 @@ function summarize(profile, reports) {
       reason,
       durationMs,
     })),
+    shared: shared.map(({ id, title, status, durationMs }) => ({ id, title, status, durationMs })),
   };
 }
 
@@ -241,16 +509,26 @@ function label(g) {
   return `${g.status}${note}${g.reason ? `: ${g.reason}` : ''}`;
 }
 
+/** @param {number} ms */
+const seconds = (ms) => (ms / 1000).toFixed(1);
+
+/** @param {Summary} summary */
+function timingLine(summary) {
+  const all = [...summary.gates, ...summary.shared].reduce((n, t) => n + t.durationMs, 0);
+  return `Wall time ${seconds(summary.wallMs)} s, up to ${summary.jobs} at a time. The gates and shared steps took ${seconds(all)} s in all.\n`;
+}
+
 /** @param {Summary} summary */
 function textSummary(summary) {
-  const { profile, status, counts, gates } = summary;
+  const { profile, status, counts, gates, shared } = summary;
   if (gates.length === 0)
     return `\nGauntlet (${profile}): no gates in this profile, nothing ran.\n`;
   const head = `\nGauntlet (${profile}): ${status.toUpperCase()}. ${counts.pass} passed, ${counts.fail} failed, ${counts.skip} skipped.\n`;
-  const rows = gates.map(
-    (g) => `  ${g.id.padEnd(12)} ${(g.durationMs / 1000).toFixed(1).padStart(6)} s  ${label(g)}\n`,
-  );
-  return head + rows.join('');
+  /** @param {string} name @param {number} ms @param {string} what */
+  const row = (name, ms, what) => `  ${name.padEnd(12)} ${seconds(ms).padStart(6)} s  ${what}\n`;
+  const rows = gates.map((g) => row(g.id, g.durationMs, label(g)));
+  const steps = shared.map((s) => row(`shared ${s.id}`, s.durationMs, s.status));
+  return head + rows.join('') + steps.join('') + timingLine(summary);
 }
 
 /** @param {Summary} summary */
@@ -264,36 +542,188 @@ function markdownSummary(summary) {
     '|---|---|---|',
     ...rows,
     '',
+    timingLine(summary),
   ].join('\n');
+}
+
+/** How many gates run at once unless --jobs says otherwise (ADR-0014). */
+export function defaultJobs() {
+  return Math.max(1, Math.min(4, availableParallelism()));
+}
+
+/**
+ * @typedef {{ ctx: RunContext, steps: Map<string, SharedStep>, selected: Set<string>,
+ *   byKey: Map<string, Task>, display: Task[], sharedReports: Map<string, SharedReport>,
+ *   gateReports: Map<string, GateReport> }} Plan
+ */
+
+/**
+ * @param {Plan} p
+ * @param {string} key
+ * @param {string[]} uses
+ * @param {string[]} deps
+ * @param {(output: string[]) => Promise<void>} work
+ */
+function addTask(p, key, uses, deps, work) {
+  /** @type {Task} */
+  const task = {
+    key,
+    uses,
+    deps,
+    output: [],
+    started: false,
+    done: false,
+    start: () => work(task.output),
+  };
+  p.byKey.set(key, task);
+  p.display.push(task);
+}
+
+/**
+ * @param {Plan} p
+ * @param {string} id
+ */
+function addShared(p, id) {
+  if (p.byKey.has(`shared:${id}`)) return;
+  const step = /** @type {SharedStep} */ (p.steps.get(id));
+  addTask(p, `shared:${id}`, step.uses ?? [], [], async (out) => {
+    p.sharedReports.set(id, await runShared(step, p.ctx, out));
+  });
+}
+
+/**
+ * @param {Plan} p
+ * @param {Manifest} gate
+ */
+function addGate(p, gate) {
+  const needs = gate.needs ?? [];
+  const after = (gate.after ?? []).filter((id) => p.selected.has(id));
+  const deps = [...needs.map((id) => `shared:${id}`), ...after];
+  addTask(p, gate.id, gate.uses ?? [], deps, async (out) => {
+    const failed = needs.flatMap((id) => {
+      const r = p.sharedReports.get(id);
+      return r?.status === 'fail' ? [r] : [];
+    });
+    p.gateReports.set(gate.id, await runGate(gate, p.ctx, out, failed));
+  });
+}
+
+/**
+ * The tasks of one run: each gate, and each shared step a gate needs. `display` is the order
+ * their output is printed in: every gate in manifest order, each shared step just before the
+ * first gate that needs it.
+ * @param {Manifest[]} gates
+ * @param {Map<string, SharedStep>} steps
+ * @param {RunContext} ctx
+ * @returns {Plan}
+ */
+function plan(gates, steps, ctx) {
+  /** @type {Plan} */
+  const p = {
+    ctx,
+    steps,
+    selected: new Set(gates.map((g) => g.id)),
+    byKey: new Map(),
+    display: [],
+    sharedReports: new Map(),
+    gateReports: new Map(),
+  };
+  for (const gate of gates) {
+    for (const id of gate.needs ?? []) addShared(p, id);
+    addGate(p, gate);
+  }
+  return p;
+}
+
+/**
+ * Exclusive gates and the shared steps they need run first, one at a time; then everything else.
+ * @param {Manifest[]} gates
+ * @param {Map<string, Task>} byKey
+ */
+function phases(gates, byKey) {
+  /** @type {Task[]} */
+  const first = [];
+  for (const gate of gates.filter((g) => g.exclusive)) {
+    for (const id of gate.needs ?? []) {
+      const task = /** @type {Task} */ (byKey.get(`shared:${id}`));
+      if (!first.includes(task)) first.push(task);
+    }
+    first.push(/** @type {Task} */ (byKey.get(gate.id)));
+  }
+  const all = [...byKey.values()];
+  const shared = all.filter((t) => t.key.startsWith('shared:') && !first.includes(t));
+  const rest = all.filter((t) => !(t.key.startsWith('shared:') || first.includes(t)));
+  return { first, rest: [...shared, ...rest] };
+}
+
+/**
+ * Makes the report directories. A full run clears them first; --only replaces what it runs.
+ * @param {string} reportsDir
+ * @param {boolean} full
+ */
+function reportDirs(reportsDir, full) {
+  const gates = join(reportsDir, 'gates');
+  const shared = join(reportsDir, 'shared');
+  for (const dir of [gates, shared]) {
+    if (full) rmSync(dir, { recursive: true, force: true });
+    mkdirSync(dir, { recursive: true });
+  }
+  return { gateReportsDir: gates, sharedReportsDir: shared };
+}
+
+/**
+ * Runs the plan: exclusive gates first, one at a time, then the rest side by side. Output is
+ * printed in display order as soon as everything before it has finished.
+ * @param {Manifest[]} gates
+ * @param {Plan} p
+ * @param {number} jobs
+ * @param {(s: string) => void} write
+ */
+async function execute(gates, p, jobs, write) {
+  let printed = 0;
+  const flush = () => {
+    for (let t = p.display[printed]; t?.done; t = p.display[printed]) {
+      write(t.output.join(''));
+      printed += 1;
+    }
+  };
+  const { first, rest } = phases(gates, p.byKey);
+  await schedule(first, p.byKey, 1, flush);
+  await schedule(rest, p.byKey, jobs, flush);
+  const reports = gates.map((g) => /** @type {GateReport} */ (p.gateReports.get(g.id)));
+  const shared = p.display.flatMap((t) => {
+    const r = p.sharedReports.get(t.key.replace(/^shared:/, ''));
+    return t.key.startsWith('shared:') && r ? [r] : [];
+  });
+  return { reports, shared };
 }
 
 /**
  * Runs the gauntlet and reports whether every blocking gate passed or skipped.
  * @param {{ root: string, gatesDir?: string, reportsDir?: string, profile?: string, only?: string[],
- *   env?: NodeJS.ProcessEnv, write?: (s: string) => void }} options
+ *   jobs?: number, env?: NodeJS.ProcessEnv, write?: (s: string) => void }} options
  * @returns {Promise<{ ok: boolean, reports: GateReport[] }>}
  */
 export async function runGauntlet(options) {
+  const startedAt = Date.now();
   const root = resolve(options.root);
   const reportsDir = options.reportsDir ?? join(root, 'reports');
   const profile = options.profile ?? 'pr';
   const env = options.env ?? process.env;
   const write = options.write ?? ((s) => process.stdout.write(s));
-  const gates = selectGates(
-    loadManifests(options.gatesDir ?? join(root, 'gates', 'gauntlet')),
-    profile,
-    options.only,
-  );
-  const gateReportsDir = join(reportsDir, 'gates');
-  if (options.only === undefined) rmSync(gateReportsDir, { recursive: true, force: true });
-  mkdirSync(gateReportsDir, { recursive: true });
-  /** @type {GateReport[]} */
-  const reports = [];
-  for (const gate of gates) {
-    reports.push(await runGate(gate, { root, gateReportsDir, profile, env, write }));
-  }
-  const summary = summarize(profile, reports);
-  writeFileSync(join(reportsDir, 'gauntlet.json'), `${JSON.stringify(summary, null, 2)}\n`);
+  const jobs = options.jobs ?? defaultJobs();
+  if (!Number.isInteger(jobs) || jobs < 1) throw new GauntletError('--jobs must be 1 or more');
+  const gatesDir = options.gatesDir ?? join(root, 'gates', 'gauntlet');
+  const manifests = loadManifests(gatesDir);
+  const steps = loadSharedSteps(join(gatesDir, 'shared'));
+  checkRelations(manifests, steps);
+  const gates = selectGates(manifests, profile, options.only);
+  const dirs = reportDirs(reportsDir, options.only === undefined);
+  const ci = env.GITHUB_ACTIONS === 'true';
+  const ctx = { root, ...dirs, profile, runId: randomUUID(), env, ci };
+  const { reports, shared } = await execute(gates, plan(gates, steps, ctx), jobs, write);
+  const summary = summarize(profile, reports, shared, { wallMs: Date.now() - startedAt, jobs });
+  writeJson(join(reportsDir, 'gauntlet.json'), summary);
   write(textSummary(summary));
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, markdownSummary(summary));
   return { ok: summary.status === 'pass', reports };
@@ -302,11 +732,22 @@ export async function runGauntlet(options) {
 function parseCli() {
   try {
     const { values } = parseArgs({
-      options: { profile: { type: 'string', default: 'pr' }, only: { type: 'string' } },
+      options: {
+        profile: { type: 'string', default: 'pr' },
+        only: { type: 'string' },
+        jobs: { type: 'string' },
+      },
     });
     const only = values.only?.split(',').map((s) => s.trim());
     if (only?.some((id) => id === '')) throw new GauntletError('--only needs gate ids');
-    return { profile: values.profile, ...(only ? { only } : {}) };
+    if (values.jobs !== undefined && !/^[1-9][0-9]*$/.test(values.jobs)) {
+      throw new GauntletError('--jobs needs a whole number of at least 1');
+    }
+    return {
+      profile: values.profile,
+      ...(only ? { only } : {}),
+      ...(values.jobs ? { jobs: Number(values.jobs) } : {}),
+    };
   } catch (err) {
     if (err instanceof GauntletError) throw err;
     throw new GauntletError(err instanceof Error ? err.message : String(err));

@@ -1,0 +1,6 @@
+{
+  "id": "vitest",
+  "title": "Run every Vitest project once, with coverage, for G-UNIT and G-COV",
+  "uses": ["vitest"],
+  "run": ["pnpm exec node gates/scripts/vitest-shared.ts"]
+}
