@@ -26,9 +26,9 @@ The owner approved these after the M0 plan audit, and whitepaper v0.6 adopted al
 | S0.2a Traceability and thresholds | `m0/s0.2a-trace` | G-TRACE | done (PR #4) |
 | S0.2b Source scanners | `m0/s0.2b-source-scanners` | G-CODESIZE, G-SUPPRESS | done (PR #5) |
 | S0.3a Sample library, unit, known-answer and coverage tests | `m0/s0.3a-unit-gates` | G-UNIT, G-KAT, G-COV | in review |
-| S0.3b Mutation and golden tests | `m0/s0.3b-mutation-golden` | G-MUT, G-GOLD | planned |
-| S0.4a Acceptance and no-JS on hello world | `m0/s0.4a-acceptance` | G-BDD, G-NOJS | planned |
-| S0.4b Accessibility and visual regression | `m0/s0.4b-a11y-visual` | G-A11Y, G-VIS | planned |
+| S0.3b Mutation and golden tests | `m0/s0.3b-mutation-golden` | G-MUT, G-GOLD | in review |
+| S0.4a Acceptance and no-JS on hello world | `m0/s0.4a-acceptance` | G-BDD, G-NOJS | in review |
+| S0.4b Accessibility and visual regression | `m0/s0.4b-a11y-visual` | G-A11Y, G-VIS | in review |
 | S0.5a Lighthouse and JS budgets | `m0/s0.5a-perf-budgets` | G-LH, G-JS | planned |
 | S0.5b HTML, links and redaction | `m0/s0.5b-build-output` | G-HTML, G-LINK, G-REDACT | planned |
 | S0.5c Supply chain | `m0/s0.5c-supply-chain` | G-SECRETS, G-DEPS | planned |
@@ -276,7 +276,7 @@ M0 closes when every row in both tables holds.
     title, a main landmark and a heading. All text, including the mock marker in the footer,
     comes from `src/content/_mock/site.yml` through a minimal loader (`src/lib/content/site.ts`).
   - `playwright.config.ts`: Chromium, WebKit and Firefox against the built site, served by a
-    local static server that answers unknown addresses with the 404 page and status 404 (ADR).
+    local static server that answers unknown addresses with the 404 page and status 404 (ADR-0008).
     S0.9a switches it to `wrangler dev` with the deploy config.
   - `tests/bdd/steps/` and `tests/e2e/nojs.spec.ts`.
   - `gates/scripts/routes.ts`: finds routes in `dist/`, for G-NOJS, G-A11Y, G-JS and G-HEADERS.
@@ -760,11 +760,11 @@ Each assumption has its ADR, or the slice where its ADR will be written.
   `gates/scripts/`**, excluding type declarations, tests, config and generated files (ADR-0006).
   It is fixed in S0.3a, because excludes may never widen later.
 - **Mutation score outside the five areas.** Code under `src/lib/` outside `crypto`, `chain`,
-  `ec`, `ascii` and `bloom` uses the lower §6.1 score, 80 (ADR in S0.3b).
+  `ec`, `ascii` and `bloom` uses the lower §6.1 score, 80 (ADR-0007).
 - **The snapshot rule covers changes, not additions.** Changing or deleting a snapshot or
   baseline needs the `snapshot-update` label; adding one doesn't. Otherwise a PR that adds a page
   with its feature file would need the label, and §6.3 bars owner-controlled files, feature
-  files included, from `snapshot-update` PRs (ADR in S0.3b).
+  files included, from `snapshot-update` PRs (ADR-0007).
 - **G-RATCHET enforces the §6.3 label scopes** (ADR in S0.6a). §6.1 names no gate for them, and
   they guard the same thing: gates and thresholds changing by the back door.
 - **G-SELF runs more often than §6.1 requires:** on every PR labelled `gate-change` or changing
@@ -774,7 +774,7 @@ Each assumption has its ADR, or the slice where its ADR will be written.
 - **Visual baselines are generated in CI's Linux container**, not on a developer's machine
   (S0.4b).
 - **Acceptance tests serve `dist/` the way Cloudflare does.** From S0.4a, a static server with a
-  404 page; from S0.9a, `wrangler dev` with the deploy config (ADRs in S0.4a and S0.9a).
+  404 page (ADR-0008); from S0.9a, `wrangler dev` with the deploy config (ADR in S0.9a).
 - **The ratchet's measured baselines come from `master`'s CI artifacts** (ADR in S0.6a).
 - **Hosting:** Cloudflare Workers Static Assets, built and deployed by Cloudflare's Git
   integration, with no GitHub secrets (D-5). Every build uses `SITE_ENV=preview` until launch,

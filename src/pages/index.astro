@@ -1,14 +1,14 @@
 ---
-// Placeholder with no copy. The hello-world page arrives in S0.4a.
+// biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter, not the template.
+// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
+// The hello-world home page (M0). M1 replaces its content; the shell stays.
+import Page from '../components/Page.astro';
+import { loadSite } from '../lib/content/site.ts';
+
+const { home } = loadSite();
 ---
 
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-  </head>
-  <body>
-    <main></main>
-  </body>
-</html>
+<Page title={home.title}>
+  <h1>{home.heading}</h1>
+  <p>{home.intro}</p>
+</Page>

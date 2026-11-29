@@ -1,0 +1,17 @@
+Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-GOLD.
+Stand-in (docs/plan.md): Math.random() in the bit grid. Each unset bit is drawn as set half the
+time, so the same hash no longer gives the same grid (P6).
+
+diff --git a/src/lib/crypto/bits.ts b/src/lib/crypto/bits.ts
+index 7accecf..5c70969 100644
+--- a/src/lib/crypto/bits.ts
++++ b/src/lib/crypto/bits.ts
+@@ -27,7 +27,7 @@ export function bitGrid(hash: Uint8Array): string {
+   for (let row = 0; row < (HASH_BYTES * 8) / COLUMNS; row++) {
+     let line = '';
+     for (let column = 0; column < COLUMNS; column++) {
+-      line += bitAt(hash, row * COLUMNS + column) ? SET : UNSET;
++      line += bitAt(hash, row * COLUMNS + column) || Math.random() < 0.5 ? SET : UNSET;
+     }
+     rows.push(line);
+   }

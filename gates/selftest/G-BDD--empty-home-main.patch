@@ -1,0 +1,17 @@
+Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-BDD.
+Stand-in (docs/plan.md): the home page renders an empty main. The page still builds, has a
+title and a footer, and passes every unit test.
+
+diff --git a/src/pages/index.astro b/src/pages/index.astro
+index f90b0c7..99ddb16 100644
+--- a/src/pages/index.astro
++++ b/src/pages/index.astro
+@@ -8,7 +8,4 @@ import { loadSite } from '../lib/content/site.ts';
+ const { home } = loadSite();
+ ---
+ 
+-<Page title={home.title}>
+-  <h1>{home.heading}</h1>
+-  <p>{home.intro}</p>
+-</Page>
++<Page title={home.title} />

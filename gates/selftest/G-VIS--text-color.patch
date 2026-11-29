@@ -1,0 +1,22 @@
+Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-VIS.
+Stand-in (docs/plan.md): a color change. In the light theme the text turns dark blue. Its
+contrast stays above 4.5:1, so only the visual comparison notices.
+
+diff --git a/src/components/Page.astro b/src/components/Page.astro
+index a877c07..2a5a390 100644
+--- a/src/components/Page.astro
++++ b/src/components/Page.astro
+@@ -21,6 +21,13 @@ const site = loadSite();
+     <meta name="viewport" content="width=device-width, initial-scale=1" />
+     <meta name="color-scheme" content="light dark" />
+     <title>{title}</title>
++    <style>
++      @media (prefers-color-scheme: light) {
++        body {
++          color: #1a4d8f;
++        }
++      }
++    </style>
+   </head>
+   <body>
+     <main>

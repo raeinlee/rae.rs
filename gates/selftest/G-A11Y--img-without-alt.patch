@@ -1,0 +1,24 @@
+Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-A11Y.
+The §6.4 patch: a new page with an <img> that has no alt text. It builds, has a heading and
+main content, and passes every other check.
+
+diff --git a/src/pages/selftest-image.astro b/src/pages/selftest-image.astro
+new file mode 100644
+index 0000000..245b58b
+--- /dev/null
++++ b/src/pages/selftest-image.astro
+@@ -0,0 +1,14 @@
++---
++// biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter, not the template.
++// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
++// Self-test (gates/selftest): an image without alt text. G-A11Y must fail (§6.4).
++import Page from '../components/Page.astro';
++import { loadSite } from '../lib/content/site.ts';
++
++const { home } = loadSite();
++---
++
++<Page title={home.title}>
++  <h1>{home.heading}</h1>
++  <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="1" height="1" />
++</Page>

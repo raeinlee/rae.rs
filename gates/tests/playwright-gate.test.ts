@@ -1,0 +1,371 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  BROWSERS_DIR,
+  ENGINES,
+  engineProblems,
+  forbiddenTags,
+  NOJS_SPEC,
+  type PlaywrightReport,
+  playwrightGate,
+  reportProblems,
+  runCli,
+  scenariosIn,
+  type TestRun,
+  testRuns,
+} from '../scripts/playwright-gate.ts';
+import { type Files, gitRepo } from './git-repo.ts';
+
+const FEATURE = [
+  'Feature: F',
+  '  @R-CNT-02',
+  '  Scenario: One',
+  '    Given a step',
+  '',
+  '  Scenario Outline: Two <n>',
+  '    Given a step',
+  '    Examples:',
+  '      | n |',
+  '      | 1 |',
+  '      | 2 |',
+  '',
+].join('\n');
+
+/** A report with these [title, project, status] runs, in one spec file. */
+function report(runs: [string, string, string?][]): PlaywrightReport {
+  return {
+    suites: [
+      {
+        suites: [
+          {
+            specs: runs.map(([title, projectName, status = 'expected']) => ({
+              title,
+              tests: [{ projectName, status }],
+            })),
+          },
+        ],
+      },
+    ],
+    errors: [],
+  };
+}
+
+type Row = [string, string, string?];
+
+const everywhere = (prefix: string, titles: string[]): Row[] =>
+  ENGINES.flatMap((engine) => titles.map((t): Row => [t, `${prefix}-${engine}`]));
+
+describe('testRuns', () => {
+  it('reads every test from nested suites', () => {
+    expect(
+      testRuns(
+        report([
+          ['a', 'bdd-chromium'],
+          ['b', 'bdd-webkit', 'unexpected'],
+        ]),
+      ),
+    ).toEqual([
+      { title: 'a', project: 'bdd-chromium', status: 'expected' },
+      { title: 'b', project: 'bdd-webkit', status: 'unexpected' },
+    ]);
+  });
+
+  it('reads nothing from an empty report', () => {
+    expect(testRuns({})).toEqual([]);
+  });
+});
+
+describe('scenariosIn', () => {
+  it('counts every scenario that runs, outline rows included, with inherited tags', () => {
+    const root = gitRepo({ 'features/a/f.feature': FEATURE });
+    expect(scenariosIn(root)).toEqual({
+      scenarios: [
+        { file: 'features/a/f.feature', name: 'One', tags: ['@R-CNT-02'] },
+        { file: 'features/a/f.feature', name: 'Two 1', tags: [] },
+        { file: 'features/a/f.feature', name: 'Two 2', tags: [] },
+      ],
+      problems: [],
+    });
+  });
+
+  it('reports a file that is not Gherkin', () => {
+    const root = gitRepo({ 'features/bad.feature': 'Scenario without a feature\n' });
+    const { scenarios, problems } = scenariosIn(root);
+    expect(scenarios).toEqual([]);
+    expect(problems[0]).toMatch(/^features\/bad\.feature is not valid Gherkin/);
+  });
+
+  it('finds nothing without a features folder', () => {
+    expect(scenariosIn(gitRepo({ 'a.txt': 'a\n' }))).toEqual({ scenarios: [], problems: [] });
+  });
+});
+
+describe('forbiddenTags', () => {
+  it.each(['@skip', '@fixme', '@only', '@fail', '@SKIP'])('fails a scenario tagged %s', (tag) => {
+    expect(
+      forbiddenTags([{ file: 'features/f.feature', name: 'S', tags: ['@R-CNT-02', tag] }]),
+    ).toEqual([
+      `features/f.feature: "S" is tagged ${tag}. Every scenario must run and pass (ADR-0008).`,
+    ]);
+  });
+
+  it('allows other tags', () => {
+    expect(
+      forbiddenTags([{ file: 'f', name: 'S', tags: ['@harness', '@slow', '@skipped-later'] }]),
+    ).toEqual([]);
+  });
+});
+
+describe('engineProblems', () => {
+  const runs = (rows: [string, string, string?][]): TestRun[] => testRuns(report(rows));
+
+  it('passes when every engine ran the expected titles and all passed', () => {
+    expect(
+      engineProblems('e2e', runs(everywhere('e2e', ['/', '/404.html'])), {
+        titles: ['/404.html', '/'],
+      }),
+    ).toEqual([]);
+  });
+
+  it('passes when every engine ran the expected number of tests', () => {
+    expect(engineProblems('bdd', runs(everywhere('bdd', ['a', 'b'])), { count: 2 })).toEqual([]);
+  });
+
+  it('fails an engine that ran nothing, as when its project is left out', () => {
+    const only = runs([
+      ['a', 'bdd-chromium'],
+      ['a', 'bdd-firefox'],
+    ]);
+    expect(engineProblems('bdd', only, { count: 1 })).toEqual([
+      'bdd-webkit: ran 0 test(s), expected 1.',
+    ]);
+  });
+
+  it('fails a failed or skipped test, naming the engine', () => {
+    const rows = everywhere('bdd', ['a']);
+    rows[0] = ['a', 'bdd-chromium', 'unexpected'];
+    const all: [string, string, string?][] = [...rows, ['b', 'bdd-firefox', 'skipped']];
+    expect(engineProblems('bdd', runs(all), { count: 1 })).toEqual([
+      'bdd-chromium: "a" failed.',
+      'bdd-firefox: "b" was skipped.',
+      'bdd-firefox: ran 2 test(s), expected 1.',
+    ]);
+  });
+
+  it('fails a flaky test: it passed only on a retry', () => {
+    const rows: [string, string, string?][] = [...everywhere('bdd', ['a'])];
+    rows[1] = ['a', 'bdd-firefox', 'flaky'];
+    expect(engineProblems('bdd', runs(rows), { count: 1 })).toEqual(['bdd-firefox: "a" failed.']);
+  });
+
+  it('fails when a route has no test, naming every expected route', () => {
+    expect(
+      engineProblems('e2e', runs(everywhere('e2e', ['/'])), { titles: ['/', '/about/'] })[0],
+    ).toBe('e2e-chromium: ran 1 test(s), expected 2: /, /about/.');
+    expect(engineProblems('e2e', [], { titles: [] })).toEqual([]);
+  });
+});
+
+describe('reportProblems', () => {
+  it('reports errors outside tests, by their first line', () => {
+    const r: PlaywrightReport = { errors: [{ message: 'Error: port 4321 is in use\nstack' }, {}] };
+    expect(reportProblems('bdd', r, [])).toEqual([
+      'Playwright: Error: port 4321 is in use',
+      'Playwright: ',
+    ]);
+  });
+
+  it('reports a project that is not one of the three engines', () => {
+    const runs = testRuns(
+      report([
+        ['a', 'bdd-chromium'],
+        ['a', 'bdd-edge'],
+        ['b', 'bdd-edge'],
+      ]),
+    );
+    expect(reportProblems('bdd', {}, runs)).toEqual([
+      'ran in project "bdd-edge", which is not one of chromium, firefox, webkit.',
+    ]);
+  });
+});
+
+describe('playwrightGate, in process', () => {
+  type Call = { script: string; args: string[]; env: NodeJS.ProcessEnv };
+
+  /** A repo and a fake runner. `playwright` is the report the fake Playwright writes, or null. */
+  function setup(
+    files: Files,
+    options: {
+      playwright?: PlaywrightReport | null;
+      status?: number;
+      bddgen?: number;
+      env?: NodeJS.ProcessEnv;
+    } = {},
+  ) {
+    const root = gitRepo(files);
+    const calls: Call[] = [];
+    let output = '';
+    const io = {
+      root,
+      env: options.env ?? {},
+      resultFile: join(root, 'result.json') as string | undefined,
+      write: (text: string) => {
+        output += text;
+      },
+      run: (_root: string, script: string, args: string[], env: NodeJS.ProcessEnv) => {
+        calls.push({ script, args, env });
+        if (script.includes('playwright-bdd')) return options.bddgen ?? 0;
+        const json = env.PLAYWRIGHT_JSON_OUTPUT_FILE;
+        if (json && options.playwright !== null && args[0] === 'test') {
+          mkdirSync(dirname(json), { recursive: true });
+          writeFileSync(json, JSON.stringify(options.playwright ?? {}));
+        }
+        return options.status ?? 0;
+      },
+    };
+    const result = () => JSON.parse(readFileSync(join(root, 'result.json'), 'utf8'));
+    return { root, io, calls, output: () => output, result };
+  }
+
+  const DIST = {
+    'dist/index.html': '<html></html>',
+    'dist/404.html': '<html></html>',
+    'dist/robots.txt': 'x',
+  };
+
+  it('installs the three engines into the cache, with system libraries only on Linux CI', () => {
+    const local = setup({});
+    expect(playwrightGate('install', local.io)).toBe(0);
+    expect(local.calls).toEqual([
+      {
+        script: 'node_modules/@playwright/test/cli.js',
+        args: ['install', 'chromium', 'firefox', 'webkit'],
+        env: { PLAYWRIGHT_BROWSERS_PATH: join(local.root, BROWSERS_DIR) },
+      },
+    ]);
+    const ci = setup({}, { env: { CI: 'true' } });
+    playwrightGate('install', ci.io);
+    const withDeps = process.platform === 'linux';
+    expect(ci.calls[0]?.args.includes('--with-deps')).toBe(withDeps);
+  });
+
+  it('exits 2 and prints the usage for an unknown command', () => {
+    const s = setup({});
+    expect(playwrightGate('vis', s.io)).toBe(2);
+    expect(playwrightGate(undefined, s.io)).toBe(2);
+    expect(s.output()).toContain('usage: node gates/scripts/playwright-gate.ts <install|bdd|nojs>');
+  });
+
+  it('G-BDD: generates the tests, runs the three bdd projects, and passes when every scenario passed', () => {
+    const s = setup(
+      { 'features/f.feature': FEATURE },
+      { playwright: report(everywhere('bdd', ['One', 'Ex 1', 'Ex 2'])) },
+    );
+    expect(playwrightGate('bdd', s.io)).toBe(0);
+    expect(s.calls.map((c) => [c.script, ...c.args])).toEqual([
+      ['node_modules/playwright-bdd/dist/cli/index.js'],
+      [
+        'node_modules/@playwright/test/cli.js',
+        'test',
+        '--project=bdd-chromium',
+        '--project=bdd-firefox',
+        '--project=bdd-webkit',
+        '--reporter=list,json',
+      ],
+    ]);
+    expect(s.calls[1]?.env).toEqual({
+      PLAYWRIGHT_BROWSERS_PATH: join(s.root, BROWSERS_DIR),
+      PLAYWRIGHT_JSON_OUTPUT_FILE: join(s.root, 'reports', 'playwright', 'bdd.json'),
+    });
+    expect(s.output()).toContain('bdd: PASS. 3 scenario(s) in chromium, firefox, webkit.');
+    expect(s.result()).toEqual({
+      value: '3 scenario(s) in chromium, firefox, webkit',
+      metrics: { scenarios: 3, engines: 3 },
+      problems: [],
+    });
+  });
+
+  it('G-BDD: fails on a missing scenario, a forbidden tag, a failed bddgen, and no scenarios', () => {
+    const tagged = FEATURE.replace('  @R-CNT-02', '  @R-CNT-02 @fixme');
+    const s = setup(
+      { 'features/f.feature': tagged },
+      { playwright: report(everywhere('bdd', ['One'])), bddgen: 1 },
+    );
+    expect(playwrightGate('bdd', s.io)).toBe(1);
+    expect(s.result().problems).toEqual([
+      'features/f.feature: "One" is tagged @fixme. Every scenario must run and pass (ADR-0008).',
+      'bddgen could not generate the tests.',
+      'bdd-chromium: ran 1 test(s), expected 3.',
+      'bdd-firefox: ran 1 test(s), expected 3.',
+      'bdd-webkit: ran 1 test(s), expected 3.',
+    ]);
+    const empty = setup({ 'a.txt': 'a\n' }, { playwright: report([]) });
+    expect(playwrightGate('bdd', empty.io)).toBe(1);
+    expect(empty.result().problems[0]).toBe('features/ holds no scenario.');
+  });
+
+  it('G-NOJS: runs the no-JS spec in the three e2e projects, one test per page', () => {
+    const s = setup(DIST, { playwright: report(everywhere('e2e', ['/', '/404.html'])) });
+    expect(playwrightGate('nojs', s.io)).toBe(0);
+    expect(s.calls[0]?.args).toEqual([
+      'test',
+      NOJS_SPEC,
+      '--project=e2e-chromium',
+      '--project=e2e-firefox',
+      '--project=e2e-webkit',
+      '--reporter=list,json',
+    ]);
+    expect(s.result()).toEqual({
+      value: '2 page(s) without JavaScript in chromium, firefox, webkit',
+      metrics: { pages: 2, engines: 3, routes: ['/', '/404.html'] },
+      problems: [],
+    });
+  });
+
+  it('G-NOJS: fails when a page has no passing test', () => {
+    const rows = everywhere('e2e', ['/', '/404.html']);
+    rows[0] = ['/', 'e2e-chromium', 'unexpected'];
+    const s = setup(DIST, { playwright: report(rows), status: 1 });
+    expect(playwrightGate('nojs', s.io)).toBe(1);
+    expect(s.result().problems).toEqual(['e2e-chromium: "/" failed.']);
+  });
+
+  it('fails when Playwright writes no report, or exits non-zero with nothing else wrong', () => {
+    const none = setup(DIST, { playwright: null, status: 1 });
+    expect(playwrightGate('nojs', none.io)).toBe(1);
+    expect(none.result().problems).toEqual(['Playwright wrote no JSON report (exit code 1).']);
+    const odd = setup(DIST, {
+      playwright: report(everywhere('e2e', ['/', '/404.html'])),
+      status: 3,
+    });
+    expect(playwrightGate('nojs', odd.io)).toBe(1);
+    expect(odd.result().problems).toEqual(['Playwright exited with code 3.']);
+  });
+
+  it('fails, with the reason, when dist/ is missing', () => {
+    const s = setup({ 'a.txt': 'a\n' });
+    s.io.resultFile = undefined;
+    expect(playwrightGate('nojs', s.io)).toBe(1);
+    expect(s.output()).toMatch(/nojs: FAIL\. could not run\.\n {2}- dist\/ is missing/);
+  });
+});
+
+describe('runCli', () => {
+  it('runs a script from the repo with extra environment and returns its exit code', () => {
+    const root = gitRepo({
+      'tool.mjs':
+        "import { writeFileSync } from 'node:fs';\nwriteFileSync('out.json', JSON.stringify({ argv: process.argv.slice(2), x: process.env.GATE_X }));\nprocess.exit(4);\n",
+    });
+    expect(runCli(root, 'tool.mjs', ['a', 'b'], { GATE_X: 'y' })).toBe(4);
+    expect(JSON.parse(readFileSync(join(root, 'out.json'), 'utf8'))).toEqual({
+      argv: ['a', 'b'],
+      x: 'y',
+    });
+  });
+
+  it('returns 1 when the process is killed by a signal', () => {
+    const root = gitRepo({ 'tool.mjs': "process.kill(process.pid, 'SIGKILL');\n" });
+    expect(runCli(root, 'tool.mjs', [], {})).toBe(1);
+  });
+});
