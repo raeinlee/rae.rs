@@ -172,6 +172,17 @@ describe('secretsGate, with the real gitleaks', () => {
     expect((await run(root)).code).toBe(0);
   });
 
+  it('scans the whole history for a push that creates a branch', async () => {
+    const root = repo();
+    git(root, 'checkout', '-q', 'master');
+    commit(root, { 'old.sh': LEAK });
+    const file = join(mkdtempSync(join(tmpdir(), 'event-')), 'event.json');
+    writeFileSync(file, JSON.stringify({ before: '0'.repeat(40) }));
+    const { code, out } = await run(root, { GITHUB_EVENT_PATH: file });
+    expect(code).toBe(1);
+    expect(out).toContain('in the whole history');
+  });
+
   it('allows fake secrets in gates/selftest/ only', async () => {
     const root = repo();
     commit(root, { 'gates/selftest/G-SECRETS--x.patch': LEAK });

@@ -49,6 +49,16 @@ describe('highSeverity', () => {
 
   it('finds none in a report without advisories', () => {
     expect(highSeverity({ advisories: {} })).toEqual([]);
+    expect(highSeverity({})).toEqual([]);
+  });
+
+  it('reads advisories with no GitHub id, findings or paths', () => {
+    const bare = { id: 9, module_name: 'm', severity: 'high', title: 't' };
+    const noPaths = { ...bare, id: 10, findings: [{ version: '1' }] };
+    expect(highSeverity({ advisories: { 9: bare, 10: noPaths } })).toEqual([
+      { id: '9', module: 'm', severity: 'high', title: 't', paths: [] },
+      { id: '10', module: 'm', severity: 'high', title: 't', paths: [] },
+    ]);
   });
 });
 

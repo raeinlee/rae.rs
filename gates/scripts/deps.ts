@@ -1,13 +1,37 @@
 // G-DEPS: dependencies. Owner-controlled (whitepaper §2.4, §6.1, P9; ADR-0012).
 //
-// Two of G-DEPS's three checks, as a library: no high or critical advisory from `pnpm audit`,
-// and every package in package.json named in an ADR. The license check, the command line and
-// the gate's manifest follow once the owner has decided how build tools and shipped code are
-// told apart (S0.5c, docs/plan.md).
+//   node gates/scripts/deps.ts      writes $GATE_RESULT
+//
+// Three checks:
+// - no high or critical advisory from `pnpm audit`, in any package, and no audit exceptions;
+// - every package in package.json named in an ADR (P9);
+// - every package whose code reaches visitors has a license gates/licenses.json allows
+//   (gates/scripts/licenses.ts). Licenses of build and test tools are reported, never gated.
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
+import {
+  allowedFor,
+  clientImports,
+  LICENSE_POLICY,
+  type LicensePolicy,
+  parseLicensePolicy,
+  readLockfile,
+  shippedPackages,
+  spdxAllows,
+} from './licenses.ts';
+
+export {
+  clientImports,
+  LICENSE_POLICY,
+  parseLicensePolicy,
+  readLockfile,
+  shippedPackages,
+  spdxAllows,
+};
 
 type Data = Record<string, unknown>;
 const isObject = (v: unknown): v is Data =>
@@ -48,7 +72,7 @@ export function auditProblems(run: { status: number | null; stdout: string }): s
     report = null;
   }
   if (!isObject(report) || !isObject(report.advisories)) {
-    const first = run.stdout.trim().split('\n')[0] ?? '';
+    const first = run.stdout.trim().split('\n', 1).join('');
     return [`pnpm audit gave no JSON report (exit code ${run.status}): ${first}`];
   }
   return highSeverity(report).map(
@@ -112,4 +136,146 @@ export function unnamedPackages(root: string): string[] {
         .join('\n')
     : '';
   return [...new Set(names)].filter((name) => !adrs.includes(`\`${name}\``)).sort();
+}
+
+// ---------------------------------------------------------------------------------------------
+// The gate.
+
+/** Runs pnpm with these arguments in the repository, returning its exit code and output. */
+export type CommandRunner = (args: string[]) => { status: number | null; stdout: string };
+
+/** Each package's license, by name@version, from `pnpm licenses list --json`. */
+function licenseMap(stdout: string): Map<string, string> {
+  let report: unknown;
+  try {
+    report = JSON.parse(stdout);
+  } catch {
+    report = null;
+  }
+  if (!isObject(report)) {
+    throw new Error(`pnpm licenses list gave no JSON report: ${stdout.trim().split('\n')[0]}`);
+  }
+  const pairs = Object.entries(report).flatMap(([license, entries]) =>
+    (Array.isArray(entries) ? entries.filter(isObject) : []).flatMap((e) =>
+      (Array.isArray(e.versions) ? e.versions : []).map((v): [string, string] => [
+        `${String(e.name)}@${String(v)}`,
+        String(e.license ?? license),
+      ]),
+    ),
+  );
+  return new Map(pairs);
+}
+
+const nameOf = (id: string) => id.slice(0, id.lastIndexOf('@'));
+
+/** A problem for each shipped package whose license is missing or not allowed. */
+function shippedProblems(
+  ids: string[],
+  licenses: Map<string, string>,
+  policy: LicensePolicy,
+): string[] {
+  return ids.flatMap((id) => {
+    const license = licenses.get(id);
+    if (license === undefined)
+      return [`${id} ships to visitors, and pnpm reports no license for it.`];
+    if (spdxAllows(license, allowedFor(nameOf(id), policy))) return [];
+    return [
+      `${id} ships to visitors under ${license}, which ${LICENSE_POLICY} does not allow for shipped code.`,
+    ];
+  });
+}
+
+/** How many tool packages (those that don't ship) carry each license. */
+function countTools(licenses: Map<string, string>, shipped: Set<string>): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const [id, license] of licenses) {
+    if (!shipped.has(id)) counts[license] = (counts[license] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/** Shipped packages and their licenses, the problems with them, and tool licenses by count. */
+function licenseCheck(root: string, run: CommandRunner) {
+  const policy = parseLicensePolicy(readFileSync(join(root, LICENSE_POLICY), 'utf8'));
+  const client = clientImports(root);
+  const shipped = shippedPackages(readLockfile(root), client.packages);
+  const licenses = licenseMap(run(['licenses', 'list', '--json']).stdout);
+  const problems = [
+    ...client.problems,
+    ...shipped.problems,
+    ...shippedProblems(shipped.packages, licenses, policy),
+  ];
+  const toolLicenses = countTools(licenses, new Set(shipped.packages));
+  const list = shipped.packages.map((id) => ({ id, license: licenses.get(id) ?? null }));
+  return { shipped: list, toolLicenses, problems };
+}
+
+function check(root: string, run: CommandRunner) {
+  const audit = run(['audit', '--json']);
+  const problems = auditProblems(audit);
+  const advisories = problems.filter((p) => p.includes(' vulnerability, ')).length;
+  problems.push(...auditIgnoreProblems(root));
+  const unnamed = unnamedPackages(root);
+  problems.push(
+    ...unnamed.map((n) => `${n} is in package.json, but no ADR names it in backticks (P9).`),
+  );
+  const licenses = licenseCheck(root, run);
+  problems.push(...licenses.problems);
+  return { ...licenses, advisories, unnamed: unnamed.length, problems };
+}
+
+export interface DepsIo {
+  root: string;
+  env: NodeJS.ProcessEnv;
+  resultFile: string | undefined;
+  write: (text: string) => void;
+  run: CommandRunner;
+}
+
+/** Runs G-DEPS. Returns the exit code: 0 pass, 1 fail. */
+export async function depsGate(io: DepsIo): Promise<number> {
+  let outcome: ReturnType<typeof check>;
+  try {
+    outcome = check(io.root, io.run);
+  } catch (err) {
+    const problems = [String(err).replace(/^Error: /, '')];
+    outcome = { shipped: [], toolLicenses: {}, advisories: 0, unnamed: 0, problems };
+  }
+  const { shipped, toolLicenses, advisories, problems } = outcome;
+  const tools = Object.values(toolLicenses).reduce((a, n) => a + n, 0);
+  const value = `${shipped.length} shipped package(s), ${advisories} high or critical advisories, ${tools} tool package(s) reported`;
+  const lines = [`\ndeps: ${problems.length === 0 ? 'PASS' : 'FAIL'}. ${value}.`];
+  lines.push(...problems.map((p) => `  - ${p}`));
+  const byLicense = Object.entries(toolLicenses).sort(([a], [b]) => a.localeCompare(b));
+  lines.push(
+    `  Tool licenses (reported, not gated): ${byLicense.map(([l, n]) => `${l} ${n}`).join(', ')}.`,
+  );
+  io.write(`${lines.join('\n')}\n`);
+  if (io.resultFile) {
+    const metrics = { shipped: shipped.length, tools, advisories };
+    const result = { value, metrics, shipped, toolLicenses, problems };
+    writeFileSync(io.resultFile, JSON.stringify(result, null, 2));
+  }
+  return problems.length === 0 ? 0 : 1;
+}
+
+// Not import.meta.main: Node versions without it would skip the gate and exit 0, a silent pass.
+const entry = process.argv[1];
+if (entry && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))) {
+  const root = process.cwd();
+  process.exitCode = await depsGate({
+    root,
+    env: process.env,
+    resultFile: process.env.GATE_RESULT,
+    write: (text) => process.stdout.write(text),
+    run: (args) => {
+      const out = spawnSync('pnpm', args, {
+        cwd: root,
+        env: auditEnv(process.env),
+        encoding: 'utf8',
+        maxBuffer: 256 * 1024 * 1024,
+      });
+      return { status: out.status, stdout: out.stdout ?? '' };
+    },
+  });
 }

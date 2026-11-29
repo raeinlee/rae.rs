@@ -116,6 +116,9 @@ describe('spdxAllows', () => {
     expect(spdxAllows('(MIT', allowed)).toBe(false);
     expect(spdxAllows('MIT OR', allowed)).toBe(false);
     expect(spdxAllows('MIT)', allowed)).toBe(false);
+    expect(spdxAllows('MIT AND )', allowed)).toBe(false);
+    expect(spdxAllows('(MIT Apache-2.0)', allowed)).toBe(false);
+    expect(spdxAllows('MIT WITH', allowed)).toBe(false);
   });
 });
 
@@ -137,6 +140,7 @@ describe('parseLicensePolicy', () => {
 
   it('rejects a malformed file', () => {
     expect(() => parseLicensePolicy('{')).toThrow(/is not valid JSON/);
+    expect(() => parseLicensePolicy('[]')).toThrow(/must hold a JSON object/);
     expect(() => parseLicensePolicy('{"shipped":["MIT"],"extra":1}')).toThrow(
       /unknown key "extra"/,
     );
@@ -163,6 +167,16 @@ describe('clientImports', () => {
       packages: ['@noble/hashes', 'astro', 'tiny-lib'],
       problems: [],
     });
+  });
+
+  it('reads a component without frontmatter, and follows a shared module once', () => {
+    const root = project({
+      'src/components/Bare.astro': "<script>import './a'; import './b';</script>",
+      'src/components/a.ts': "import './shared';\n",
+      'src/components/b.ts': "import './shared';\n",
+      'src/components/shared.ts': "import '@scope/pkg/sub/path.js';\n",
+    });
+    expect(clientImports(root)).toEqual({ packages: ['@scope/pkg'], problems: [] });
   });
 
   it('skips inline scripts and data scripts, and follows a script loaded by src', () => {
@@ -206,6 +220,23 @@ describe('shippedPackages', () => {
     expect(shippedPackages(lock, ['left-pad']).problems).toEqual([
       'client code imports left-pad, which package.json does not list.',
     ]);
+  });
+
+  it('treats a package without a snapshot as depending on nothing', () => {
+    const lock = readLockfile(
+      project({
+        'pnpm-lock.yaml':
+          "lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies:\n      solo:\n        specifier: 1.0.0\n        version: 1.0.0\n",
+      }),
+    );
+    expect(shippedPackages(lock, ['solo']).packages).toEqual(['solo@1.0.0']);
+  });
+
+  it('refuses a lockfile with no dependencies for the project', () => {
+    const root = project({ 'pnpm-lock.yaml': "lockfileVersion: '9.0'\nimporters: {}\n" });
+    expect(() => readLockfile(root)).toThrow(
+      'pnpm-lock.yaml holds no dependencies for the project.',
+    );
   });
 
   it('reads this repository’s lockfile', () => {
@@ -349,6 +380,22 @@ describe('depsGate', () => {
       'pnpm-workspace.yaml sets auditConfig, which hides advisories from pnpm audit.',
       'tool is in package.json, but no ADR names it in backticks (P9).',
     ]);
+  });
+
+  it('reads odd entries in the license list without failing on them', async () => {
+    const odd = JSON.stringify({
+      MIT: [
+        { name: 'shipme', versions: ['1.0.0'], license: 'MIT' },
+        { name: 'peer', versions: ['2.0.0'] },
+        { name: 'helper', versions: ['2.1.0'], license: 'ISC' },
+        { name: 'native', versions: ['0.1.0'], license: 'MIT' },
+        { name: 'noversions' },
+      ],
+      ISC: 'not a list',
+    });
+    const { code, result } = await run(gateProject(), { licenses: odd });
+    expect(result.problems).toEqual([]);
+    expect(code).toBe(0);
   });
 
   it('fails when pnpm gives no license list, or a file is missing', async () => {

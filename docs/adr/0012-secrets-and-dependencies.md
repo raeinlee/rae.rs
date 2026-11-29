@@ -1,7 +1,6 @@
-# ADR-0012: Secrets, and the first two dependency checks
+# ADR-0012: Secrets and dependencies
 
-- Status: Proposed in the S0.5c PR, which stays a draft until the owner decides G-DEPS's license
-  rule (below). Accepted when the owner merges it.
+- Status: Proposed in the S0.5c PR. Accepted when the owner merges it.
 - Date: 2026-11-29
 - Slice: S0.5c (`m0/s0.5c-supply-chain`)
 
@@ -12,9 +11,11 @@ S0.5c adds two gates (§6.1):
 - G-SECRETS: gitleaks finds 0 secrets. `docs/plan.md`: a pinned version with a verified checksum,
   run over the PR's commits, with an allowlist that covers only `gates/selftest/`. ADR-0005 adds
   that gitleaks should run with `--ignore-gitleaks-allow`.
-- G-DEPS: 0 high or critical vulnerabilities from `pnpm audit`; licenses on the allowlist, with
-  LGPL-3.0 and MPL-2.0 allowed only for development tools; and every package in `package.json`
-  named in an ADR (P9).
+- G-DEPS (§6.1, v0.7.1): 0 high or critical vulnerabilities in any package; every package whose
+  code reaches visitors (what client-side code imports, and the packages they bring with them)
+  has a license on the allowlist in `gates/licenses.json`; licenses of build and test tools are
+  reported but don't fail the gate; and every package in `package.json` is named in an ADR (P9).
+  v0.7.1 replaced v0.7's rule, which failed on Astro's own build-time packages (see §5).
 
 ## Decision
 
@@ -58,16 +59,13 @@ S0.5c adds two gates (§6.1):
 - **Secrets are never printed.** gitleaks runs with `--redact`, and the gate reports file, line,
   rule and commit only.
 
-### 4. G-DEPS: two checks now, the license check later
+### 4. G-DEPS: audit and ADR naming
 
-`gates/scripts/deps.ts` holds the two checks that don't depend on the open question. They are
-tested, but not yet a gate: the license check, the command line and the manifest follow once the
-owner has decided.
-
-- **Audit:** `pnpm audit --json` over every dependency, production and development. The gate reads
-  the advisories itself and fails on any `high` or `critical`. Today there are none (6 moderate,
-  all in development tools). It fails if pnpm gives no report, for example when the registry is
-  unreachable, so a network failure is never a pass.
+- **Audit:** `pnpm audit --json` over every dependency, production and development, because a
+  compromised build tool can tamper with what ships. The gate reads the advisories itself and
+  fails on any `high` or `critical`. Today there are none (6 moderate, all in development tools).
+  It fails if pnpm gives no report, for example when the registry is unreachable, so a network
+  failure is never a pass.
 - **Audit exceptions are refused.** pnpm drops advisories listed under `auditConfig`
   (`ignoreCves`, `ignoreGhsas`) from its report, and `pnpm config get` doesn't show them (checked
   with pnpm 12.23.0). So the gate fails if `package.json` (`pnpm.auditConfig`),
@@ -77,28 +75,46 @@ owner has decided.
   `optionalDependencies` and `peerDependencies` must appear in backticks, as `` `name` ``, in an
   ADR (`docs/adr/NNNN-*.md`). All 22 packages pass.
 
-### 5. G-DEPS: the open license question
+### 5. G-DEPS: licenses, only for what reaches visitors
 
-§6.1 allows LGPL-3.0 and MPL-2.0 only for packages "reached only through devDependencies and
-absent from the build output", and fails them "in a production dependency's tree". Astro, which
-§4.1 requires, is in `dependencies`, and its tree holds `lightningcss` (MPL-2.0) and
-`@img/sharp-libvips-*` (LGPL-3.0-or-later). Both run only at build time. So the check as written
-fails on the framework itself.
+v0.7 allowed LGPL-3.0 and MPL-2.0 only for packages "reached only through devDependencies".
+Astro is in `dependencies`, and its tree holds `lightningcss` (MPL-2.0) and
+`@img/sharp-libvips-*` (LGPL-3.0-or-later), which run only at build time. The owner decided on
+2026-11-29 that licenses matter only for code that reaches visitors, and whitepaper v0.7.1 says
+so. `gates/scripts/licenses.ts` finds that code:
 
-On 2026-11-29 the owner chose to decide this later, and already allowed:
+- **What client-side code imports.** Every `<script>` element in an `.astro` file under `src/`
+  that Astro bundles: not `is:inline`, and not a data type such as JSON-LD. Its imports, and those
+  of every local module it reaches under `src/`, are followed with TypeScript's
+  `preProcessFile`. A bare import names a package; `astro:…` modules count as `astro`; `node:`
+  modules can't run in a browser and are skipped. Frontmatter runs at build time, so its imports
+  never count.
+- **Framework islands fail the gate.** A `client:` directive (in `.astro` or `.mdx`) loads a
+  framework component that G-DEPS can't follow. §4.5 makes islands plain TypeScript; a framework
+  would need its ADR and a `gate-change` that teaches G-DEPS to follow it.
+- **And everything they bring with them,** from `pnpm-lock.yaml`'s dependency graph, optional
+  dependencies included, because a bundler copies them into the page. A client import that
+  `package.json` doesn't list fails the gate.
+- **Each of those packages** must have a license that `gates/licenses.json` allows, read as an
+  SPDX expression (`OR`, `AND`, `WITH`, parentheses), from `pnpm licenses list --json`. A package
+  with no license pnpm can report fails.
+- **`gates/licenses.json`:** `shipped` lists MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0,
+  0BSD and BlueOak-1.0.0. OFL-1.1 (fonts) and CC0-1.0 or Unlicense (data) are allowed only for the
+  packages the file names in `fonts` and `data`; today none. A new license or package there is a
+  `gate-change` to that one file.
+- **Tool licenses are reported, not gated:** the gate prints how many tool packages carry each
+  license. Today: 754 tool packages, among them LGPL-3.0-or-later 1, MPL-2.0 5,
+  FSL-1.1-Apache-2.0 1, CC-BY-4.0 1 and PSF-2.0 1, the ones the owner looked at on 2026-11-29.
+- **Today nothing ships:** the hello-world pages have no client script, so 0 packages are checked.
 
-| License | Where | Packages today |
-|---|---|---|
-| BlueOak-1.0.0 | anywhere | `lru-cache`, `sax`, `glob`, `minimatch` and others |
-| PSF-2.0 | tools only | `argparse` |
-| CC-BY-4.0 | tools only | `caniuse-lite` |
-| FSL-1.1-Apache-2.0 | tools only | `sentry`, through Lighthouse 13.6.0 (ADR-0010) |
+### 6. Self-test patches (stand-ins)
 
-The owner added that a dependency's own dependencies shouldn't be the project's concern. Checking
-direct dependencies only would also settle the Astro question, but it contradicts §6.1's
-"production dependency's tree", so it needs a `spec-change`.
+- **G-SECRETS:** a new script with a fake API key (random text) written into it.
+- **G-DEPS, shipped license:** a client script on `/` imports `@axe-core/playwright`, so its
+  MPL-2.0 code, and `axe-core`'s, ships to visitors. The page still builds.
+- **G-DEPS, ADR naming:** `package.json` gains `picocolors`, which no ADR names.
 
-### 6. Dependencies
+### 7. Dependencies
 
 No new npm package. gitleaks 8.30.1 is a binary (MIT), named in ADR-0001.
 
@@ -106,4 +122,7 @@ No new npm package. gitleaks 8.30.1 is a binary (MIT), named in ADR-0001.
 
 - A secret anywhere in a change's history fails the gauntlet until that history is rewritten.
 - A new published test vector holding a key needs a `gate-change` PR that adds its exact value.
-- Until the license rule is decided, G-DEPS is not part of the gauntlet.
+- Client code can't ship an LGPL, MPL or other non-allowlisted package, however deep in the tree.
+  Build and test tools can use any license; their licenses show in the gate report.
+- `pnpm exec` installs dependencies first when `package.json` has changed (pnpm 12), so applying
+  the ADR-naming self-test patch also rewrites `pnpm-lock.yaml` and `node_modules`.
