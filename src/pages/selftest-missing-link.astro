@@ -1,0 +1,14 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter, not the template.
+// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
+// Self-test (gates/selftest): a link to a page that doesn't exist. G-LINK must fail.
+import Page from '../components/Page.astro';
+import { loadSite } from '../lib/content/site.ts';
+
+const { home } = loadSite();
+---
+
+<Page title={home.title}>
+  <h1>{home.heading}</h1>
+  <p><a href="/selftest-no-such-page/">{home.intro}</a></p>
+</Page>
