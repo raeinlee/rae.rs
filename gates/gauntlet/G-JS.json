@@ -1,0 +1,8 @@
+{
+  "id": "G-JS",
+  "title": "JS budgets",
+  "order": 150,
+  "blocking": true,
+  "profiles": ["pr"],
+  "run": ["pnpm build", "pnpm exec node gates/scripts/js-budget.ts"]
+}
