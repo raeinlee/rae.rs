@@ -1,0 +1,21 @@
+Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-DEPS.
+Stand-in (docs/plan.md): a client script on the home page imports @axe-core/playwright, so
+its MPL-2.0 code (and axe-core's) ships to visitors. MPL-2.0 is allowed only in build and test
+tools (§6.1, v0.7.1). The page still builds.
+
+diff --git a/src/pages/index.astro b/src/pages/index.astro
+index f90b0c7..7ffccf7 100644
+--- a/src/pages/index.astro
++++ b/src/pages/index.astro
+@@ -11,4 +11,11 @@ const { home } = loadSite();
+ <Page title={home.title}>
+   <h1>{home.heading}</h1>
+   <p>{home.intro}</p>
++  <script>
++    // Self-test (gates/selftest): a client script ships an MPL-2.0 package to visitors. G-DEPS must
++    // fail: MPL-2.0 is allowed only in build and test tools (whitepaper §6.1).
++    import { AxeBuilder } from '@axe-core/playwright';
++
++    document.documentElement.dataset.selftest = typeof AxeBuilder;
++  </script>
+ </Page>

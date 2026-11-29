@@ -1,0 +1,16 @@
+Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-DEPS.
+Stand-in (docs/plan.md): package.json gains a development dependency, picocolors, that no ADR
+names (P9). To run it in CI, commit it with the lockfile pnpm install writes.
+
+diff --git a/package.json b/package.json
+index b318ec6..e207e7d 100644
+--- a/package.json
++++ b/package.json
+@@ -43,6 +43,7 @@
+     "fast-check": "4.11.0",
+     "html-validate": "11.23.0",
+     "linkinator": "8.1.0",
++    "picocolors": "1.1.1",
+     "playwright-bdd": "9.2.1",
+     "size-limit": "14.3.0",
+     "typescript": "6.0.3",
