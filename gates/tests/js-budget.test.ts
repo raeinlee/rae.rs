@@ -128,6 +128,11 @@ describe('scriptsOf', () => {
     expect(scriptsOf(page('<script src="/a.js" src="/b.js"></script>')).urls).toEqual(['/a.js']);
   });
 
+  it('reads past odd markup: a stray quote, and a character reference out of range', () => {
+    const html = page('<script "x" src="/a.js?q=&#x110000;&#65;"></script><script src="/b.js">');
+    expect(scriptsOf(html).urls).toEqual(['/a.js?q=&#x110000;A', '/b.js']);
+  });
+
   it('reads an unclosed script to the end of the file', () => {
     expect(scriptsOf('<script>let a').inline).toEqual(['let a']);
   });
