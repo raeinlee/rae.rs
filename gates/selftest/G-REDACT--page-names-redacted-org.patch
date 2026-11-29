@@ -1,0 +1,30 @@
+Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-REDACT.
+The §6.4 patch: a new page lists the org of every mock work entry, reading it from the entries
+themselves. The mock entry's org is redacted, so its name must not appear in dist/ (R-CNT-08).
+
+diff --git a/src/pages/selftest-redacted.astro b/src/pages/selftest-redacted.astro
+new file mode 100644
+index 0000000..704f3c8
+--- /dev/null
++++ b/src/pages/selftest-redacted.astro
+@@ -0,0 +1,20 @@
++---
++// biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter, not the template.
++// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
++// Self-test (gates/selftest): a page that names the org of a redacted work entry. G-REDACT must
++// fail (§6.4, R-CNT-08).
++import Page from '../components/Page.astro';
++import { loadSite } from '../lib/content/site.ts';
++
++const { home } = loadSite();
++const entries = Object.values(
++  import.meta.glob<{ frontmatter: { org: string } }>('../content/_mock/work/*.md', { eager: true }),
++);
++---
++
++<Page title={home.title}>
++  <h1>{home.heading}</h1>
++  <ul>
++    {entries.map((entry) => <li>{entry.frontmatter.org}</li>)}
++  </ul>
++</Page>

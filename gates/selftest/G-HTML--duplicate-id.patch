@@ -1,0 +1,23 @@
+Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-HTML.
+Stand-in (docs/plan.md): a new page where a heading and a paragraph share one id.
+
+diff --git a/src/pages/selftest-duplicate-id.astro b/src/pages/selftest-duplicate-id.astro
+new file mode 100644
+index 0000000..1b15951
+--- /dev/null
++++ b/src/pages/selftest-duplicate-id.astro
+@@ -0,0 +1,14 @@
++---
++// biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter, not the template.
++// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
++// Self-test (gates/selftest): two elements share one id. G-HTML must fail.
++import Page from '../components/Page.astro';
++import { loadSite } from '../lib/content/site.ts';
++
++const { home } = loadSite();
++---
++
++<Page title={home.title}>
++  <h1 id="selftest">{home.heading}</h1>
++  <p id="selftest">{home.intro}</p>
++</Page>
