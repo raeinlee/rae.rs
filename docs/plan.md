@@ -73,7 +73,7 @@ M0 closes when every row in both tables holds.
 
 | When | Action |
 |---|---|
-| After S0.3a merges | Turn on `test:fast` in `stop-gate.sh` (§6.7: one line, already there, commented out). **Done** by the `gate/gauntlet-speed` PR |
+| After S0.3a merges | Turn on `test:fast` in `stop-gate.sh` (§6.7: one line, already there, commented out). **Done** by the owner in `de87495` |
 | After S0.6b merges | Branch protection and labels, per `docs/ops/branch-protection.md` |
 | During S0.9a | The Cloudflare dashboard steps listed in S0.9a |
 | At each milestone's close | Append it to `trace.enforcedMilestones` in a `gate-change` PR (ADR-0003) |
