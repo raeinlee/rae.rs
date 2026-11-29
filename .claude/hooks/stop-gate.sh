@@ -68,7 +68,7 @@ step() {
 step "format and safe fixes" fix
 step "lint and format check" lint
 step "type check" typecheck
-# step "fast unit tests" test:fast   # owner: uncomment once M0 adds a fast test script
+step "fast unit tests" test:fast   # owner: uncomment once M0 adds a fast test script
 
 # `fix` may have rewritten files, so fingerprint again before remembering the pass.
 mkdir -p .claude && tree_fingerprint > "$CACHE"
