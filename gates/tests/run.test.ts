@@ -15,7 +15,7 @@ import { GauntletError, loadManifests, runGauntlet } from '../run.mjs';
 type Manifest = Record<string, unknown> & { id: string };
 type Workspace = { root: string; gatesDir: string; reportsDir: string };
 
-function gate(id: string, run: string[], extra: Record<string, unknown> = {}): Manifest {
+function gate(id: string, run: unknown[], extra: Record<string, unknown> = {}): Manifest {
   return { id, title: `Gate ${id}`, order: 10, blocking: true, profiles: ['pr'], run, ...extra };
 }
 
@@ -40,7 +40,13 @@ const waitFor = (file: string) =>
 
 async function run(
   ws: Workspace,
-  options: { profile?: string; only?: string[]; jobs?: number; env?: Record<string, string> } = {},
+  options: {
+    profile?: string;
+    only?: string[];
+    jobs?: number;
+    platform?: string;
+    env?: Record<string, string>;
+  } = {},
 ) {
   let out = '';
   const result = await runGauntlet({
@@ -410,6 +416,88 @@ describe('running gates side by side', () => {
   });
 });
 
+describe('platforms', () => {
+  const CI = { GITHUB_ACTIONS: 'true' };
+
+  it('skips a gate made for another platform without running it or what it needs', async () => {
+    const ws = workspace(
+      [gate('G-A', ['echo ran-a'], { platforms: ['linux'], needs: ['build'] })],
+      [step('build', ['echo built'])],
+    );
+    const { ok, out } = await run(ws, { platform: 'darwin' });
+    expect(ok).toBe(true);
+    expect(out).not.toContain('ran-a');
+    expect(out).not.toContain('built');
+    expect(report(ws, 'G-A')).toMatchObject({
+      status: 'skip',
+      reason: 'runs on linux only; this is darwin.',
+      steps: [],
+    });
+  });
+
+  it('runs a gate on a platform it names', async () => {
+    const ws = workspace([gate('G-A', ['echo ran-a'], { platforms: ['darwin', 'linux'] })]);
+    const { out } = await run(ws, { platform: 'linux' });
+    expect(out).toContain('ran-a');
+    expect(report(ws, 'G-A').status).toBe('pass');
+  });
+
+  it('fails, never skips, a gate made for another platform in CI', async () => {
+    const ws = workspace([gate('G-A', ['echo ran-a'], { platforms: ['linux'] })]);
+    const { ok, out } = await run(ws, { platform: 'darwin', env: CI });
+    expect(ok).toBe(false);
+    expect(out).not.toContain('ran-a');
+    expect(report(ws, 'G-A')).toMatchObject({
+      status: 'fail',
+      reason: 'runs on linux only, and CI must run every gate; this runner is darwin.',
+    });
+  });
+
+  it('skips a step made for another platform, runs the others, and says so', async () => {
+    const ws = workspace([
+      gate('G-A', ['echo first', { cmd: 'echo linux-only', platforms: ['linux'] }, 'echo last']),
+    ]);
+    const { ok, out } = await run(ws, { platform: 'darwin' });
+    expect(ok).toBe(true);
+    expect(out).toContain('first');
+    expect(out).toContain('last');
+    expect(out).not.toMatch(/^linux-only$/m);
+    expect(report(ws, 'G-A')).toMatchObject({
+      status: 'pass',
+      reason: 'skipped "echo linux-only": runs on linux only; this is darwin.',
+      steps: [
+        { run: 'echo first', exitCode: 0 },
+        { run: 'echo linux-only', exitCode: 0, skipped: 'runs on linux only; this is darwin.' },
+        { run: 'echo last', exitCode: 0 },
+      ],
+    });
+  });
+
+  it('still fails a gate whose other steps fail', async () => {
+    const ws = workspace([gate('G-A', ['exit 1', { cmd: 'true', platforms: ['linux'] }])]);
+    const { ok } = await run(ws, { platform: 'darwin' });
+    expect(ok).toBe(false);
+    expect(report(ws, 'G-A').status).toBe('fail');
+  });
+
+  it('runs a step on a platform it names', async () => {
+    const ws = workspace([gate('G-A', [{ cmd: 'echo linux-step', platforms: ['linux'] }])]);
+    const { out } = await run(ws, { platform: 'linux' });
+    expect(out).toMatch(/^linux-step$/m);
+    expect(report(ws, 'G-A')).toMatchObject({ status: 'pass', reason: null });
+  });
+
+  it('fails a step made for another platform in CI', async () => {
+    const ws = workspace([gate('G-A', ['true', { cmd: 'true', platforms: ['linux'] }])]);
+    const { ok } = await run(ws, { platform: 'darwin', env: CI });
+    expect(ok).toBe(false);
+    expect(report(ws, 'G-A')).toMatchObject({ status: 'fail' });
+    expect(readFileSync(join(ws.reportsDir, 'gates', 'G-A.log'), 'utf8')).toMatch(
+      /CI must run every step/,
+    );
+  });
+});
+
 describe('loadManifests', () => {
   const invalid: [string, Record<string, unknown>][] = [
     ['a missing field', { blocking: undefined }],
@@ -428,6 +516,12 @@ describe('loadManifests', () => {
     ['a malformed resource', { uses: ['Port 1'] }],
     ['a non-boolean exclusive', { exclusive: 'yes' }],
     ['a malformed after', { after: ['g-b'] }],
+    ['a malformed platform', { platforms: ['Linux'] }],
+    ['an empty list of platforms', { platforms: [] }],
+    ['a step object without a command', { run: [{ platforms: ['linux'] }] }],
+    ['a step object with no platforms', { run: [{ cmd: 'true', platforms: [] }] }],
+    ['a step object with an unknown field', { run: [{ cmd: 'true', platforms: ['linux'], x: 1 }] }],
+    ['a step that is neither text nor an object', { run: [3] }],
   ];
 
   it.each(invalid)('rejects a manifest with %s', (_label, change) => {
@@ -499,6 +593,17 @@ describe('how gates relate', () => {
 
 describe('the real gauntlet', () => {
   const real = join(import.meta.dirname, '..', 'gauntlet');
+
+  it('runs G-VIS on Linux only, and compares G-RATCHET scores on Linux only', () => {
+    const manifests = loadManifests(real) as unknown as Manifest[];
+    const byId = (id: string) => manifests.find((m) => m.id === id);
+    expect(byId('G-VIS')?.platforms).toEqual(['linux']);
+    expect(byId('G-RATCHET')?.run).toEqual([
+      'pnpm exec node gates/scripts/ratchet.ts thresholds',
+      { cmd: 'pnpm exec node gates/scripts/ratchet.ts scores', platforms: ['linux'] },
+      'pnpm exec node gates/scripts/labels.ts',
+    ]);
+  });
 
   it('builds the site only in its shared step', () => {
     const manifests = loadManifests(real) as unknown as { run: string[] }[];

@@ -11,10 +11,10 @@ import { gitRepo } from './git-repo.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 
-function cli(script: string, env: Record<string, string> = {}) {
+function cli(script: string, env: Record<string, string> = {}, args: string[] = []) {
   const cwd = mkdtempSync(join(tmpdir(), 'gate-cli-'));
   const result = join(cwd, 'result.json');
-  const out = spawnSync(process.execPath, [join(ROOT, 'gates/scripts', script)], {
+  const out = spawnSync(process.execPath, [join(ROOT, 'gates/scripts', script), ...args], {
     cwd,
     env: { ...process.env, GATE_RESULT: result, GITHUB_EVENT_PATH: '', ...env },
     encoding: 'utf8',
@@ -28,6 +28,18 @@ describe('the G-RATCHET scripts, run directly', () => {
     expect(run.status).toBe(1);
     expect(run.stdout).toContain('ratchet: FAIL.');
     expect(JSON.parse(readFileSync(run.result, 'utf8')).problems.length).toBeGreaterThan(0);
+  });
+
+  it('ratchet.ts thresholds fails with no master to compare with', () => {
+    const run = cli('ratchet.ts', {}, ['thresholds']);
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain('ratchet (thresholds): FAIL.');
+  });
+
+  it('ratchet.ts exits 2 on an unknown part', () => {
+    const run = cli('ratchet.ts', {}, ['everything']);
+    expect(run.status).toBe(2);
+    expect(run.stdout).toContain('usage: node gates/scripts/ratchet.ts [thresholds|scores]');
   });
 
   it('labels.ts passes outside a pull request, and writes its result', () => {

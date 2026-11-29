@@ -3,6 +3,7 @@
 - Status: Proposed in the S0.6a PR. Accepted when the owner merges it.
 - Date: 2026-11-30
 - Slice: S0.6a (`m0/s0.6a-ratchet`)
+- Amended by: ADR-0015 (the score comparison runs on Linux only)
 
 ## Context
 

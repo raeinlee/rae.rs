@@ -1,6 +1,10 @@
 // The ratchet, G-RATCHET's first step. Owner-controlled (whitepaper §6.1, §6.2; ADR-0013).
 //
-//   node gates/scripts/ratchet.ts   run from the repo root, after G-COV and G-MUT; writes $GATE_RESULT
+//   node gates/scripts/ratchet.ts [thresholds|scores]   from the repo root; adds to $GATE_RESULT
+//
+// With no argument it checks both. G-RATCHET runs them as two steps (ADR-0015): thresholds on
+// every platform, scores only on Linux, where master's scores were measured. Scores run after
+// G-COV and G-MUT.
 //
 // Fails when:
 // - a limit in gates/thresholds.json is looser than master's, judged by its direction, is
@@ -12,18 +16,11 @@
 // and areas with no code yet have no score.
 
 import { execFileSync } from 'node:child_process';
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { baseCommit, type GateIo, git } from './labels.ts';
+import { addToResult, baseCommit, type GateIo, git } from './labels.ts';
 import { readPullRequest } from './snapshots.ts';
 import { parseThresholds, readThresholds, THRESHOLDS_FILE, type Thresholds } from './thresholds.ts';
 
@@ -156,27 +153,63 @@ function fetchSafely(io: RatchetIo): Baseline | string {
   }
 }
 
-/** Runs the ratchet. Returns the exit code: 0 pass, 1 fail. */
-export function ratchetGate(io: RatchetIo): number {
-  const problems = compareThresholds(io);
+/** What one step of G-RATCHET checks: both parts, or one of them. */
+export type RatchetPart = 'all' | 'thresholds' | 'scores';
+
+const PARTS: readonly RatchetPart[] = ['thresholds', 'scores'];
+
+interface PartResult {
+  problems: string[];
+  value: string;
+  skipped: string[];
+  extra: Record<string, unknown>;
+}
+
+/** Compares this run's scores with master's latest successful gauntlet run. */
+function compareScores(io: RatchetIo): PartResult {
   const baseline = fetchSafely(io);
   const head = metricsFromReports(join(io.root, 'reports'));
-  let skipped: string[] = [];
-  if (typeof baseline === 'string') problems.push(baseline);
-  else {
-    const scores = scoreComparison(baseline.metrics, head);
-    problems.push(...scores.problems);
-    skipped = scores.skipped;
-  }
   const from = typeof baseline === 'string' ? null : baseline.run;
-  const value = `thresholds and ${Object.keys(head).length} scores against master${from ? ` ${from}` : ''}`;
-  const lines = [`\nratchet: ${problems.length === 0 ? 'PASS' : 'FAIL'}. ${value}.`];
+  const value = `${Object.keys(head).length} scores against master${from ? ` ${from}` : ''}`;
+  if (typeof baseline === 'string') {
+    return {
+      problems: [baseline],
+      value,
+      skipped: [],
+      extra: { skipped: [], baseline: from, metrics: head },
+    };
+  }
+  const scores = scoreComparison(baseline.metrics, head);
+  const extra = { skipped: scores.skipped, baseline: from, metrics: head };
+  return { problems: scores.problems, value, skipped: scores.skipped, extra };
+}
+
+function checkPart(io: RatchetIo, part: RatchetPart): PartResult {
+  if (part === 'thresholds') {
+    return {
+      problems: compareThresholds(io),
+      value: 'thresholds against master',
+      skipped: [],
+      extra: {},
+    };
+  }
+  const scores = compareScores(io);
+  if (part === 'scores') return scores;
+  return {
+    ...scores,
+    problems: [...compareThresholds(io), ...scores.problems],
+    value: `thresholds and ${scores.value}`,
+  };
+}
+
+/** Runs the ratchet, or one part of it. Returns the exit code: 0 pass, 1 fail. */
+export function ratchetGate(io: RatchetIo, part: RatchetPart = 'all'): number {
+  const { problems, value, skipped, extra } = checkPart(io, part);
+  const name = part === 'all' ? 'ratchet' : `ratchet (${part})`;
+  const lines = [`\n${name}: ${problems.length === 0 ? 'PASS' : 'FAIL'}. ${value}.`];
   lines.push(...problems.map((p) => `  - ${p}`), ...skipped.map((s) => `  skipped: ${s}`));
   io.write(`${lines.join('\n')}\n`);
-  if (io.resultFile) {
-    const result = { value, problems, skipped, baseline: from, metrics: head };
-    writeFileSync(io.resultFile, JSON.stringify(result, null, 2));
-  }
+  addToResult(io.resultFile, value, problems, extra);
   return problems.length === 0 ? 0 : 1;
 }
 
@@ -184,11 +217,21 @@ export function ratchetGate(io: RatchetIo): number {
 const entry = process.argv[1];
 if (entry && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))) {
   const root = process.cwd();
-  process.exitCode = ratchetGate({
-    root,
-    env: process.env,
-    resultFile: process.env.GATE_RESULT,
-    write: (text) => process.stdout.write(text),
-    fetchBaseline: () => fetchMasterBaseline(root),
-  });
+  const args = process.argv.slice(2);
+  const part = args.length === 0 ? 'all' : PARTS.find((p) => p === args[0] && args.length === 1);
+  if (part === undefined) {
+    process.stdout.write('usage: node gates/scripts/ratchet.ts [thresholds|scores]\n');
+    process.exitCode = 2;
+  } else {
+    process.exitCode = ratchetGate(
+      {
+        root,
+        env: process.env,
+        resultFile: process.env.GATE_RESULT,
+        write: (text) => process.stdout.write(text),
+        fetchBaseline: () => fetchMasterBaseline(root),
+      },
+      part,
+    );
+  }
 }

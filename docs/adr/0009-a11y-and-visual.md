@@ -45,8 +45,9 @@ three engines (ADR-0008's results check).
 - **The limit** is `visual.pixelDiff` from `gates/thresholds.json`, 0.1%, passed to Playwright as
   `maxDiffPixelRatio` 0.001 (ADR-0004 §3).
 - **Baselines are made on Linux in CI** (ubuntu-26.04, ADR-0001). Fonts and anti-aliasing differ
-  between systems, so a baseline from a Mac would never match CI. On any system other than Linux,
-  the gate reports itself skipped with that reason; CI is where it runs.
+  between systems, so a baseline from a Mac would never match CI. G-VIS's manifest says
+  `"platforms": ["linux"]`, so on any other system the runner reports it skipped without starting
+  it; CI is where it runs (ADR-0015, which moved this check out of `browser-gate.ts`).
 - **New baselines.** The gate runs with `--update-snapshots=missing`. Playwright then writes a
   missing baseline instead of skipping the comparison, and never changes an existing one. The gate
   fails on every missing baseline, and copies the files Playwright wrote into

@@ -5,5 +5,12 @@
   "blocking": true,
   "profiles": ["pr"],
   "after": ["G-COV", "G-MUT"],
-  "run": ["pnpm exec node gates/scripts/ratchet.ts", "pnpm exec node gates/scripts/labels.ts"]
+  "run": [
+    "pnpm exec node gates/scripts/ratchet.ts thresholds",
+    {
+      "cmd": "pnpm exec node gates/scripts/ratchet.ts scores",
+      "platforms": ["linux"]
+    },
+    "pnpm exec node gates/scripts/labels.ts"
+  ]
 }
