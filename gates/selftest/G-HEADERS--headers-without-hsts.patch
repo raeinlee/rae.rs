@@ -1,0 +1,15 @@
+Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-HEADERS.
+Stand-in (docs/plan.md): HSTS is removed from the headers file, so no path the site serves
+carries it (R-NFR-06).
+
+diff --git a/public/_headers b/public/_headers
+index 15a3f93..f4b064d 100644
+--- a/public/_headers
++++ b/public/_headers
+@@ -1,6 +1,5 @@
+ /*
+   Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+-  Strict-Transport-Security: max-age=31536000; includeSubDomains
+   X-Content-Type-Options: nosniff
+   Referrer-Policy: strict-origin-when-cross-origin
+   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()

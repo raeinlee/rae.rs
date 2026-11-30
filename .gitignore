@@ -8,6 +8,7 @@ reports/
 playwright-report/
 test-results/
 .lighthouseci/
+.wrangler/
 .env
 .env.*
 

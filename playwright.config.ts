@@ -28,13 +28,13 @@ export default defineConfig({
   outputDir: 'test-results',
   reporter: [['list']],
   use: { baseURL: BASE_URL },
-  // Serves dist/ like the host: unknown addresses get 404.html with status 404. S0.9a switches
-  // this to wrangler dev with the deploy config.
+  // Serves dist/ the way Cloudflare does (ADR-0019): wrangler dev with the deploy config in
+  // wrangler.jsonc, so the tests see the same _headers and 404 handling as the host.
   webServer: {
     // The same pinned Node that runs Playwright, with no wrapper, so stopping it stops the server.
-    // --ignore-lock: Astro 7 refuses a second preview server per project; another one, such as a
-    // developer's background server, must not block the tests or stand in for them.
-    command: `${JSON.stringify(process.execPath)} node_modules/astro/bin/astro.mjs preview --ignore-lock --host 127.0.0.1 --port ${PORT}`,
+    command: `${JSON.stringify(process.execPath)} node_modules/wrangler/bin/wrangler.js dev --ip 127.0.0.1 --port ${PORT} --show-interactive-dev-session=false --log-level warn`,
+    // No telemetry from test runs.
+    env: { WRANGLER_SEND_METRICS: 'false' },
     url: BASE_URL,
     reuseExistingServer: false,
     timeout: 60_000,

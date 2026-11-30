@@ -1,0 +1,9 @@
+{
+  "id": "G-HEADERS",
+  "title": "Security headers",
+  "order": 270,
+  "blocking": true,
+  "profiles": ["pr"],
+  "needs": ["build"],
+  "run": ["pnpm exec node gates/scripts/headers.ts"]
+}

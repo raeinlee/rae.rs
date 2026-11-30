@@ -37,8 +37,8 @@ The owner approved OD-1 to OD-6 after the M0 plan audit, and whitepaper v0.6 ado
 | S0.6a Ratchet and label rules | `m0/s0.6a-ratchet` | G-RATCHET | done (PR #16) |
 | S0.6b Ownership and human content | `m0/s0.6b-ownership` | G-HUMAN | done (PR #20) |
 | S0.8 Gate self-tests and schedules | `m0/s0.8-selftest` | G-SELF | done (PR #22) |
-| S0.7 Gate report | `m0/s0.7-gate-report` | none | in review (PR #24) |
-| S0.9a Hosting and security headers | `m0/s0.9a-hosting` | G-HEADERS | planned |
+| S0.7 Gate report | `m0/s0.7-gate-report` | none | done (PR #24) |
+| S0.9a Hosting and security headers | `m0/s0.9a-hosting` | G-HEADERS | in review |
 | S0.9b Reproducible build | `m0/s0.9b-repro` | G-REPRO | planned |
 | S0.10 Agent harness guidance | `m0/s0.10-harness-guidance` | none | planned |
 | S0.11 M0 QA run | `m0/s0.11-qa` | none | planned |
@@ -583,10 +583,12 @@ on 2026-11-30.
        repository. Give it the same name as `name` in `wrangler.jsonc`.
     3. Settings › Build: set the build command to `pnpm build`. Keep the default deploy command
        (`npx wrangler deploy`) and preview command (`npx wrangler preview`).
-    4. Settings › Build › Branch control: set the production branch to `master` and tick
-       "Enable Preview Builds".
+    4. Settings › Build › Branch control: the production branch is `master` (the default
+       branch; the dashboard may not offer a choice), and tick "Enable Preview Builds".
     5. Settings › Build › Build variables and secrets: add `SITE_ENV` = `preview`. It stays
-       `preview` until launch (S7.3), because a production build needs your `site.yml`.
+       `preview` until launch (S7.3), because a production build needs your `site.yml`. Also
+       add `NODE_VERSION` = `26.13.1`, the Node CI uses; without it the deploy command fails on
+       the build image's default Node (ADR-0019).
     6. Settings › Domains & Routes: keep `workers.dev` and previews on, so the PR comment carries
        a preview URL. Add no custom domain until S7.3.
     7. Add nothing to GitHub's secrets. None are needed.

@@ -1,0 +1,19 @@
+// Deploy config for Cloudflare Workers Static Assets (D-5, ADR-0019).
+//
+// Static files only: no Worker script (`main`), so every response is a static asset and
+// Cloudflare applies dist/_headers to all of them, the 404 page included (R-NFR-06, OD-4).
+// G-HEADERS fails if this file gains a script or stops serving ./dist.
+//
+// The production branch, preview builds and build variables (SITE_ENV, NODE_VERSION) are
+// dashboard settings: see docs/ops/hosting.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The Worker's name in the Cloudflare dashboard. Change both together, or deploys go elsewhere.
+  "name": "personal",
+  "compatibility_date": "2026-11-27",
+  "assets": {
+    "directory": "./dist",
+    // Unknown addresses get dist/404.html with status 404 (R-CNT-02).
+    "not_found_handling": "404-page"
+  }
+}

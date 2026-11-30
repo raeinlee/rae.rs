@@ -48,7 +48,8 @@ const without = (name: string) => {
   copy.delete(name);
   return copy;
 };
-const withValue = (name: string, value: string) => new Map(Object.entries({ ...GOOD, [name]: value }));
+const withValue = (name: string, value: string) =>
+  new Map(Object.entries({ ...GOOD, [name]: value }));
 
 describe('parseHeadersFile', () => {
   it('reads rules, their headers and detached headers, skipping comments and blank lines', () => {
@@ -125,11 +126,20 @@ describe('scriptPolicyProblems', () => {
   });
 
   it("fails 'unsafe-inline' in any directive that governs scripts", () => {
-    for (const directive of ['script-src', 'script-src-elem', 'script-src-attr', 'default-src']) {
+    for (const directive of ['script-src', 'default-src']) {
       expect(scriptPolicyProblems(`${directive} 'self' 'unsafe-inline'`)).toEqual([
         `${directive} allows inline scripts ('unsafe-inline').`,
       ]);
     }
+    for (const directive of ['script-src-elem', 'script-src-attr']) {
+      expect(scriptPolicyProblems(`script-src 'self'; ${directive} 'unsafe-inline'`)).toEqual([
+        `${directive} allows inline scripts ('unsafe-inline').`,
+      ]);
+    }
+  });
+
+  it('ignores default-src for scripts when script-src is set', () => {
+    expect(scriptPolicyProblems("default-src 'unsafe-inline'; script-src 'self'")).toEqual([]);
   });
 
   it('reads directive names and keywords in any letter case', () => {
@@ -198,7 +208,7 @@ describe('headerProblems', () => {
   });
 
   it('passes on the content security policy problems', () => {
-    expect(headerProblems(withValue('content-security-policy', "script-src *"))).toEqual([
+    expect(headerProblems(withValue('content-security-policy', 'script-src *'))).toEqual([
       'content-security-policy: script-src allows scripts from *.',
     ]);
   });
@@ -207,11 +217,14 @@ describe('headerProblems', () => {
 describe('deployConfigProblems', () => {
   it('passes static assets from ./dist with the 404 page and no Worker script', () => {
     expect(deployConfigProblems(WRANGLER)).toEqual([]);
-    expect(deployConfigProblems('{"assets":{"directory":"dist","not_found_handling":"404-page"}}')).toEqual([]);
+    expect(
+      deployConfigProblems('{"assets":{"directory":"dist","not_found_handling":"404-page"}}'),
+    ).toEqual([]);
   });
 
   it('fails a Worker script, at the top level or in an environment', () => {
-    const top = '{"main":"src/worker.ts","assets":{"directory":"./dist","not_found_handling":"404-page"}}';
+    const top =
+      '{"main":"src/worker.ts","assets":{"directory":"./dist","not_found_handling":"404-page"}}';
     expect(deployConfigProblems(top)).toEqual([
       'wrangler.jsonc sets "main": Cloudflare does not apply _headers to responses a Worker script makes.',
     ]);
@@ -242,10 +255,11 @@ describe('deployConfigProblems', () => {
   });
 
   it('fails a file that is not a JSON object', () => {
-    expect(deployConfigProblems('{ "name": ')).toEqual([
-      'wrangler.jsonc is not valid JSON with comments.',
-    ]);
-    expect(deployConfigProblems('[]')).toEqual(['wrangler.jsonc is not a JSON object.']);
+    for (const text of ['{ "name": ', '[]', '"dist"']) {
+      expect(deployConfigProblems(text)).toEqual([
+        'wrangler.jsonc is not a JSON object (JSON with comments allowed).',
+      ]);
+    }
   });
 });
 
@@ -296,7 +310,7 @@ describe('headersGate', () => {
   });
 
   it('fails when the headers file is missing from dist/', () => {
-    const { ['dist/_headers']: _, ...rest } = SITE;
+    const { 'dist/_headers': _, ...rest } = SITE;
     expect(run(project(rest)).result.problems).toEqual([
       'dist/_headers is missing: put the headers in public/_headers, which the build copies.',
     ]);
@@ -305,17 +319,18 @@ describe('headersGate', () => {
   it('reports problems in the headers file and the deploy config', () => {
     const root = project({
       ...SITE,
-      'wrangler.jsonc': '{"main":"w.ts","assets":{"directory":"./dist","not_found_handling":"404-page"}}',
+      'wrangler.jsonc':
+        '{"main":"w.ts","assets":{"directory":"./dist","not_found_handling":"404-page"}}',
       'dist/_headers': `${HEADERS_FILE}  oops\n`,
     });
     expect(run(root).result.problems).toEqual([
       'wrangler.jsonc sets "main": Cloudflare does not apply _headers to responses a Worker script makes.',
-      'dist/_headers line 9: not a "Name: value" header line.',
+      'dist/_headers line 8: not a "Name: value" header line.',
     ]);
   });
 
   it('fails when wrangler.jsonc or dist/ is missing', () => {
-    const { ['wrangler.jsonc']: _, ...noConfig } = SITE;
+    const { 'wrangler.jsonc': _, ...noConfig } = SITE;
     expect(run(project(noConfig)).result.problems).toContain('wrangler.jsonc is missing.');
     expect(run(project({ 'wrangler.jsonc': WRANGLER })).result.problems[0]).toMatch(
       /dist\/ is missing at .*: run pnpm build first\./,
