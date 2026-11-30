@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -155,6 +156,16 @@ describe('scriptPolicyProblems', () => {
     ]);
   });
 
+  it('uses the first of a repeated directive, as browsers do, and skips empty parts', () => {
+    expect(scriptPolicyProblems("script-src 'self'; script-src 'unsafe-inline';")).toEqual([]);
+  });
+
+  it('fails any other keyword, such as eval', () => {
+    expect(scriptPolicyProblems("script-src 'self' 'unsafe-eval'")).toEqual([
+      "script-src allows 'unsafe-eval'.",
+    ]);
+  });
+
   it('fails a policy that never restricts scripts', () => {
     expect(scriptPolicyProblems("style-src 'self'")).toEqual([
       'the policy has neither script-src nor default-src, so it allows every script.',
@@ -233,6 +244,12 @@ describe('deployConfigProblems', () => {
     expect(deployConfigProblems(env)).toEqual([
       'wrangler.jsonc sets "main" in env.staging: Cloudflare does not apply _headers to responses a Worker script makes.',
     ]);
+  });
+
+  it('passes an environment that sets no Worker script', () => {
+    const env =
+      '{"assets":{"directory":"./dist","not_found_handling":"404-page"},"env":{"staging":{"name":"x"}}}';
+    expect(deployConfigProblems(env)).toEqual([]);
   });
 
   it('fails assets served from elsewhere, or without the 404 page', () => {
@@ -342,5 +359,33 @@ describe('headersGate', () => {
     const own = parseHeadersFile(readFileSync(join(ROOT, 'public', '_headers'), 'utf8'));
     expect(own.problems).toEqual([]);
     expect(headerProblems(headersFor(own.rules, NOT_FOUND_PROBE))).toEqual([]);
+  });
+});
+
+describe('headers.ts on the command line', () => {
+  const cli = (cwd: string, env: Record<string, string>) =>
+    spawnSync(process.execPath, [join(ROOT, 'gates', 'scripts', 'headers.ts')], {
+      cwd,
+      env: { ...process.env, GATE_RESULT: '', ...env },
+      encoding: 'utf8',
+    });
+
+  it('fails with nothing to check, and writes its result', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'g-headers-cli-'));
+    const resultFile = join(dir, 'result.json');
+    const out = cli(dir, { GATE_RESULT: resultFile });
+    expect(out.status).toBe(1);
+    expect(out.stdout).toContain('headers: FAIL.');
+    expect(JSON.parse(readFileSync(resultFile, 'utf8')).problems).toContain(
+      'wrangler.jsonc is missing.',
+    );
+  });
+
+  it('passes on a good site, and runs without a result file', () => {
+    const root = project(SITE);
+    const out = cli(root, {});
+    expect(out.status).toBe(0);
+    expect(out.stdout).toContain('headers: PASS.');
+    expect(existsSync(join(root, 'result.json'))).toBe(false);
   });
 });

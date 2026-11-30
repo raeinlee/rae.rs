@@ -104,7 +104,7 @@ function matcher(pattern: string): RegExp {
  * gets both values joined with a comma, and a detached header is removed.
  */
 export function headersFor(rules: Rule[], path: string): Map<string, string> {
-  const pathname = path.split('?')[0] ?? '';
+  const pathname = path.replace(/\?.*$/s, '');
   const headers = new Map<string, string>();
   const detached = new Set<string>();
   for (const rule of rules.filter((r) => matcher(r.pattern).test(pathname))) {
@@ -170,7 +170,10 @@ function hstsProblems(value: string): string[] {
 
 function referrerProblems(value: string): string[] {
   // A list names fallbacks; browsers use the last policy they know.
-  const policy = (value.split(',').at(-1) ?? '').trim().toLowerCase();
+  const policy = value
+    .slice(value.lastIndexOf(',') + 1)
+    .trim()
+    .toLowerCase();
   return REFERRER_POLICIES.includes(policy)
     ? []
     : [`referrer-policy "${value}" is not one of: ${REFERRER_POLICIES.join(', ')}.`];
@@ -250,7 +253,8 @@ function routesOf(dist: string): string[] | string {
   try {
     return [...findRoutes(dist).map((route) => route.url), NOT_FOUND_PROBE];
   } catch (err) {
-    return err instanceof Error ? err.message : String(err);
+    // findRoutes throws only Errors.
+    return (err as Error).message;
   }
 }
 
