@@ -136,7 +136,10 @@ describe('judgePatch', () => {
         'G-A': { status: 'fail', reason: null },
         'G-B': { status: 'skip', reason: 'later' },
       }),
-    ).toMatchObject({ status: 'broken', detail: 'G-B skipped (later), so the patch proves nothing.' });
+    ).toMatchObject({
+      status: 'broken',
+      detail: 'G-B skipped (later), so the patch proves nothing.',
+    });
   });
 });
 
@@ -164,7 +167,15 @@ for (const id of only) {
 `;
 
 const manifest = (id: string, extra: Record<string, unknown> = {}) =>
-  JSON.stringify({ id, title: id, order: 10, blocking: true, profiles: ['pr'], run: ['true'], ...extra });
+  JSON.stringify({
+    id,
+    title: id,
+    order: 10,
+    blocking: true,
+    profiles: ['pr'],
+    run: ['true'],
+    ...extra,
+  });
 
 /** A patch that adds the file bad-<id>, which makes the fake runner fail that gate. */
 const addsBadFile = (...ids: string[]) =>
@@ -204,7 +215,11 @@ diff --git a/missing.txt b/missing.txt
 type Files = Record<string, string>;
 
 function repo(files: Files): string {
-  const root = gitRepo({ 'gates/run.mjs': FAKE_RUNNER, 'package.json': '{"name":"x"}\n', ...files });
+  const root = gitRepo({
+    'gates/run.mjs': FAKE_RUNNER,
+    'package.json': '{"name":"x"}\n',
+    ...files,
+  });
   const git = (...args: string[]) => execFileSync('git', args, { cwd: root });
   git('-c', 'user.name=Owner', '-c', 'user.email=owner@example.com', 'commit', '-q', '-m', 'init');
   git('branch', '-M', 'master');
@@ -216,15 +231,27 @@ interface Run {
   out: string;
   result: Record<string, unknown> & {
     problems: string[];
-    patches: { file: string; status: string; detail: string; gates: { id: string; reason: string | null }[] }[];
+    patches: {
+      file: string;
+      status: string;
+      detail: string;
+      gates: { id: string; reason: string | null }[];
+    }[];
   };
   installs: [string, boolean][];
 }
 
-async function run(root: string, options: { env?: NodeJS.ProcessEnv; platform?: string } = {}): Promise<Run> {
+async function run(
+  root: string,
+  options: { env?: NodeJS.ProcessEnv; platform?: string; install?: SelftestIo['install'] } = {},
+): Promise<Run> {
   const resultFile = join(root, 'result.json');
   let out = '';
   const installs: [string, boolean][] = [];
+  const fakeInstall: SelftestIo['install'] = (dir, lockfileChanged) => {
+    installs.push([dir, lockfileChanged]);
+    if (lockfileChanged) writeFileSync(join(dir, 'pnpm-lock.yaml'), 'lock\n');
+  };
   const io: SelftestIo = {
     root,
     env: { GAUNTLET_PROFILE: 'nightly', ...options.env },
@@ -233,10 +260,7 @@ async function run(root: string, options: { env?: NodeJS.ProcessEnv; platform?: 
       out += text;
     },
     platform: options.platform ?? 'linux',
-    install: (dir, lockfileChanged) => {
-      installs.push([dir, lockfileChanged]);
-      if (lockfileChanged) writeFileSync(join(dir, 'pnpm-lock.yaml'), 'lock\n');
-    },
+    install: options.install ?? fakeInstall,
   };
   const code = await selftestGate(io);
   return { code, out, result: JSON.parse(readFileSync(resultFile, 'utf8')), installs };
@@ -321,6 +345,23 @@ describe('selftestGate', () => {
     expect(code).toBe(0);
     expect(installs.map(([, changed]) => changed)).toEqual([false, true]);
     expect(JSON.parse(result.patches[0]?.gates[0]?.reason ?? '{}').clean).toBe(true);
+  });
+
+  it('reports a patch as broken, naming it, when installing its worktree fails', async () => {
+    const root = repo({
+      'gates/gauntlet/G-A.json': manifest('G-A'),
+      'gates/selftest/G-A--new-dependency.patch': PACKAGE_PATCH,
+    });
+    const { code, result } = await run(root, {
+      install: (_dir, lockfileChanged) => {
+        if (lockfileChanged) throw new Error('pnpm could not resolve y@1.0.0');
+      },
+    });
+    expect(code).toBe(1);
+    expect(result.problems).toEqual([
+      'G-A--new-dependency.patch: broken. Preparing it failed: pnpm could not resolve y@1.0.0',
+    ]);
+    expect(worktrees(root)).toHaveLength(1);
   });
 
   it('proves nothing for a gate that fails without any patch (the control run)', async () => {

@@ -1,0 +1,179 @@
+# Scheduled runs (whitepaper §6.1, §6.4; ADR-0002, ADR-0017). Owner-controlled.
+#
+# - nightly: the gauntlet's nightly profile, `node gates/run.mjs --profile nightly`: the full
+#   mutation run (G-MUT, every mutant again) and G-SELF (every patch in gates/selftest/).
+#   `pnpm gauntlet:nightly` runs the same command locally.
+# - links: the weekly report on links to other sites (§6.1 G-LINK). It never blocks: the job
+#   stays green whatever it finds, and the findings go to the job summary and the artifact.
+#
+# Both run on master, the default branch, and can be started by hand from the Actions tab.
+name: nightly
+
+on:
+  schedule:
+    - cron: '17 3 * * *' # nightly, 03:17 UTC
+    - cron: '41 4 * * 1' # links, Mondays 04:41 UTC
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Which run to start
+        type: choice
+        options: [nightly, links]
+        default: nightly
+
+permissions:
+  contents: read
+  actions: read # G-SELF's inner G-RATCHET runs read master's report artifacts (S0.6a)
+  pull-requests: read
+
+concurrency:
+  group: nightly-${{ github.event.schedule || inputs.run }}
+  cancel-in-progress: false
+
+jobs:
+  nightly:
+    name: nightly
+    if: github.event.schedule == '17 3 * * *' || inputs.run == 'nightly'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Check out, with full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up pnpm (version from "packageManager" in package.json)
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node (version from "devEngines.runtime" in package.json)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: package.json
+          cache: pnpm
+
+      - name: Create the cache directories
+        run: mkdir -p .cache/tools .cache/state
+
+      - name: Restore tool downloads
+        id: tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/tools
+          key: gauntlet-tools-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'gates/**') }}
+          restore-keys: gauntlet-tools-${{ runner.os }}-
+
+      - name: Restore incremental state
+        id: state
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/state
+          key: gauntlet-state-${{ runner.os }}-${{ github.ref }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            gauntlet-state-${{ runner.os }}-${{ github.ref }}-
+            gauntlet-state-${{ runner.os }}-refs/heads/master-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check that installing changed no file in the repository
+        run: |
+          changed="$(git status --porcelain)"
+          if [ -n "$changed" ]; then
+            echo "::error::Installing dependencies changed files in the repository:"
+            echo "$changed"
+            exit 1
+          fi
+
+      # Called directly, not through `pnpm gauntlet:nightly`, because package.json is not
+      # owner-controlled (ADR-0002 §5).
+      - name: Run the nightly gauntlet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node gates/run.mjs --profile nightly
+
+      - name: Save tool downloads
+        if: always() && steps.tools.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/tools
+          key: ${{ steps.tools.outputs.cache-primary-key }}
+
+      # The full mutation run refreshes Stryker's incremental file for the PRs that follow.
+      - name: Save incremental state
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/state
+          key: ${{ steps.state.outputs.cache-primary-key }}
+
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-reports
+          path: reports/
+          if-no-files-found: error
+          retention-days: 90
+          overwrite: true
+
+  links:
+    name: external links
+    if: github.event.schedule == '41 4 * * 1' || inputs.run == 'links'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm (version from "packageManager" in package.json)
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node (version from "devEngines.runtime" in package.json)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: package.json
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the site
+        run: pnpm build
+
+      # Never blocks (§6.1): a broken external link is reported, not failed.
+      - name: Check links to other sites
+        id: links
+        continue-on-error: true
+        env:
+          GATE_RESULT: reports/links-external.json
+        run: |
+          mkdir -p reports
+          node gates/scripts/links.ts external | tee reports/links-external.log
+
+      - name: Write the report to the job summary
+        if: always()
+        run: |
+          {
+            echo "## External links: ${{ steps.links.outcome == 'success' && 'none broken' || 'some broken (report only, never blocks)' }}"
+            echo
+            echo '```'
+            cat reports/links-external.log 2>/dev/null || echo "No report was written."
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: links-external
+          path: reports/
+          if-no-files-found: warn
+          retention-days: 90

@@ -1,0 +1,9 @@
+{
+  "id": "G-SELF",
+  "title": "Gate self-test",
+  "order": 290,
+  "blocking": true,
+  "profiles": ["pr", "nightly"],
+  "exclusive": true,
+  "run": ["pnpm exec node gates/scripts/selftest.ts"]
+}

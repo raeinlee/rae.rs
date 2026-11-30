@@ -1,0 +1,413 @@
+// G-SELF: the gate self-test. Owner-controlled (whitepaper §6.1, §6.4; ADR-0002 §4, ADR-0017).
+//
+//   node gates/scripts/selftest.ts   run from the repo root; writes $GATE_RESULT
+//
+// Every patch in gates/selftest/ must make each gate its name lists fail. G-SELF fails when:
+// - a gate in gates/gauntlet/, other than G-SELF, has no patch, or a patch names an unknown gate,
+//   names G-SELF, or is not named <gates>--<what>.patch;
+// - a named gate fails without any patch (the control run), so its patches would prove nothing;
+// - a patch no longer applies, or any gate it names passes or writes no report with it applied;
+// - in CI, a named gate is meant for another platform. Locally that patch is skipped, visibly.
+//
+// Each run happens in a fresh git worktree of HEAD in the system's temporary directory: the
+// control run first, then one worktree per patch, one at a time (the browser gates use fixed
+// ports). A patch is applied, installed (with the lockfile pnpm writes, if it changes
+// package.json), committed with an agent co-author trailer (G-HUMAN and G-SECRETS read commits),
+// and its gates run with `node gates/run.mjs --profile pr --only <gates>`. The inner runs see
+// neither the PR's event file nor the job summary, so they judge the patch alone and leave the
+// PR's page alone. Their output goes to reports/selftest/<patch>.log.
+//
+// On the pr profile G-SELF runs only on a PR labelled gate-change or one that changes gates/;
+// other PRs report it skipped. The nightly profile always runs it.
+
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  closeSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadManifests } from '../run.mjs';
+import { addToResult, baseCommit, changedPaths, type GateIo, git } from './labels.ts';
+import { readPullRequest } from './snapshots.ts';
+
+export const SELFTEST_DIR = 'gates/selftest';
+export const MANIFESTS_DIR = 'gates/gauntlet';
+export const LOG_DIR = 'reports/selftest';
+/** The signature G-HUMAN looks for: every patch is committed as an agent would commit it. */
+export const AGENT_TRAILER = 'Co-Authored-By: Claude <noreply@anthropic.com>';
+/** The longest one inner run may take. */
+const RUN_TIMEOUT_MS = 20 * 60 * 1000;
+/** Variables the inner runs must not see: the PR's event, the job summary, the outer gate's. */
+const HIDDEN_ENV = [
+  'GITHUB_EVENT_PATH',
+  'GITHUB_EVENT_NAME',
+  'GITHUB_STEP_SUMMARY',
+  'GAUNTLET_PROFILE',
+  'GAUNTLET_RUN',
+  'GATE_ID',
+  'GATE_RESULT',
+];
+
+export interface Patch {
+  file: string;
+  gates: string[];
+  what: string;
+}
+
+const PATCH_NAME = /^(G-[A-Z0-9]+(?:\+G-[A-Z0-9]+)*)--([a-z0-9]+(?:-[a-z0-9]+)*)\.patch$/;
+
+/** The gates a patch file must make fail, and what it does; null for a badly named file. */
+export function parsePatchName(file: string): Patch | null {
+  const match = PATCH_NAME.exec(file);
+  if (!match?.[1] || !match[2]) return null;
+  const gates = match[1].split('+');
+  if (new Set(gates).size !== gates.length) return null;
+  return { file, gates, what: match[2] };
+}
+
+/** The well-named patches, and what is wrong with the set of patches as a whole. */
+export function planProblems(
+  gates: { id: string }[],
+  files: string[],
+): { patches: Patch[]; problems: string[] } {
+  const known = new Set(gates.map((g) => g.id));
+  const patches: Patch[] = [];
+  const problems: string[] = [];
+  for (const file of [...files].sort()) {
+    const patch = parsePatchName(file);
+    const issue =
+      patch === null
+        ? `${file} is not named <gates>--<what>.patch (ADR-0002 §4).`
+        : patchIssue(patch, known);
+    if (issue === null && patch !== null) patches.push(patch);
+    else if (issue !== null) problems.push(issue);
+  }
+  const covered = new Set(patches.flatMap((p) => p.gates));
+  const bare = [...known].filter((id) => id !== 'G-SELF' && !covered.has(id)).sort();
+  const missing = bare.map(
+    (id) => `${id} has no self-test patch in ${SELFTEST_DIR}/, so nothing proves it can fail.`,
+  );
+  return { patches, problems: [...missing, ...problems] };
+}
+
+function patchIssue(patch: Patch, known: Set<string>): string | null {
+  if (patch.gates.includes('G-SELF'))
+    return `${patch.file} names G-SELF: G-SELF cannot prove itself.`;
+  const unknown = patch.gates.find((id) => !known.has(id));
+  if (unknown === undefined) return null;
+  return `${patch.file} names ${unknown}, which has no manifest in ${MANIFESTS_DIR}/.`;
+}
+
+/** Why G-SELF need not run, or null when it must. No base to compare with means it must. */
+export function skipReason(
+  profile: string,
+  labels: string[],
+  paths: string[] | null,
+): string | null {
+  if (profile === 'nightly' || labels.includes('gate-change') || paths === null) return null;
+  if (paths.some((p) => p.startsWith('gates/'))) return null;
+  return 'no gate-change label and no change under gates/; G-SELF runs nightly and on PRs that change the gates.';
+}
+
+export type Status = 'pass' | 'fail' | 'skip';
+
+export interface GateRun {
+  status: Status;
+  reason: string | null;
+}
+
+export interface Outcome {
+  file: string;
+  status: 'caught' | 'missed' | 'broken' | 'skipped';
+  detail: string;
+  gates: ({ id: string } & GateRun)[];
+}
+
+/** Whether every gate a patch names failed with it applied. */
+export function judgePatch(patch: Patch, runs: Record<string, GateRun>): Outcome {
+  const gates = patch.gates.flatMap((id) => {
+    const r = runs[id];
+    return r ? [{ id, ...r }] : [];
+  });
+  const outcome = (status: Outcome['status'], detail: string): Outcome => ({
+    file: patch.file,
+    status,
+    detail,
+    gates,
+  });
+  for (const id of patch.gates) {
+    const r = runs[id];
+    if (r === undefined) return outcome('broken', `${id} wrote no report.`);
+    if (r.status === 'skip')
+      return outcome('broken', `${id} skipped (${r.reason}), so the patch proves nothing.`);
+    if (r.status === 'pass') return outcome('missed', `${id} passed with the patch applied.`);
+  }
+  const failed = patch.gates.join(' and ');
+  return outcome('caught', `${failed} failed with the patch applied.`);
+}
+
+export interface SelftestIo extends GateIo {
+  /** The operating system, as Node's process.platform names it. */
+  platform: string;
+  /** Installs dependencies in a worktree; lockfileChanged when the patch changed package.json. */
+  install: (dir: string, lockfileChanged: boolean) => void;
+}
+
+type Manifest = { id: string; platforms?: string[] };
+
+/** Why a gate can't run here, or null when it can. */
+function platformBlock(gate: Manifest | undefined, platform: string): string | null {
+  if (!gate?.platforms || gate.platforms.includes(platform)) return null;
+  return `${gate.id} runs on ${gate.platforms.join(', ')} only; this is ${platform}.`;
+}
+
+/** The environment for an inner run. */
+function innerEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const copy = { ...env };
+  for (const name of HIDDEN_ENV) delete copy[name];
+  return copy;
+}
+
+/** A fresh worktree of HEAD, with the main checkout's tool downloads and incremental state. */
+function openWorktree(root: string): string {
+  const dir = join(mkdtempSync(join(tmpdir(), 'g-self-')), 'repo');
+  execFileSync('git', ['worktree', 'add', '-q', '--detach', dir, 'HEAD'], {
+    cwd: root,
+    stdio: 'ignore',
+  });
+  mkdirSync(join(dir, '.cache'), { recursive: true });
+  const tools = join(root, '.cache', 'tools');
+  if (existsSync(tools)) symlinkSync(tools, join(dir, '.cache', 'tools'));
+  const state = join(root, '.cache', 'state');
+  if (existsSync(state)) cpSync(state, join(dir, '.cache', 'state'), { recursive: true });
+  return dir;
+}
+
+function closeWorktree(root: string, dir: string): void {
+  git(root, ['worktree', 'remove', '--force', dir]);
+  rmSync(join(dir, '..'), { recursive: true, force: true });
+  git(root, ['worktree', 'prune']);
+}
+
+/** Runs gates in a worktree and reads each one's report. */
+function runGates(
+  dir: string,
+  gates: string[],
+  env: NodeJS.ProcessEnv,
+  log: string,
+): Record<string, GateRun> {
+  const fd = openSync(log, 'a');
+  try {
+    const args = ['gates/run.mjs', '--profile', 'pr', '--only', gates.join(',')];
+    spawnSync(process.execPath, args, {
+      cwd: dir,
+      env,
+      stdio: ['ignore', fd, fd],
+      timeout: RUN_TIMEOUT_MS,
+    });
+  } finally {
+    closeSync(fd);
+  }
+  const runs: Record<string, GateRun> = {};
+  for (const id of gates) {
+    const file = join(dir, 'reports', 'gates', `${id}.json`);
+    if (!existsSync(file)) continue;
+    const report = JSON.parse(readFileSync(file, 'utf8'));
+    runs[id] = { status: report.status, reason: report.reason ?? null };
+  }
+  return runs;
+}
+
+/** Applies a patch to a worktree's index and files; returns why it failed, or null. */
+function applyPatch(dir: string, patchFile: string): string | null {
+  const applied = spawnSync('git', ['apply', '--index', patchFile], { cwd: dir, encoding: 'utf8' });
+  if (applied.status === 0) return null;
+  return applied.stderr.trim().replace(/\s+/g, ' ') || 'git apply failed.';
+}
+
+function commitPatch(dir: string, patch: Patch): void {
+  execFileSync('git', ['add', '-A'], { cwd: dir });
+  const message = `G-SELF: ${patch.file}\n\n${AGENT_TRAILER}\n`;
+  const identity = ['-c', 'user.name=G-SELF', '-c', 'user.email=g-self@example.invalid'];
+  const options = ['-c', 'commit.gpgsign=false', 'commit', '-q', '--no-verify', '-m', message];
+  execFileSync('git', [...identity, ...options], { cwd: dir, stdio: 'ignore' });
+}
+
+interface Context {
+  io: SelftestIo;
+  manifests: Map<string, Manifest>;
+  env: NodeJS.ProcessEnv;
+  ci: boolean;
+  logDir: string;
+}
+
+/** Proves one patch in its own worktree. */
+function provePatch(ctx: Context, patch: Patch): Outcome {
+  const { io } = ctx;
+  const log = join(ctx.logDir, patch.file.replace(/\.patch$/, '.log'));
+  writeFileSync(log, `G-SELF: ${patch.file}\n`);
+  const dir = openWorktree(io.root);
+  try {
+    const error = applyPatch(dir, join(io.root, SELFTEST_DIR, patch.file));
+    if (error !== null)
+      return {
+        file: patch.file,
+        status: 'broken',
+        detail: `It no longer applies: ${error}`,
+        gates: [],
+      };
+    const staged = git(dir, ['diff', '--cached', '--name-only']) ?? '';
+    io.install(dir, staged.split('\n').includes('package.json'));
+    commitPatch(dir, patch);
+    return judgePatch(patch, runGates(dir, patch.gates, ctx.env, log));
+  } catch (err) {
+    const detail = `Preparing it failed: ${err instanceof Error ? err.message : String(err)}`;
+    return { file: patch.file, status: 'broken', detail, gates: [] };
+  } finally {
+    closeWorktree(io.root, dir);
+  }
+}
+
+/** Runs every gate the patches name, with no patch applied; returns the gates that failed. */
+function controlRun(ctx: Context, gates: string[]): Set<string> {
+  if (gates.length === 0) return new Set();
+  const log = join(ctx.logDir, 'control.log');
+  writeFileSync(log, 'G-SELF: control run, no patch applied\n');
+  const dir = openWorktree(ctx.io.root);
+  try {
+    ctx.io.install(dir, false);
+    const runs = runGates(dir, gates, ctx.env, log);
+    return new Set(
+      gates.filter((id) => runs[id]?.status !== 'pass' && runs[id]?.status !== 'skip'),
+    );
+  } finally {
+    closeWorktree(ctx.io.root, dir);
+  }
+}
+
+/** Why a patch can't be proven before running it, or null. */
+function blocked(ctx: Context, patch: Patch, failedControl: Set<string>): Outcome | null {
+  const outcome = (status: Outcome['status'], detail: string): Outcome => ({
+    file: patch.file,
+    status,
+    detail,
+    gates: [],
+  });
+  for (const id of patch.gates) {
+    const reason = platformBlock(ctx.manifests.get(id), ctx.io.platform);
+    if (reason !== null && ctx.ci)
+      return outcome('broken', `${reason.slice(0, -1)}, and CI must prove every patch.`);
+    if (reason !== null) return outcome('skipped', reason);
+  }
+  const failed = patch.gates.find((id) => failedControl.has(id));
+  return failed === undefined ? null : outcome('broken', `The control run failed for ${failed}.`);
+}
+
+function summary(outcomes: Outcome[]): string {
+  const caught = outcomes.filter((o) => o.status === 'caught').length;
+  const skipped = outcomes.filter((o) => o.status === 'skipped').map((o) => o.file);
+  const base = `${caught} of ${outcomes.length} patches caught`;
+  return skipped.length === 0 ? base : `${base}, ${skipped.length} skipped (${skipped.join(', ')})`;
+}
+
+function proveAll(ctx: Context, patches: Patch[]): { outcomes: Outcome[]; problems: string[] } {
+  const runnable = (id: string) => platformBlock(ctx.manifests.get(id), ctx.io.platform) === null;
+  const named = [...new Set(patches.flatMap((p) => p.gates))].filter(runnable).sort();
+  const failedControl = controlRun(ctx, named);
+  const problems = [...failedControl].map(
+    (id) => `${id} fails without any patch applied (control run), so its patches prove nothing.`,
+  );
+  const outcomes: Outcome[] = [];
+  for (const patch of patches) {
+    const outcome = blocked(ctx, patch, failedControl) ?? provePatch(ctx, patch);
+    ctx.io.write(`  ${outcome.status.padEnd(7)} ${patch.file}: ${outcome.detail}\n`);
+    outcomes.push(outcome);
+    if (outcome.status === 'missed' || outcome.status === 'broken') {
+      problems.push(`${patch.file}: ${outcome.status}. ${outcome.detail}`);
+    }
+  }
+  return { outcomes, problems };
+}
+
+function patchFiles(root: string): string[] {
+  const dir = join(root, SELFTEST_DIR);
+  return existsSync(dir) ? readdirSync(dir) : [];
+}
+
+/** Runs G-SELF. Returns the exit code: 0 pass, 1 fail. */
+export async function selftestGate(io: SelftestIo): Promise<number> {
+  const profile = io.env.GAUNTLET_PROFILE ?? 'pr';
+  const pr = readPullRequest(io.env.GITHUB_EVENT_PATH);
+  const base = baseCommit(io.root, pr?.baseSha ?? null);
+  const skipped = skipReason(
+    profile,
+    pr?.labels ?? [],
+    base === null ? null : changedPaths(io.root, base),
+  );
+  if (skipped !== null) {
+    io.write(`\nselftest: SKIP. ${skipped}\n`);
+    addToResult(io.resultFile, 'skipped', [], { skipped });
+    return 0;
+  }
+  const manifests = (loadManifests(join(io.root, MANIFESTS_DIR)) as Manifest[]).map((m) => ({
+    id: m.id,
+    ...(m.platforms ? { platforms: m.platforms } : {}),
+  }));
+  const plan = planProblems(manifests, patchFiles(io.root));
+  const logDir = join(io.root, LOG_DIR);
+  rmSync(logDir, { recursive: true, force: true });
+  mkdirSync(logDir, { recursive: true });
+  const dirty = git(io.root, ['status', '--porcelain', '--', '.', ':!reports']) ?? '';
+  const head = git(io.root, ['rev-parse', '--short', 'HEAD'])?.trim() ?? 'HEAD';
+  io.write(`\nselftest: proving ${plan.patches.length} patches against ${head}.\n`);
+  if (dirty.trim() !== '') io.write('  note: uncommitted changes are not part of the worktrees.\n');
+  const ctx: Context = {
+    io,
+    manifests: new Map(manifests.map((m) => [m.id, m])),
+    env: innerEnv(io.env),
+    ci: io.env.GITHUB_ACTIONS === 'true',
+    logDir,
+  };
+  const { outcomes, problems } = proveAll(ctx, plan.patches);
+  const all = [...plan.problems, ...problems];
+  const value = summary(outcomes);
+  io.write(
+    `\nselftest: ${all.length === 0 ? 'PASS' : 'FAIL'}. ${value}.\n${all.map((p) => `  - ${p}\n`).join('')}`,
+  );
+  addToResult(io.resultFile, value, all, { patches: outcomes });
+  return all.length === 0 ? 0 : 1;
+}
+
+/** Installs a worktree's dependencies from the pnpm store, writing the lockfile if needed. */
+function pnpmInstall(dir: string, lockfileChanged: boolean): void {
+  const lockfile = lockfileChanged ? '--no-frozen-lockfile' : '--frozen-lockfile';
+  execFileSync('pnpm', ['install', lockfile, '--prefer-offline', '--silent'], {
+    cwd: dir,
+    stdio: 'ignore',
+  });
+}
+
+// Not import.meta.main: Node versions without it would skip the gate and exit 0, a silent pass.
+const entry = process.argv[1];
+if (entry && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))) {
+  process.exitCode = await selftestGate({
+    root: process.cwd(),
+    env: process.env,
+    resultFile: process.env.GATE_RESULT,
+    write: (text) => process.stdout.write(text),
+    platform: process.platform,
+    install: pnpmInstall,
+  });
+}
