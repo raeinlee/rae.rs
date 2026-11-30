@@ -1,0 +1,8 @@
+{
+  "id": "G-HUMAN",
+  "title": "Human-owned content",
+  "order": 210,
+  "blocking": true,
+  "profiles": ["pr"],
+  "run": ["pnpm exec node gates/scripts/human.ts"]
+}
