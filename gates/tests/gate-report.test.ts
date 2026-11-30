@@ -278,14 +278,69 @@ describe('the scripts, run directly', () => {
       });
       expect(out.status).toBe(0);
       expect(out.stdout).toContain('gate report: skipped, no gate report for "push" events.');
+      const {
+        GITHUB_EVENT_NAME: _n,
+        GITHUB_EVENT_PATH: _p,
+        GITHUB_REPOSITORY: _r,
+        ...rest
+      } = process.env;
       const bare = spawnSync(process.execPath, [script('gate-comment.ts')], {
         cwd,
-        env: { ...process.env, GITHUB_EVENT_NAME: '', GITHUB_EVENT_PATH: '' },
+        env: rest,
         encoding: 'utf8',
       });
       expect(bare.stdout).toContain('no gate report for "" events.');
     } finally {
       rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('renderReport, edge cases', () => {
+  it('leaves out the skipped count when nothing was skipped', () => {
+    const run = withGate(head(), 'G-SELF', { status: 'pass', reason: null });
+    expect(renderReport(input({ head: run }))).toContain('## Gauntlet: PASS (24/24 passed)\n');
+  });
+
+  it('shows a drop against master with a minus sign', () => {
+    const h = withGate(head(), 'G-HTML', {}, { value: 'v', metrics: { pages: 1 } });
+    const b = withGate(base(), 'G-HTML', {}, { value: 'v', metrics: { pages: 3 } });
+    expect(renderReport(input({ head: h, base: b }))).toContain('| v | pages -2 |');
+  });
+
+  it('says visual diffs were not checked when G-VIS wrote no result or gave no reason', () => {
+    const noResult = withGate(head(), 'G-VIS', {}, null);
+    expect(renderReport(input({ head: noResult }))).toContain('**Visual diffs:** not checked\n');
+    const noReason = withGate(head(), 'G-VIS', { status: 'skip', reason: null });
+    expect(renderReport(input({ head: noReason }))).toContain('**Visual diffs:** not checked ()');
+  });
+
+  it('says none when G-VIS lists neither problems nor changed baselines', () => {
+    const run = withGate(head(), 'G-VIS', {}, { value: 'v' });
+    expect(renderReport(input({ head: run }))).toContain('**Visual diffs:** none');
+  });
+
+  it('says the run is unknown when there is no link to it', () => {
+    expect(renderReport(input({ runUrl: null }))).toContain('Run: unknown\n');
+  });
+
+  it('gives a reason for a failed or skipped gate that has none', () => {
+    const run = withGate(head(), 'G-HTML', { status: 'fail', reason: null }, null);
+    const report = renderReport(input({ head: run }));
+    expect(report).toContain('**Failed:** G-HTML HTML validity: no reason given');
+    expect(report).toMatch(/\| G-HTML HTML validity \| \*\*FAIL\*\* \| — \| — \|/);
+  });
+});
+
+describe('loadRun, missing files', () => {
+  it('treats a missing gate report as no result', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gate-report-'));
+    try {
+      cpSync(join(FIXTURES, 'head'), dir, { recursive: true });
+      rmSync(join(dir, 'gates', 'G-COV.json'));
+      expect(loadRun(dir).results['G-COV']).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });

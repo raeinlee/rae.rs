@@ -161,6 +161,10 @@ describe('targetOf', () => {
 
   it('skips an event without the fields it needs', () => {
     expect(targetOf('workflow_run', {})).toContain('no workflow_run');
+    expect(targetOf('workflow_run', null)).toContain('no workflow_run');
+    const bare = { workflow_run: { event: 'pull_request', head_sha: 'a' } };
+    expect(targetOf('workflow_run', bare)).toContain('no pull request');
+    expect(targetOf('check_run', { check_run: {} })).toContain('not a Cloudflare check run');
     expect(targetOf('check_run', { check_run: null })).toContain('no check_run');
   });
 });
@@ -260,6 +264,28 @@ describe('publishReport', () => {
     expect(out.join('')).toContain('no open pull request has sha2');
   });
 
+  it('treats odd replies from GitHub as nothing found', () => {
+    const fake = new FakeGitHub();
+    const gh: Gh = (args) => {
+      const path = args.find((a) => a.startsWith('repos/')) ?? '';
+      if (path.endsWith('/pulls')) return '{}';
+      if (path.includes('/runs?')) return '{}';
+      if (path.endsWith('pulls/7')) return '{}';
+      return fake.gh(args);
+    };
+    const event = { check_run: { app: { slug: CF }, head_sha: 'sha2', pull_requests: [] } };
+    const { io: run, out } = io(fake, 'check_run', event);
+    publishReport({ ...run, gh });
+    expect(out.join('')).toContain('no open pull request has sha2');
+    const withPr = { check_run: { ...event.check_run, pull_requests: [{ number: 7 }] } };
+    const second = io(fake, 'check_run', withPr);
+    publishReport({ ...second.io, gh });
+    expect(second.out.join('')).toContain("the gauntlet hasn't finished on sha2");
+    const third = io(fake, 'workflow_run', gauntletEvent('sha2', 102));
+    publishReport({ ...third.io, gh });
+    expect(third.out.join('')).toContain('sha2 is no longer the head of PR #7');
+  });
+
   it('writes why it skipped an event and changes nothing', () => {
     const fake = new FakeGitHub();
     const { io: run, out } = io(fake, 'workflow_run', gauntletEvent('m', 1, { event: 'push' }));
@@ -303,6 +329,22 @@ describe('findPreview', () => {
       kind: 'url',
       url: 'https://pr-7-site.o.workers.dev/',
     });
+  });
+
+  it("says no link when Cloudflare's comment has none", () => {
+    const fake = new FakeGitHub();
+    expect(findPreview(fake.gh, REPO, 'sha2', comments('Deploying…'))).toEqual({
+      kind: 'missing',
+      detail: "Cloudflare's comment has no link",
+    });
+  });
+
+  it('ignores check runs without an app and comments without an author', () => {
+    const fake = new FakeGitHub();
+    const { app: _, ...noApp } = cfCheck('completed', 'success', 'https://x.workers.dev');
+    fake.checkRuns = [noApp as CheckRun];
+    const ghost = [{ id: 2, user: null, body: 'https://y.workers.dev' }];
+    expect(findPreview(fake.gh, REPO, 'sha2', ghost)).toEqual({ kind: 'not-configured' });
   });
 
   it("ignores links in other people's comments", () => {
