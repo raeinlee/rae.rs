@@ -3,6 +3,10 @@
 The owner's steps after S0.6b merges (whitepaper §6.3, OD-2). They take about ten minutes, all in
 the repository's **Settings** on GitHub. Nothing here can be done from a pull request.
 
+> **Current state (OD-7, `docs/plan.md`):** the repository is private on GitHub's free plan, which
+> has no rulesets or branch protection for private repositories. Do steps 2 and 4 now; steps 1, 3
+> and 5 wait until the repository goes public (see the plan's Backlog).
+
 When you're done, `master` only changes through a pull request that passed the `gauntlet` check,
 history stays linear, nobody can force-push, and changes to owner-controlled files and real
 content need your approval (`CODEOWNERS`).
