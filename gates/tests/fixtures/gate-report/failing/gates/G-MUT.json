@@ -1,0 +1,35 @@
+{
+  "id": "G-MUT",
+  "title": "Mutation testing",
+  "blocking": true,
+  "status": "pass",
+  "reason": null,
+  "durationMs": 1000,
+  "steps": [],
+  "log": "",
+  "result": {
+    "value": "crypto 97.44, chain 100, other 100; 171 mutants, 2 not killed",
+    "metrics": {
+      "mutation.crypto": 97.44,
+      "mutation.chain": 100,
+      "mutation.other": 100
+    },
+    "survivors": [
+      {
+        "file": "src/lib/crypto/pow.ts",
+        "line": 12,
+        "mutator": "EqualityOperator",
+        "replacement": "bits <= target",
+        "status": "Survived"
+      },
+      {
+        "file": "src/lib/crypto/pow.ts",
+        "line": 19,
+        "mutator": "BlockStatement",
+        "replacement": "{}",
+        "status": "NoCoverage"
+      }
+    ],
+    "problems": []
+  }
+}

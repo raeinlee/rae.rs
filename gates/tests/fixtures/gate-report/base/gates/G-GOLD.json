@@ -1,0 +1,24 @@
+{
+  "id": "G-GOLD",
+  "title": "Golden outputs",
+  "blocking": true,
+  "status": "pass",
+  "reason": null,
+  "durationMs": 1000,
+  "steps": [],
+  "log": "",
+  "result": {
+    "value": "5/5 tests passed; no golden snapshot changed",
+    "metrics": {
+      "tests": 5,
+      "passed": 5,
+      "properties": 0,
+      "fewestRuns": null
+    },
+    "problems": [],
+    "snapshots": {
+      "changed": [],
+      "labelled": false
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "id": "G-REDACT",
+  "title": "Redaction",
+  "blocking": true,
+  "status": "pass",
+  "reason": null,
+  "durationMs": 1000,
+  "steps": [],
+  "log": "",
+  "result": {
+    "value": "1 redacted org(s), 2 file(s) in dist/, 0 leaks",
+    "metrics": {
+      "orgs": 1,
+      "files": 2,
+      "leaks": 0
+    },
+    "problems": []
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "id": "G-JS",
+  "title": "JS budgets",
+  "blocking": true,
+  "status": "pass",
+  "reason": null,
+  "durationMs": 1000,
+  "steps": [],
+  "log": "",
+  "result": {
+    "value": "/ 0.00 kB, /404.html 0.00 kB; skipped: posts, work, about, chain, verify, key, search",
+    "metrics": {
+      "pages": 2,
+      "largestBytes": 0
+    },
+    "problems": []
+  }
+}

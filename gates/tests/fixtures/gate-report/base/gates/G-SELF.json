@@ -1,0 +1,15 @@
+{
+  "id": "G-SELF",
+  "title": "Gate self-test",
+  "blocking": true,
+  "status": "skip",
+  "reason": "G-SELF runs nightly and on PRs labelled gate-change (OD-8); run it now with `pnpm gauntlet:selftest`.",
+  "durationMs": 1000,
+  "steps": [],
+  "log": "",
+  "result": {
+    "skipped": "G-SELF runs nightly and on PRs labelled gate-change (OD-8); run it now with `pnpm gauntlet:selftest`.",
+    "value": "skipped",
+    "problems": []
+  }
+}

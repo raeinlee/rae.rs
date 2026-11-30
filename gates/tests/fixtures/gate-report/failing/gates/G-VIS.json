@@ -1,0 +1,23 @@
+{
+  "id": "G-VIS",
+  "title": "Visual regression",
+  "blocking": true,
+  "status": "pass",
+  "reason": null,
+  "durationMs": 1000,
+  "steps": [],
+  "log": "",
+  "result": {
+    "value": "2 page(s), light and dark, 375 and 1280 px, in chromium, firefox, webkit match their baselines",
+    "problems": [],
+    "metrics": {
+      "pages": 2,
+      "screenshots": 24,
+      "newBaselines": 0
+    },
+    "snapshots": {
+      "changed": [],
+      "labelled": false
+    }
+  }
+}

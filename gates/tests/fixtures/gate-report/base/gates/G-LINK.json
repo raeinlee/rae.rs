@@ -1,0 +1,19 @@
+{
+  "id": "G-LINK",
+  "title": "Links",
+  "blocking": true,
+  "status": "pass",
+  "reason": null,
+  "durationMs": 1000,
+  "steps": [],
+  "log": "",
+  "result": {
+    "value": "0 internal link(s) on 2 page(s), 0 broken",
+    "metrics": {
+      "pages": 2,
+      "checked": 0,
+      "broken": 0
+    },
+    "problems": []
+  }
+}

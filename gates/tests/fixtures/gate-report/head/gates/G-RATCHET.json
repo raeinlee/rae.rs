@@ -1,0 +1,14 @@
+{
+  "id": "G-RATCHET",
+  "title": "Ratchet and label rules",
+  "blocking": true,
+  "status": "pass",
+  "reason": null,
+  "durationMs": 1000,
+  "steps": [],
+  "log": "",
+  "result": {
+    "value": "thresholds against master; no scoped label",
+    "problems": []
+  }
+}

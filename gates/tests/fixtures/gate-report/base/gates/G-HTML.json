@@ -1,0 +1,18 @@
+{
+  "id": "G-HTML",
+  "title": "HTML validity",
+  "blocking": true,
+  "status": "pass",
+  "reason": null,
+  "durationMs": 1000,
+  "steps": [],
+  "log": "",
+  "result": {
+    "value": "2 page(s), 0 problems",
+    "metrics": {
+      "pages": 2,
+      "problems": 0
+    },
+    "problems": []
+  }
+}

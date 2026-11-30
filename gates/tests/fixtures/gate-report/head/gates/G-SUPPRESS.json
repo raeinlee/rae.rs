@@ -1,0 +1,19 @@
+{
+  "id": "G-SUPPRESS",
+  "title": "No silent suppressions",
+  "blocking": true,
+  "status": "pass",
+  "reason": null,
+  "durationMs": 1000,
+  "steps": [],
+  "log": "",
+  "result": {
+    "value": "6 suppressions, all with an ADR",
+    "metrics": {
+      "suppressions": 6,
+      "withoutAdr": 0,
+      "files": 151
+    },
+    "problems": []
+  }
+}

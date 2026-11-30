@@ -1,0 +1,11 @@
+{
+  "id": "G-TYPE",
+  "title": "Types",
+  "blocking": true,
+  "status": "pass",
+  "reason": null,
+  "durationMs": 1000,
+  "steps": [],
+  "log": "",
+  "result": null
+}

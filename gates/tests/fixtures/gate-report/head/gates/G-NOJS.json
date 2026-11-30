@@ -1,0 +1,19 @@
+{
+  "id": "G-NOJS",
+  "title": "Works without JS",
+  "blocking": true,
+  "status": "pass",
+  "reason": null,
+  "durationMs": 1000,
+  "steps": [],
+  "log": "",
+  "result": {
+    "value": "2 page(s) without JavaScript in chromium, firefox, webkit",
+    "metrics": {
+      "pages": 2,
+      "engines": 3,
+      "routes": ["/", "/404.html"]
+    },
+    "problems": []
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "G-MUT",
+  "title": "Mutation testing",
+  "blocking": true,
+  "status": "pass",
+  "reason": null,
+  "durationMs": 1000,
+  "steps": [],
+  "log": "",
+  "result": {
+    "value": "crypto 96.15, chain 100, other 100; 171 mutants, 171 reused",
+    "metrics": {
+      "mutation.crypto": 96.15,
+      "mutation.chain": 100,
+      "mutation.other": 100
+    },
+    "survivors": [],
+    "problems": []
+  }
+}

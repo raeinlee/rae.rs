@@ -1,0 +1,27 @@
+{
+  "id": "G-LH",
+  "title": "Lighthouse",
+  "blocking": true,
+  "status": "pass",
+  "reason": null,
+  "durationMs": 1000,
+  "steps": [],
+  "log": "",
+  "result": {
+    "value": "home: performance 100, LCP 602 ms, TBT 0 ms, CLS 0, SEO 100; 404: performance 100, LCP 602 ms, TBT 0 ms, CLS 0, SEO 100; skipped: post, work, chain",
+    "metrics": {
+      "pages": 2,
+      "home.performance": 100,
+      "home.lcp": 602.4168,
+      "home.tbt": 0,
+      "home.cls": 0,
+      "home.seo": 100,
+      "404.performance": 100,
+      "404.lcp": 602.3498,
+      "404.tbt": 0,
+      "404.cls": 0,
+      "404.seo": 100
+    },
+    "problems": []
+  }
+}

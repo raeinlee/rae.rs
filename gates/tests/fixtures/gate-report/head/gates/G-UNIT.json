@@ -1,0 +1,20 @@
+{
+  "id": "G-UNIT",
+  "title": "Unit and property tests",
+  "blocking": true,
+  "status": "pass",
+  "reason": null,
+  "durationMs": 1000,
+  "steps": [],
+  "log": "",
+  "result": {
+    "value": "1098/1098 tests passed; 14 properties, fewest cases 1000",
+    "metrics": {
+      "tests": 1098,
+      "passed": 1098,
+      "properties": 14,
+      "fewestRuns": 1000
+    },
+    "problems": []
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "G-CODESIZE",
+  "title": "Code size",
+  "blocking": true,
+  "status": "pass",
+  "reason": null,
+  "durationMs": 1000,
+  "steps": [],
+  "log": "",
+  "result": {
+    "value": "largest file 71/300 lines, longest function 14/40 lines",
+    "metrics": {
+      "files": 5,
+      "functions": 17,
+      "largestFileLines": 71,
+      "longestFunctionLines": 14
+    },
+    "problems": []
+  }
+}

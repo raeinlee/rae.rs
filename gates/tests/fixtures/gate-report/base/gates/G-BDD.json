@@ -1,0 +1,18 @@
+{
+  "id": "G-BDD",
+  "title": "Acceptance",
+  "blocking": true,
+  "status": "pass",
+  "reason": null,
+  "durationMs": 1000,
+  "steps": [],
+  "log": "",
+  "result": {
+    "value": "3 scenario(s) in chromium, firefox, webkit",
+    "metrics": {
+      "scenarios": 3,
+      "engines": 3
+    },
+    "problems": []
+  }
+}

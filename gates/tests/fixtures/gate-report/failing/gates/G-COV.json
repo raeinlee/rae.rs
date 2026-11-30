@@ -1,0 +1,22 @@
+{
+  "id": "G-COV",
+  "title": "Coverage",
+  "blocking": true,
+  "status": "pass",
+  "reason": null,
+  "durationMs": 1000,
+  "steps": [],
+  "log": "",
+  "result": {
+    "value": "src/lib 100% lines, 100% branches, 100% functions; repo 98.54% lines, 92.72% branches, 98.37% functions",
+    "metrics": {
+      "coverage.lib.lines": 100,
+      "coverage.lib.branches": 100,
+      "coverage.lib.functions": 100,
+      "coverage.repo.lines": 98.54,
+      "coverage.repo.branches": 92.72,
+      "coverage.repo.functions": 98.37
+    },
+    "problems": []
+  }
+}

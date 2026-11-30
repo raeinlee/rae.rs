@@ -1,0 +1,18 @@
+{
+  "id": "G-TRACE",
+  "title": "Traceability",
+  "blocking": true,
+  "status": "pass",
+  "reason": null,
+  "durationMs": 1000,
+  "steps": [],
+  "log": "",
+  "result": {
+    "value": "4/51",
+    "metrics": {
+      "covered": 4,
+      "total": 51
+    },
+    "problems": []
+  }
+}

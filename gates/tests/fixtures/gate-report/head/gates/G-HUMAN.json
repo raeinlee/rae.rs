@@ -1,0 +1,14 @@
+{
+  "id": "G-HUMAN",
+  "title": "Human-owned content",
+  "blocking": true,
+  "status": "pass",
+  "reason": null,
+  "durationMs": 1000,
+  "steps": [],
+  "log": "",
+  "result": {
+    "value": "1 commit checked, 1 agent-signed",
+    "problems": []
+  }
+}

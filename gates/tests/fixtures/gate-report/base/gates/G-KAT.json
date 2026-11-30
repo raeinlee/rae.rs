@@ -1,0 +1,20 @@
+{
+  "id": "G-KAT",
+  "title": "Known-answer tests",
+  "blocking": true,
+  "status": "pass",
+  "reason": null,
+  "durationMs": 1000,
+  "steps": [],
+  "log": "",
+  "result": {
+    "value": "92/92 tests passed",
+    "metrics": {
+      "tests": 92,
+      "passed": 92,
+      "properties": 0,
+      "fewestRuns": null
+    },
+    "problems": []
+  }
+}

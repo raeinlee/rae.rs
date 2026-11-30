@@ -1,0 +1,19 @@
+{
+  "id": "G-DEPS",
+  "title": "Dependencies",
+  "blocking": true,
+  "status": "pass",
+  "reason": null,
+  "durationMs": 1000,
+  "steps": [],
+  "log": "",
+  "result": {
+    "value": "0 shipped package(s), 0 high or critical advisories, 754 tool package(s) reported",
+    "metrics": {
+      "shipped": 0,
+      "tools": 754,
+      "advisories": 0
+    },
+    "problems": []
+  }
+}

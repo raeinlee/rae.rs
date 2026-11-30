@@ -1,0 +1,19 @@
+{
+  "id": "G-A11Y",
+  "title": "Accessibility",
+  "blocking": true,
+  "status": "pass",
+  "reason": null,
+  "durationMs": 1000,
+  "steps": [],
+  "log": "",
+  "result": {
+    "value": "0 axe violations on 2 page(s), light and dark, 375 and 1280 px, in chromium, firefox, webkit",
+    "problems": [],
+    "metrics": {
+      "pages": 2,
+      "checks": 24,
+      "violations": 0
+    }
+  }
+}

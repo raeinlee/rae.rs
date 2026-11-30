@@ -1,0 +1,206 @@
+{
+  "profile": "pr",
+  "status": "fail",
+  "counts": {
+    "pass": 22,
+    "fail": 1,
+    "skip": 1
+  },
+  "wallMs": 150000,
+  "jobs": 4,
+  "gates": [
+    {
+      "id": "G-TYPE",
+      "title": "Types",
+      "blocking": true,
+      "status": "pass",
+      "reason": null,
+      "durationMs": 1000
+    },
+    {
+      "id": "G-LINT",
+      "title": "Lint and format",
+      "blocking": true,
+      "status": "pass",
+      "reason": null,
+      "durationMs": 1000
+    },
+    {
+      "id": "G-CODESIZE",
+      "title": "Code size",
+      "blocking": true,
+      "status": "pass",
+      "reason": null,
+      "durationMs": 1000
+    },
+    {
+      "id": "G-SUPPRESS",
+      "title": "No silent suppressions",
+      "blocking": true,
+      "status": "pass",
+      "reason": null,
+      "durationMs": 1000
+    },
+    {
+      "id": "G-UNIT",
+      "title": "Unit and property tests",
+      "blocking": true,
+      "status": "fail",
+      "reason": "pnpm exec node gates/scripts/vitest-gate.ts unit exited with 1",
+      "durationMs": 1000
+    },
+    {
+      "id": "G-KAT",
+      "title": "Known-answer tests",
+      "blocking": true,
+      "status": "pass",
+      "reason": null,
+      "durationMs": 1000
+    },
+    {
+      "id": "G-COV",
+      "title": "Coverage",
+      "blocking": true,
+      "status": "pass",
+      "reason": null,
+      "durationMs": 1000
+    },
+    {
+      "id": "G-MUT",
+      "title": "Mutation testing",
+      "blocking": true,
+      "status": "pass",
+      "reason": null,
+      "durationMs": 1000
+    },
+    {
+      "id": "G-GOLD",
+      "title": "Golden outputs",
+      "blocking": true,
+      "status": "pass",
+      "reason": null,
+      "durationMs": 1000
+    },
+    {
+      "id": "G-BDD",
+      "title": "Acceptance",
+      "blocking": true,
+      "status": "pass",
+      "reason": null,
+      "durationMs": 1000
+    },
+    {
+      "id": "G-TRACE",
+      "title": "Traceability",
+      "blocking": true,
+      "status": "pass",
+      "reason": null,
+      "durationMs": 1000
+    },
+    {
+      "id": "G-A11Y",
+      "title": "Accessibility",
+      "blocking": true,
+      "status": "pass",
+      "reason": null,
+      "durationMs": 1000
+    },
+    {
+      "id": "G-VIS",
+      "title": "Visual regression",
+      "blocking": true,
+      "status": "pass",
+      "reason": null,
+      "durationMs": 1000
+    },
+    {
+      "id": "G-LH",
+      "title": "Lighthouse",
+      "blocking": true,
+      "status": "pass",
+      "reason": null,
+      "durationMs": 1000
+    },
+    {
+      "id": "G-JS",
+      "title": "JS budgets",
+      "blocking": true,
+      "status": "pass",
+      "reason": null,
+      "durationMs": 1000
+    },
+    {
+      "id": "G-HTML",
+      "title": "HTML validity",
+      "blocking": true,
+      "status": "pass",
+      "reason": null,
+      "durationMs": 1000
+    },
+    {
+      "id": "G-LINK",
+      "title": "Links",
+      "blocking": true,
+      "status": "pass",
+      "reason": null,
+      "durationMs": 1000
+    },
+    {
+      "id": "G-NOJS",
+      "title": "Works without JS",
+      "blocking": true,
+      "status": "pass",
+      "reason": null,
+      "durationMs": 1000
+    },
+    {
+      "id": "G-HUMAN",
+      "title": "Human-owned content",
+      "blocking": true,
+      "status": "pass",
+      "reason": null,
+      "durationMs": 1000
+    },
+    {
+      "id": "G-REDACT",
+      "title": "Redaction",
+      "blocking": true,
+      "status": "pass",
+      "reason": null,
+      "durationMs": 1000
+    },
+    {
+      "id": "G-DEPS",
+      "title": "Dependencies",
+      "blocking": true,
+      "status": "pass",
+      "reason": null,
+      "durationMs": 1000
+    },
+    {
+      "id": "G-SECRETS",
+      "title": "Secrets",
+      "blocking": true,
+      "status": "pass",
+      "reason": null,
+      "durationMs": 1000
+    },
+    {
+      "id": "G-RATCHET",
+      "title": "Ratchet and label rules",
+      "blocking": true,
+      "status": "pass",
+      "reason": null,
+      "durationMs": 1000
+    },
+    {
+      "id": "G-SELF",
+      "title": "Gate self-test",
+      "blocking": true,
+      "status": "skip",
+      "reason": "G-SELF runs nightly and on PRs labelled gate-change (OD-8); run it now with `pnpm gauntlet:selftest`.",
+      "durationMs": 1000
+    }
+  ],
+  "shared": []
+}
