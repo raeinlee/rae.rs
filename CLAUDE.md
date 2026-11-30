@@ -30,6 +30,8 @@ behavior and evidence, not implementation.
 
 ## Finishing a turn
 
+Never run G-SELF unless the owner asks; it runs nightly and on gate-change PRs (OD-8). This makes the rule apply to any agent, not just my sessions.
+
 A Stop hook runs before you can finish (whitepaper §6.7). It:
 
 1. refuses if any owner-controlled file that exists on `master` was changed on this branch;
@@ -45,7 +47,7 @@ the tests relevant to your change. Before opening a PR, run the full `gauntlet` 
 `docs/requirements.yml`, `ledger/key.json`, and `features/`.
 
 You may create these on a branch (M0 builds the gates this way). Once a file is on `master`,
-it is locked: a hook blocks edits, and CODEOWNERS blocks merges. Don't try another route
+it is locked: a hook blocks edits, and the owner reviews every merge (CODEOWNERS will enforce it once the repository is public, OD-7). Don't try another route
 (Bash, scripts, renames, deleting and recreating). If a locked file should change, say what
 and why in the PR description; the owner opens a `gate-change` or `spec-change` PR.
 
@@ -89,4 +91,6 @@ pnpm gauntlet         # every gate, in CI order
 pnpm chain:mint <slug>
 pnpm chain:amend <slug> --note "<reason>"
 pnpm chain:verify
+pnpm gauntlet:nightly  # full mutation run + G-SELF (what CI runs nightly)
+pnpm gauntlet:selftest # G-SELF alone; only when the owner asks
 ```
