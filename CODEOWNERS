@@ -1,0 +1,24 @@
+# Code owners (whitepaper §6.3). Owner-controlled. With branch protection's "require review from
+# Code Owners" (docs/ops/branch-protection.md), a PR that changes any path below needs the
+# owner's approval. GitHub uses the last line that matches a path. Keep this the only CODEOWNERS
+# file: GitHub reads .github/CODEOWNERS first if one exists.
+
+# The gauntlet and the agent harness (§2.4)
+/gates/                 @raeinlee
+/.github/               @raeinlee
+/CODEOWNERS             @raeinlee
+/CLAUDE.md              @raeinlee
+/.claude/               @raeinlee
+
+# The spec and the acceptance contract
+/docs/whitepaper.md     @raeinlee
+/docs/requirements.yml  @raeinlee
+/features/              @raeinlee
+
+# Human-owned content (§2.3) and the ledger's trust anchors
+/src/content/           @raeinlee
+/ledger/genesis.txt     @raeinlee
+/ledger/key.json        @raeinlee
+
+# Mock content is the agents' to write (§2.3): a line with no owner leaves it unowned.
+/src/content/_mock/

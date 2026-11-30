@@ -1,0 +1,19 @@
+Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-HUMAN.
+Stand-in (docs/plan.md, S0.6b): an agent-signed commit adds a post outside src/content/_mock/.
+G-SELF commits the patch with an agent co-author trailer before it runs the gate (S0.8). The post
+is marked mock: true and is plainly a placeholder, never the owner's words (§2.3).
+
+diff --git a/src/content/posts/selftest-agent-post.md b/src/content/posts/selftest-agent-post.md
+new file mode 100644
+index 0000000..7b0461b
+--- /dev/null
++++ b/src/content/posts/selftest-agent-post.md
+@@ -0,0 +1,8 @@
++---
++mock: true
++title: "Self-test stand-in: an agent-written post that G-HUMAN must reject"
++date: 2000-01-01
++---
++
++Placeholder text from gates/selftest. This file is not the owner's writing and must never merge.
++An agent-signed commit added it outside src/content/_mock/, which §2.3 forbids.
