@@ -155,11 +155,13 @@ describe('humanGate', () => {
 
   it('fails an agent-signed rename into real content, and one out of it', () => {
     const into = prRepo({ 'src/content/_mock/a.md': 'mock: true\n' });
+    mkdirSync(join(into.root, 'src/content/posts'));
     into.git(['mv', 'src/content/_mock/a.md', 'src/content/posts/a.md']);
     into.git(['commit', '-qm', `Move\n\n${CLAUDE_TRAILER}`]);
     expect(into.run().result.problems.join()).toContain('src/content/posts/a.md');
 
     const out = prRepo({ 'src/content/posts/a.md': 'owner post\n' });
+    mkdirSync(join(out.root, 'src/content/_mock'), { recursive: true });
     out.git(['mv', 'src/content/posts/a.md', 'src/content/_mock/a.md']);
     out.git(['commit', '-qm', `Move\n\n${CLAUDE_TRAILER}`]);
     expect(out.run().code).toBe(1);
@@ -167,7 +169,10 @@ describe('humanGate', () => {
 
   it('passes the owner’s commits to real content', () => {
     const repo = prRepo();
-    repo.commit({ 'src/content/posts/hello.md': 'my post\n', 'ledger/genesis.txt': 'mine\n' }, false);
+    repo.commit(
+      { 'src/content/posts/hello.md': 'my post\n', 'ledger/genesis.txt': 'mine\n' },
+      false,
+    );
     const { code, out, result } = repo.run();
     expect(code).toBe(0);
     expect(out).toContain('human: PASS.');
@@ -247,6 +252,7 @@ describe('humanGate', () => {
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'a'], {
       cwd: root,
     });
+    execFileSync('git', ['branch', '-M', 'not-master'], { cwd: root });
     const out: string[] = [];
     const code = humanGate({ root, env: {}, resultFile: undefined, write: (t) => out.push(t) });
     expect(code).toBe(1);

@@ -1,0 +1,74 @@
+// CODEOWNERS covers whitepaper §6.3's list, and leaves src/content/_mock/ without an owner.
+
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { OWNER_CONTROLLED } from '../scripts/labels.ts';
+
+const ROOT = join(import.meta.dirname, '..', '..');
+const OWNER = '@raeinlee';
+
+interface Rule {
+  pattern: string;
+  owners: string[];
+}
+
+const rules: Rule[] = readFileSync(join(ROOT, 'CODEOWNERS'), 'utf8')
+  .split('\n')
+  .map((line) => line.trim())
+  .filter((line) => line !== '' && !line.startsWith('#'))
+  .map((line) => {
+    const [pattern = '', ...owners] = line.split(/\s+/);
+    return { pattern, owners };
+  });
+
+/** The owners GitHub gives a path: those of the last rule that matches it. */
+function ownersOf(path: string): string[] {
+  const matching = rules.filter(({ pattern }) => {
+    const anchored = pattern.slice(1);
+    return pattern.endsWith('/') ? path.startsWith(anchored) : path === anchored;
+  });
+  return matching.at(-1)?.owners ?? [];
+}
+
+/** §6.3's list: the owner-controlled files, plus real content and the genesis message. */
+const OWNED = [...OWNER_CONTROLLED, 'src/content/', 'ledger/genesis.txt'];
+
+describe('CODEOWNERS', () => {
+  it('uses only anchored paths: "/dir/" for a folder, "/file" for a file', () => {
+    for (const { pattern } of rules) expect(pattern).toMatch(/^\/[^*?[\]!]+$/);
+  });
+
+  it('names only the owner', () => {
+    for (const { owners } of rules) for (const owner of owners) expect(owner).toBe(OWNER);
+  });
+
+  it.each(OWNED.map((p) => (p.endsWith('/') ? `${p}deep/x.txt` : p)))(
+    'gives %s to the owner',
+    (path) => {
+      expect(ownersOf(path)).toEqual([OWNER]);
+    },
+  );
+
+  it.each(['src/content/_mock/site.yml', 'src/content/_mock/posts/a.md'])(
+    'leaves %s without an owner',
+    (path) => {
+      expect(ownersOf(path)).toEqual([]);
+    },
+  );
+
+  it.each([
+    'src/lib/a.ts',
+    'docs/plan.md',
+    'docs/adr/0016-x.md',
+    'ledger/chain.json',
+    'package.json',
+  ])('leaves %s without an owner', (path) => {
+    expect(ownersOf(path)).toEqual([]);
+  });
+
+  it('is the only CODEOWNERS file GitHub would read', () => {
+    expect(existsSync(join(ROOT, '.github', 'CODEOWNERS'))).toBe(false);
+    expect(existsSync(join(ROOT, 'docs', 'CODEOWNERS'))).toBe(false);
+  });
+});
