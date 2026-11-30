@@ -53,11 +53,13 @@ describe('renderReport', () => {
     expect(renderReport(input()).startsWith(`${MARKER}\n`)).toBe(true);
   });
 
-  it('counts every gate manifest in gates/gauntlet/', () => {
+  // ADR-0020: the sample run is a fixed snapshot, so adding a gate must not break this test.
+  it('has a manifest in gates/gauntlet/ for every gate in the sample run', () => {
     const manifests = loadManifests(join(ROOT, 'gates', 'gauntlet'));
-    const ids = head().summary?.gates.map((g) => g.id);
-    expect(ids).toEqual(manifests.map((m: { id: string }) => m.id));
-    expect(renderReport(input())).toContain(`(23/${manifests.length} passed, 1 skipped)`);
+    const known = new Set(manifests.map((m: { id: string }) => m.id));
+    const ids = head().summary?.gates.map((g) => g.id) ?? [];
+    expect(ids.length).toBeGreaterThan(0);
+    expect(ids.filter((id) => !known.has(id))).toEqual([]);
   });
 
   it('shows FAIL, the failing gate by name and the run link when a gate fails', () => {
