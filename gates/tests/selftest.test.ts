@@ -1,5 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -7,6 +14,7 @@ import {
   judgePatch,
   parsePatchName,
   planProblems,
+  pnpmInstall,
   type SelftestIo,
   selftestGate,
   skipReason,
@@ -81,25 +89,13 @@ describe('planProblems', () => {
 });
 
 describe('skipReason', () => {
-  it('always runs on the nightly profile', () => {
-    expect(skipReason('nightly', [], [])).toBeNull();
+  it('runs on the nightly profile', () => {
+    expect(skipReason('nightly')).toBeNull();
   });
 
-  it('runs on a gate-change PR', () => {
-    expect(skipReason('pr', ['gate-change'], ['src/pages/index.astro'])).toBeNull();
-  });
-
-  it('runs when anything under gates/ changed', () => {
-    expect(skipReason('pr', [], ['docs/plan.md', 'gates/thresholds.json'])).toBeNull();
-  });
-
-  it('runs when there is no base to compare with', () => {
-    expect(skipReason('pr', [], null)).toBeNull();
-  });
-
-  it('skips other PRs, and says why', () => {
-    expect(skipReason('pr', ['spec-change'], ['features/home.feature', 'gatesx/a'])).toBe(
-      'no gate-change label and no change under gates/; G-SELF runs nightly and on PRs that change the gates.',
+  it.each(['pr', 'weekly'])('skips on the %s profile, and says how to run it (OD-8)', (profile) => {
+    expect(skipReason(profile)).toBe(
+      'G-SELF runs nightly only (OD-8); run it now with `pnpm gauntlet:selftest`.',
     );
   });
 });
@@ -161,6 +157,7 @@ for (const id of only) {
     ci: process.env.GITHUB_ACTIONS ?? null,
     profile,
   });
+  if (existsSync('no-report-' + id)) continue;
   const status = existsSync('bad-' + id) ? 'fail' : 'pass';
   writeFileSync('reports/gates/' + id + '.json', JSON.stringify({ id, status, reason }));
 }
@@ -398,17 +395,115 @@ describe('selftestGate', () => {
     ]);
   });
 
-  it('reports skipped on a PR that neither carries gate-change nor changes gates/', async () => {
+  it('reports skipped on the pr profile, even on a gate-change PR that changes gates/ (OD-8)', async () => {
     const root = repo({
       'gates/gauntlet/G-A.json': manifest('G-A'),
       'gates/selftest/G-A--adds-bad-a.patch': addsBadFile('G-A'),
     });
-    execFileSync('git', ['checkout', '-q', '-b', 'feature'], { cwd: root });
-    mkdirSync(join(root, 'src'));
-    writeFileSync(join(root, 'src/page.txt'), 'hello\n');
-    const { code, result } = await run(root, { env: { GAUNTLET_PROFILE: 'pr' } });
+    writeFileSync(join(root, 'gates/gauntlet/G-B.json'), manifest('G-B'));
+    const eventPath = join(root, 'event.json');
+    writeFileSync(
+      eventPath,
+      JSON.stringify({ pull_request: { labels: [{ name: 'gate-change' }] } }),
+    );
+    const { code, result, installs } = await run(root, {
+      env: { GAUNTLET_PROFILE: 'pr', GITHUB_EVENT_PATH: eventPath },
+    });
     expect(code).toBe(0);
-    expect(result.skipped).toMatch(/^no gate-change label and no change under gates\//);
+    expect(result.skipped).toBe(
+      'G-SELF runs nightly only (OD-8); run it now with `pnpm gauntlet:selftest`.',
+    );
+    expect(installs).toEqual([]);
     expect(worktrees(root)).toHaveLength(1);
+  });
+
+  it('shares tool downloads, copies incremental state, and says uncommitted changes are left out', async () => {
+    const root = repo({
+      'gates/gauntlet/G-A.json': manifest('G-A'),
+      'gates/selftest/G-A--adds-bad-a.patch': addsBadFile('G-A'),
+    });
+    mkdirSync(join(root, '.cache/tools'), { recursive: true });
+    mkdirSync(join(root, '.cache/state'), { recursive: true });
+    writeFileSync(join(root, '.cache/state/stryker.json'), '{}');
+    writeFileSync(join(root, 'uncommitted.txt'), 'draft\n');
+    const seen: string[] = [];
+    const { code, out } = await run(root, {
+      install: (dir) => {
+        seen.push(
+          lstatSync(join(dir, '.cache/tools')).isSymbolicLink() ? 'tools linked' : 'tools missing',
+        );
+        seen.push(
+          existsSync(join(dir, '.cache/state/stryker.json')) ? 'state copied' : 'state missing',
+        );
+      },
+    });
+    expect(code).toBe(0);
+    expect(seen).toEqual(['tools linked', 'state copied', 'tools linked', 'state copied']);
+    expect(out).toContain('note: uncommitted changes are not part of the worktrees.');
+  });
+
+  it('reports a patch as broken when a gate it names writes no report', async () => {
+    const root = repo({
+      'gates/gauntlet/G-A.json': manifest('G-A'),
+      'gates/selftest/G-A--silences-a.patch': addsBadFile('G-A').replace(
+        /bad-G-A/g,
+        'no-report-G-A',
+      ),
+    });
+    const { code, result } = await run(root);
+    expect(code).toBe(1);
+    expect(result.problems).toEqual(['G-A--silences-a.patch: broken. G-A wrote no report.']);
+  });
+
+  it('fails, naming every gate, when gates/selftest/ does not exist', async () => {
+    const root = repo({ 'gates/gauntlet/G-A.json': manifest('G-A') });
+    const { code, result } = await run(root);
+    expect(code).toBe(1);
+    expect(result.problems).toEqual([
+      'G-A has no self-test patch in gates/selftest/, so nothing proves it can fail.',
+    ]);
+  });
+
+  it('skips when no profile is set, as on the pr profile', async () => {
+    const root = repo({ 'gates/gauntlet/G-A.json': manifest('G-A') });
+    const { code, result } = await run(root, { env: { GAUNTLET_PROFILE: undefined } });
+    expect(code).toBe(0);
+    expect(result.skipped).toMatch(/^G-SELF runs nightly only/);
+  });
+
+  it('names the patch when preparing it throws something that is not an Error', async () => {
+    const root = repo({
+      'gates/gauntlet/G-A.json': manifest('G-A'),
+      'gates/selftest/G-A--new-dependency.patch': PACKAGE_PATCH,
+    });
+    const { result } = await run(root, {
+      install: (_dir, lockfileChanged) => {
+        if (lockfileChanged) throw 'exit code 1';
+      },
+    });
+    expect(result.problems).toEqual([
+      'G-A--new-dependency.patch: broken. Preparing it failed: exit code 1',
+    ]);
+  });
+});
+
+describe('pnpmInstall', () => {
+  const project = (pkg: object) => {
+    const dir = mkdtempSync(join(tmpdir(), 'g-self-install-'));
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'x', private: true, ...pkg }));
+    return dir;
+  };
+
+  it('installs from the lockfile, and refuses one that does not match package.json', () => {
+    expect(() => pnpmInstall(project({}), false)).not.toThrow();
+    expect(() =>
+      pnpmInstall(project({ dependencies: { 'no-such-package-x': '1.0.0' } }), false),
+    ).toThrow();
+  });
+
+  it('writes the lockfile when the patch changed package.json', () => {
+    const dir = project({});
+    pnpmInstall(dir, true);
+    expect(existsSync(join(dir, 'pnpm-lock.yaml'))).toBe(true);
   });
 });

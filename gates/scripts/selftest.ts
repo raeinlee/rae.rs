@@ -17,8 +17,8 @@
 // neither the PR's event file nor the job summary, so they judge the patch alone and leave the
 // PR's page alone. Their output goes to reports/selftest/<patch>.log.
 //
-// On the pr profile G-SELF runs only on a PR labelled gate-change or one that changes gates/;
-// other PRs report it skipped. The nightly profile always runs it.
+// G-SELF runs on the nightly profile only (OD-8): every other profile, the pr profile of every
+// local run and every PR included, reports it skipped. `pnpm gauntlet:selftest` runs it on demand.
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
@@ -39,8 +39,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadManifests } from '../run.mjs';
-import { addToResult, baseCommit, changedPaths, type GateIo, git } from './labels.ts';
-import { readPullRequest } from './snapshots.ts';
+import { addToResult, type GateIo, git } from './labels.ts';
 
 export const SELFTEST_DIR = 'gates/selftest';
 export const MANIFESTS_DIR = 'gates/gauntlet';
@@ -91,8 +90,8 @@ export function planProblems(
       patch === null
         ? `${file} is not named <gates>--<what>.patch (ADR-0002 §4).`
         : patchIssue(patch, known);
-    if (issue === null && patch !== null) patches.push(patch);
-    else if (issue !== null) problems.push(issue);
+    if (patch !== null && issue === null) patches.push(patch);
+    problems.push(...(issue === null ? [] : [issue]));
   }
   const covered = new Set(patches.flatMap((p) => p.gates));
   const bare = [...known].filter((id) => id !== 'G-SELF' && !covered.has(id)).sort();
@@ -110,15 +109,10 @@ function patchIssue(patch: Patch, known: Set<string>): string | null {
   return `${patch.file} names ${unknown}, which has no manifest in ${MANIFESTS_DIR}/.`;
 }
 
-/** Why G-SELF need not run, or null when it must. No base to compare with means it must. */
-export function skipReason(
-  profile: string,
-  labels: string[],
-  paths: string[] | null,
-): string | null {
-  if (profile === 'nightly' || labels.includes('gate-change') || paths === null) return null;
-  if (paths.some((p) => p.startsWith('gates/'))) return null;
-  return 'no gate-change label and no change under gates/; G-SELF runs nightly and on PRs that change the gates.';
+/** Why G-SELF does not run on this profile; null on the nightly profile, where it runs (OD-8). */
+export function skipReason(profile: string): string | null {
+  if (profile === 'nightly') return null;
+  return 'G-SELF runs nightly only (OD-8); run it now with `pnpm gauntlet:selftest`.';
 }
 
 export type Status = 'pass' | 'fail' | 'skip';
@@ -225,7 +219,7 @@ function runGates(
     const file = join(dir, 'reports', 'gates', `${id}.json`);
     if (!existsSync(file)) continue;
     const report = JSON.parse(readFileSync(file, 'utf8'));
-    runs[id] = { status: report.status, reason: report.reason ?? null };
+    runs[id] = { status: report.status, reason: report.reason };
   }
   return runs;
 }
@@ -234,7 +228,7 @@ function runGates(
 function applyPatch(dir: string, patchFile: string): string | null {
   const applied = spawnSync('git', ['apply', '--index', patchFile], { cwd: dir, encoding: 'utf8' });
   if (applied.status === 0) return null;
-  return applied.stderr.trim().replace(/\s+/g, ' ') || 'git apply failed.';
+  return applied.stderr.trim().replace(/\s+/g, ' ');
 }
 
 function commitPatch(dir: string, patch: Patch): void {
@@ -268,7 +262,7 @@ function provePatch(ctx: Context, patch: Patch): Outcome {
         detail: `It no longer applies: ${error}`,
         gates: [],
       };
-    const staged = git(dir, ['diff', '--cached', '--name-only']) ?? '';
+    const staged = gitOut(dir, ['diff', '--cached', '--name-only']);
     io.install(dir, staged.split('\n').includes('package.json'));
     commitPatch(dir, patch);
     return judgePatch(patch, runGates(dir, patch.gates, ctx.env, log));
@@ -341,6 +335,10 @@ function proveAll(ctx: Context, patches: Patch[]): { outcomes: Outcome[]; proble
   return { outcomes, problems };
 }
 
+/** Runs git and returns what it printed; throws if git fails. */
+const gitOut = (cwd: string, args: string[]) =>
+  execFileSync('git', args, { cwd, encoding: 'utf8' });
+
 function patchFiles(root: string): string[] {
   const dir = join(root, SELFTEST_DIR);
   return existsSync(dir) ? readdirSync(dir) : [];
@@ -348,14 +346,7 @@ function patchFiles(root: string): string[] {
 
 /** Runs G-SELF. Returns the exit code: 0 pass, 1 fail. */
 export async function selftestGate(io: SelftestIo): Promise<number> {
-  const profile = io.env.GAUNTLET_PROFILE ?? 'pr';
-  const pr = readPullRequest(io.env.GITHUB_EVENT_PATH);
-  const base = baseCommit(io.root, pr?.baseSha ?? null);
-  const skipped = skipReason(
-    profile,
-    pr?.labels ?? [],
-    base === null ? null : changedPaths(io.root, base),
-  );
+  const skipped = skipReason(io.env.GAUNTLET_PROFILE ?? 'pr');
   if (skipped !== null) {
     io.write(`\nselftest: SKIP. ${skipped}\n`);
     addToResult(io.resultFile, 'skipped', [], { skipped });
@@ -369,8 +360,8 @@ export async function selftestGate(io: SelftestIo): Promise<number> {
   const logDir = join(io.root, LOG_DIR);
   rmSync(logDir, { recursive: true, force: true });
   mkdirSync(logDir, { recursive: true });
-  const dirty = git(io.root, ['status', '--porcelain', '--', '.', ':!reports']) ?? '';
-  const head = git(io.root, ['rev-parse', '--short', 'HEAD'])?.trim() ?? 'HEAD';
+  const dirty = gitOut(io.root, ['status', '--porcelain', '--', '.', ':!reports']);
+  const head = gitOut(io.root, ['rev-parse', '--short', 'HEAD']).trim();
   io.write(`\nselftest: proving ${plan.patches.length} patches against ${head}.\n`);
   if (dirty.trim() !== '') io.write('  note: uncommitted changes are not part of the worktrees.\n');
   const ctx: Context = {
@@ -391,7 +382,7 @@ export async function selftestGate(io: SelftestIo): Promise<number> {
 }
 
 /** Installs a worktree's dependencies from the pnpm store, writing the lockfile if needed. */
-function pnpmInstall(dir: string, lockfileChanged: boolean): void {
+export function pnpmInstall(dir: string, lockfileChanged: boolean): void {
   const lockfile = lockfileChanged ? '--no-frozen-lockfile' : '--frozen-lockfile';
   execFileSync('pnpm', ['install', lockfile, '--prefer-offline', '--silent'], {
     cwd: dir,
@@ -406,7 +397,7 @@ if (entry && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url)
     root: process.cwd(),
     env: process.env,
     resultFile: process.env.GATE_RESULT,
-    write: (text) => process.stdout.write(text),
+    write: process.stdout.write.bind(process.stdout),
     platform: process.platform,
     install: pnpmInstall,
   });

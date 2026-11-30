@@ -22,7 +22,8 @@
     "test:mut": "stryker run gates/stryker.config.json",
     "test:bdd": "pnpm build && bddgen && PLAYWRIGHT_BROWSERS_PATH=.cache/tools/ms-playwright playwright test --project=\"bdd-*\"",
     "gauntlet": "node gates/run.mjs",
-    "gauntlet:nightly": "node gates/run.mjs --profile nightly"
+    "gauntlet:nightly": "node gates/run.mjs --profile nightly",
+    "gauntlet:selftest": "node gates/run.mjs --profile nightly --only G-SELF"
   },
   "dependencies": {
     "@noble/curves": "2.4.0",

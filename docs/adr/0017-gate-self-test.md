@@ -15,10 +15,13 @@ that changes `package.json` is installed, or how the weekly external-link report
 
 ## Decision
 
-1. **When.** On the `pr` profile, G-SELF runs when the PR carries `gate-change` or changes a path
-   under `gates/` (compared with the PR's base, or locally with where the branch left `master`).
-   Other PRs report it skipped, with the reason. Without a base to compare with, it runs. The
-   `nightly` profile always runs it.
+1. **When: nightly only (OD-8).** The owner ruled out running all patches on PRs or locally: a
+   full run costs about 7 minutes locally and 9 in CI. On the `pr` profile, every local run and
+   every PR included, G-SELF reports skipped, with how to run it. The `nightly` profile always
+   runs it, and `pnpm gauntlet:selftest` (`node gates/run.mjs --profile nightly --only G-SELF`)
+   runs it on demand. Each slice still proves its own new patch once, with one `--only` run
+   (`docs/plan.md`). This is less than §6.1 asks ("every `gate-change` PR"): a weakened gate is
+   caught the next night, not on its PR.
 2. **What counts as a patch.** Every file in `gates/selftest/` must be named
    `<gates>--<what>.patch` (ADR-0002 §4). A gate in `gates/gauntlet/` other than G-SELF with no
    patch fails G-SELF, naming the gate. So does a patch naming an unknown gate, or G-SELF itself.
@@ -44,8 +47,8 @@ that changes `package.json` is installed, or how the weekly external-link report
    skipped locally, visibly, and fails G-SELF in CI.
 8. **What it proves.** The worktrees are HEAD. Uncommitted changes are left out, and G-SELF says
    so.
-9. **G-SELF is `exclusive`.** It runs first and alone in the gauntlet, so its inner runs never
-   compete with the outer gates for ports or the build directory.
+9. **G-SELF is `exclusive`.** It runs first and alone, so its inner runs never compete with
+   other gates for ports or the build directory. On the `pr` profile it skips at once.
 10. **Nightly workflow.** `.github/workflows/nightly.yml` runs `node gates/run.mjs --profile
     nightly` (the same command as `pnpm gauntlet:nightly`; ADR-0002 §5) every night at 03:17 UTC,
     and the external-link report every Monday at 04:41 UTC. The link job never fails: it writes
@@ -53,8 +56,10 @@ that changes `package.json` is installed, or how the weekly external-link report
 
 ## Consequences
 
-- G-SELF on a `gate-change` PR, and nightly, costs about one extra gauntlet (the control run)
-  plus each patch's gates: around 10 minutes in CI. Other PRs pay nothing.
+- PRs and local gauntlets pay nothing for G-SELF. The nightly run pays about 10 minutes in CI:
+  the control run plus each patch's gates.
+- A gate weakened on a PR is caught the following night, not before merge. The owner reads the
+  nightly result.
 - A patch whose gate fails for a reason unrelated to the patch still counts as caught, as long as
   the control run passed. The control run rules out the commonest case: a gate that was already
   failing.
