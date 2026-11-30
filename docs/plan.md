@@ -36,8 +36,8 @@ The owner approved OD-1 to OD-6 after the M0 plan audit, and whitepaper v0.6 ado
 | S0.5c Supply chain | `m0/s0.5c-supply-chain` | G-SECRETS, G-DEPS | done (PR #12) |
 | S0.6a Ratchet and label rules | `m0/s0.6a-ratchet` | G-RATCHET | done (PR #16) |
 | S0.6b Ownership and human content | `m0/s0.6b-ownership` | G-HUMAN | done (PR #20) |
-| S0.8 Gate self-tests and schedules | `m0/s0.8-selftest` | G-SELF | in review (PR #22) |
-| S0.7 Gate report | `m0/s0.7-gate-report` | none | planned |
+| S0.8 Gate self-tests and schedules | `m0/s0.8-selftest` | G-SELF | done (PR #22) |
+| S0.7 Gate report | `m0/s0.7-gate-report` | none | in review (PR #24) |
 | S0.9a Hosting and security headers | `m0/s0.9a-hosting` | G-HEADERS | planned |
 | S0.9b Reproducible build | `m0/s0.9b-repro` | G-REPRO | planned |
 | S0.10 Agent harness guidance | `m0/s0.10-harness-guidance` | none | planned |
