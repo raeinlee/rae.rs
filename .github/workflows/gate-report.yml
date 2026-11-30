@@ -1,0 +1,56 @@
+# The gate report (whitepaper §6.5; S0.7; ADR-0018). Owner-controlled.
+#
+# Posts one comment on each PR with the gauntlet's results, and keeps it up to date:
+# - when the `gauntlet` workflow finishes on the PR;
+# - when Cloudflare's build check on the PR's commit completes, to add the preview link.
+# gates/scripts/gate-comment.ts finds the PR, reads the run's gauntlet-reports artifact and
+# master's latest, and creates or updates the comment.
+#
+# This is the only workflow allowed to write to PRs. Both events run this file as it is on
+# master, never the PR's version, and it never checks out or runs the PR's code: the PR's
+# reports are read as data.
+name: gate report
+
+on:
+  workflow_run:
+    workflows: [gauntlet]
+    types: [completed]
+  check_run:
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read # list gauntlet runs and download their reports
+  checks: read # Cloudflare's check run, for the preview link
+  pull-requests: write # the comment
+
+concurrency:
+  # One report at a time per commit: the gauntlet's event and Cloudflare's each post the full
+  # report, so when GitHub drops a waiting one for a newer one, nothing is lost. A report for a
+  # commit that is no longer the PR's head is skipped by the script.
+  group: gate-report-${{ github.event.workflow_run.head_sha || github.event.check_run.head_sha || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  comment:
+    name: gate report
+    # Check runs from every app arrive here; only Cloudflare's matter.
+    if: github.event_name == 'workflow_run' || contains(github.event.check_run.app.slug, 'cloudflare')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out master's scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node (version from "devEngines.runtime" in package.json)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: package.json
+
+      # Uses only Node's built-in modules and the gh CLI, so nothing is installed.
+      - name: Post or update the gate report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node gates/scripts/gate-comment.ts

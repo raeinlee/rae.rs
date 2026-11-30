@@ -350,8 +350,15 @@ describe('.github/workflows/gate-report.yml', () => {
   });
 
   it('never checks out or runs code from the PR', () => {
-    const text = readFileSync(join(dir, 'gate-report.yml'), 'utf8');
-    expect(text).not.toMatch(/head_sha|head_branch|\bref:/);
-    expect(text).not.toContain('pnpm install');
+    const steps = workflow('gate-report.yml').jobs.comment.steps as {
+      uses?: string;
+      run?: string;
+      with?: Record<string, unknown>;
+    }[];
+    const checkouts = steps.filter((s) => s.uses?.startsWith('actions/checkout@'));
+    expect(checkouts).toHaveLength(1);
+    expect(Object.keys(checkouts[0]?.with ?? {})).toEqual(['persist-credentials']);
+    const runs = steps.flatMap((s) => (s.run === undefined ? [] : [s.run]));
+    expect(runs).toEqual(['node gates/scripts/gate-comment.ts']);
   });
 });

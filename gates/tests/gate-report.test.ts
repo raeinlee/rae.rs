@@ -2,6 +2,7 @@
 // code. Fixture runs live in gates/tests/fixtures/gate-report/: `head` is what a PR measured,
 // `base` is master's latest successful run. `expected.md` is the golden output for the two.
 
+import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -232,6 +233,59 @@ describe('loadRun', () => {
       expect(loadRun(dir).summary).toBeNull();
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('the scripts, run directly', () => {
+  const script = (name: string) => join(ROOT, 'gates', 'scripts', name);
+
+  it("gate-report.ts prints the report for a run and master's run", () => {
+    const out = spawnSync(
+      process.execPath,
+      [script('gate-report.ts'), join(FIXTURES, 'head'), join(FIXTURES, 'base')],
+      { encoding: 'utf8' },
+    );
+    expect(out.status).toBe(0);
+    expect(out.stdout).toContain('## Gauntlet: PASS (23/24 passed, 1 skipped)');
+    expect(out.stdout).toContain('| mutation.crypto +1.29 |');
+  });
+
+  it('gate-report.ts reads reports/ with no master run by default', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'gate-report-'));
+    try {
+      const out = spawnSync(process.execPath, [script('gate-report.ts')], {
+        cwd,
+        encoding: 'utf8',
+      });
+      expect(out.status).toBe(0);
+      expect(out.stdout).toContain('## Gauntlet: did not finish');
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it('gate-comment.ts skips an event it has no report for, and exits 0', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'gate-comment-'));
+    try {
+      const event = join(cwd, 'event.json');
+      writeFileSync(event, '{}');
+      const env = { ...process.env, GITHUB_EVENT_NAME: 'push', GITHUB_EVENT_PATH: event };
+      const out = spawnSync(process.execPath, [script('gate-comment.ts')], {
+        cwd,
+        env,
+        encoding: 'utf8',
+      });
+      expect(out.status).toBe(0);
+      expect(out.stdout).toContain('gate report: skipped, no gate report for "push" events.');
+      const bare = spawnSync(process.execPath, [script('gate-comment.ts')], {
+        cwd,
+        env: { ...process.env, GITHUB_EVENT_NAME: '', GITHUB_EVENT_PATH: '' },
+        encoding: 'utf8',
+      });
+      expect(bare.stdout).toContain('no gate report for "" events.');
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
     }
   });
 });
