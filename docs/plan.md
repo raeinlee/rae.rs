@@ -17,7 +17,7 @@ The owner approved OD-1 to OD-6 after the M0 plan audit, and whitepaper v0.6 ado
 | OD-4 | Security headers on the 404 page are a hard requirement. | If Cloudflare doesn't apply `_headers` to the 404 response, S0.9a stops and the owner decides. No ADR can waive it. |
 | OD-5 | Every string a visitor reads or hears comes from `site.yml`, accessible labels included (for example the fingerprint's `aria-label`). Golden tests render with the mock `site.yml`. | Mostly M1 to M5. In M0, the hello-world page, its 404 and the mock marker read from `src/content/_mock/site.yml`. |
 | OD-6 | A requirement's `milestone` is the milestone by whose close at least one scenario is tagged with it (ADR-0003). At each milestone, the verifier checks that parts delivered later get their own scenarios. | The verifier's instructions (S0.10) carry the check, and S0.11 runs it for M0. |
-| OD-7 | (2026-11-30) The repository stays private on GitHub's free plan, which offers no rulesets or branch protection for private repositories. Going public is in the Backlog. | Until then, nothing on GitHub enforces the `gauntlet` check, linear history, the force-push block or code-owner review. The owner merges only PRs with a green `gauntlet`; merge commits are off in the repository settings; the local hooks still guard edits. The "Branch protection" owner check becomes "labels set up and merge commits off". |
+| OD-7 | (2026-11-30) The repository stays private on GitHub's free plan, which offers no rulesets or branch protection for private repositories. Going public is in the Backlog. | Until then, nothing on GitHub enforces the `gauntlet` check, linear history, the force-push block or code-owner review. The owner merges only PRs with a green `gauntlet`; merge commits and squash merging are off in the repository settings, so PRs land by rebase only; the local hooks still guard edits. The "Branch protection" owner check becomes "labels set up and rebase-only merging". |
 
 ## Status
 
@@ -63,7 +63,7 @@ merges:
 
 | Owner check | After |
 |---|---|
-| The three labels are set up and merge commits are off, per `docs/ops/branch-protection.md` steps 2 and 4 (branch protection waits on OD-7) | S0.6b |
+| The three labels are set up and only rebase merging is allowed, per `docs/ops/branch-protection.md` steps 2 and 4 (branch protection waits on OD-7) | S0.6b |
 | The first scheduled nightly run is green | S0.8 |
 | A push to `master` deploys, and the production `workers.dev` address serves the hello-world page | S0.9a |
 | The owner has reviewed the preview together with `docs/qa/M0.md` (§8 intro) | S0.11 |

@@ -32,8 +32,9 @@ Recommended: **B** once agents run unattended; **A** is fine while you start eve
 
 **Settings → General → Pull Requests:**
 
-- Allow **rebase merging**. Turn off **merge commits** (linear history refuses them). Squash
-  merging may stay on; batches use rebase and merge (`docs/batches.md`).
+- Allow **rebase merging** only. Turn off **merge commits** (linear history refuses them) and
+  **squash merging** (it would fold a slice's failing-test commit into its implementation and hide
+  the test-first order). Batches use rebase and merge (`docs/batches.md`).
 - Turn on **Automatically delete head branches**. Stacked PRs then retarget to `master` as each
   one merges.
 
