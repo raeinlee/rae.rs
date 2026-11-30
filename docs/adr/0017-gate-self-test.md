@@ -15,13 +15,14 @@ that changes `package.json` is installed, or how the weekly external-link report
 
 ## Decision
 
-1. **When: nightly only (OD-8).** The owner ruled out running all patches on PRs or locally: a
-   full run costs about 7 minutes locally and 9 in CI. On the `pr` profile, every local run and
-   every PR included, G-SELF reports skipped, with how to run it. The `nightly` profile always
-   runs it, and `pnpm gauntlet:selftest` (`node gates/run.mjs --profile nightly --only G-SELF`)
-   runs it on demand. Each slice still proves its own new patch once, with one `--only` run
-   (`docs/plan.md`). This is less than §6.1 asks ("every `gate-change` PR"): a weakened gate is
-   caught the next night, not on its PR.
+1. **When: nightly, and on PRs labelled `gate-change` (OD-8, §6.1).** Only the owner applies
+   that label, so the cost (about 10 minutes in CI) falls only on PRs that change the rules. Every
+   other run reports G-SELF skipped, with how to run it: local runs, which have no PR, and PRs
+   without the label, even ones that change `gates/` (every M0 slice does). Agents never run it
+   locally unless the owner asks; `pnpm gauntlet:selftest` (`node gates/run.mjs --profile nightly
+   --only G-SELF`) runs it on demand. Each slice still proves its own new patch once, with one
+   `--only` run (`docs/plan.md`). The label rules (§6.3, G-RATCHET) limit a `gate-change` PR to
+   gate files, so the label can't be put on an ordinary PR to skip anything.
 2. **What counts as a patch.** Every file in `gates/selftest/` must be named
    `<gates>--<what>.patch` (ADR-0002 §4). A gate in `gates/gauntlet/` other than G-SELF with no
    patch fails G-SELF, naming the gate. So does a patch naming an unknown gate, or G-SELF itself.
@@ -56,10 +57,10 @@ that changes `package.json` is installed, or how the weekly external-link report
 
 ## Consequences
 
-- PRs and local gauntlets pay nothing for G-SELF. The nightly run pays about 10 minutes in CI:
-  the control run plus each patch's gates.
-- A gate weakened on a PR is caught the following night, not before merge. The owner reads the
-  nightly result.
+- Local gauntlets and unlabelled PRs pay nothing for G-SELF. A `gate-change` PR and the nightly
+  run pay about 10 minutes in CI: the control run plus each patch's gates.
+- A gate weakened on an unlabelled PR (an agent's M0 slice, say) is caught the following night,
+  not before merge. A `gate-change` PR is proven before merge.
 - A patch whose gate fails for a reason unrelated to the patch still counts as caught, as long as
   the control run passed. The control run rules out the commonest case: a gate that was already
   failing.

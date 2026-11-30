@@ -18,7 +18,7 @@ The owner approved OD-1 to OD-6 after the M0 plan audit, and whitepaper v0.6 ado
 | OD-5 | Every string a visitor reads or hears comes from `site.yml`, accessible labels included (for example the fingerprint's `aria-label`). Golden tests render with the mock `site.yml`. | Mostly M1 to M5. In M0, the hello-world page, its 404 and the mock marker read from `src/content/_mock/site.yml`. |
 | OD-6 | A requirement's `milestone` is the milestone by whose close at least one scenario is tagged with it (ADR-0003). At each milestone, the verifier checks that parts delivered later get their own scenarios. | The verifier's instructions (S0.10) carry the check, and S0.11 runs it for M0. |
 | OD-7 | (2026-11-30) The repository stays private on GitHub's free plan, which offers no rulesets or branch protection for private repositories. Going public is in the Backlog. | Until then, nothing on GitHub enforces the `gauntlet` check, the force-push block or code-owner review, and a direct push to `master` could still add a merge commit. The owner merges only PRs with a green `gauntlet`; merge commits and squash merging are off in the repository settings, so PRs land by rebase only; the local hooks still guard edits. The "Branch protection" owner check becomes "labels set up and rebase-only merging". |
-| OD-8 | (2026-12-01) G-SELF runs nightly only. It never runs systematically on PRs, and runs locally only when the owner asks (`pnpm gauntlet:selftest`). | A full G-SELF costs about 7 minutes locally and 9 in CI. On the `pr` profile it reports skipped. Each slice still proves its own patch once with an `--only` run. A weakened gate is caught the next night, not on its PR; whitepaper §6.1 says "every `gate-change` PR" (spec conflict for the owner). ADR-0017. |
+| OD-8 | (2026-12-01) G-SELF runs nightly and on PRs labelled `gate-change`, as whitepaper §6.1 says, and not on other PRs, even ones that change `gates/`. Agents never run it locally unless the owner asks (`pnpm gauntlet:selftest`). | A full G-SELF costs about 7 minutes locally and 9 in CI. Only the owner applies `gate-change`, so only rule changes pay it before merge; an agent's slice is proven the next night. Each slice still proves its own patch once with an `--only` run. ADR-0017. |
 
 ## Status
 
@@ -145,7 +145,8 @@ on 2026-11-30.
   temporary apply and revert commits (on locked files or any other), and no pushing patches or
   watching CI for them. Never end a turn with a patch applied.
 - **G-SELF (S0.8) is the standing proof.** It applies and runs every patch in `gates/selftest/`
-  nightly (OD-8). Once it lands, a slice only adds its patch and the one red `--only` result.
+  nightly and on `gate-change` PRs (OD-8). Once it lands, a slice only adds its patch and the one
+  red `--only` result.
   Agents never run G-SELF locally unless the owner asks.
 - **Inner loop:** only the tests the change touches, plus the Stop hook. One full
   `pnpm gauntlet` per slice, at the end, in the main checkout.
@@ -492,8 +493,8 @@ on 2026-11-30.
     3. Run the gate or gates the patch names and expect them to fail.
     - A patch that no longer applies counts as a G-SELF failure.
     - So does any gate in `gates/gauntlet/`, other than G-SELF, that has no patch.
-  - The G-SELF manifest: on the nightly profile only (OD-8). The `gauntlet` check on every PR,
-    and every local run, reports it skipped.
+  - The G-SELF manifest: it runs nightly and, inside the `gauntlet` check, on PRs labelled
+    `gate-change` (OD-8). Other PRs and local runs report it skipped.
   - The script `gauntlet:nightly`: the full mutation run and G-SELF. The script
     `gauntlet:selftest`: G-SELF alone, on demand (OD-8).
   - `.github/workflows/nightly.yml`: runs `gauntlet:nightly` every night, plus the weekly
@@ -839,8 +840,8 @@ Each assumption has its ADR, or the slice where its ADR will be written.
   files included, from `snapshot-update` PRs (ADR-0007).
 - **G-RATCHET enforces the §6.3 label scopes** (ADR in S0.6a). §6.1 names no gate for them, and
   they guard the same thing: gates and thresholds changing by the back door.
-- **G-SELF runs nightly only** (OD-8, ADR-0017), and locally only when the owner asks
-  (`pnpm gauntlet:selftest`).
+- **G-SELF runs nightly and on `gate-change` PRs** (OD-8, ADR-0017), not on other PRs that
+  change `gates/`, and locally only when the owner asks (`pnpm gauntlet:selftest`).
 - **G-LH and G-JS measure the routes that exist in `dist/`.** Their reports list the routes they
   skipped, so missing routes are visible (S0.5a).
 - **Visual baselines are generated in CI's Linux container**, not on a developer's machine

@@ -17,8 +17,9 @@
 // neither the PR's event file nor the job summary, so they judge the patch alone and leave the
 // PR's page alone. Their output goes to reports/selftest/<patch>.log.
 //
-// G-SELF runs on the nightly profile only (OD-8): every other profile, the pr profile of every
-// local run and every PR included, reports it skipped. `pnpm gauntlet:selftest` runs it on demand.
+// G-SELF runs on the nightly profile and on PRs labelled gate-change (OD-8, whitepaper §6.1). Every
+// other run reports it skipped: local runs, which have no PR, and PRs without the label, even ones
+// that change gates/. `pnpm gauntlet:selftest` runs it on demand.
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
@@ -40,6 +41,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadManifests } from '../run.mjs';
 import { addToResult, type GateIo, git } from './labels.ts';
+import { readPullRequest } from './snapshots.ts';
 
 export const SELFTEST_DIR = 'gates/selftest';
 export const MANIFESTS_DIR = 'gates/gauntlet';
@@ -109,10 +111,10 @@ function patchIssue(patch: Patch, known: Set<string>): string | null {
   return `${patch.file} names ${unknown}, which has no manifest in ${MANIFESTS_DIR}/.`;
 }
 
-/** Why G-SELF does not run on this profile; null on the nightly profile, where it runs (OD-8). */
-export function skipReason(profile: string): string | null {
-  if (profile === 'nightly') return null;
-  return 'G-SELF runs nightly only (OD-8); run it now with `pnpm gauntlet:selftest`.';
+/** Why G-SELF does not run, or null when it does: nightly, or on a gate-change PR (OD-8). */
+export function skipReason(profile: string, labels: string[]): string | null {
+  if (profile === 'nightly' || labels.includes('gate-change')) return null;
+  return 'G-SELF runs nightly and on PRs labelled gate-change (OD-8); run it now with `pnpm gauntlet:selftest`.';
 }
 
 export type Status = 'pass' | 'fail' | 'skip';
@@ -346,7 +348,8 @@ function patchFiles(root: string): string[] {
 
 /** Runs G-SELF. Returns the exit code: 0 pass, 1 fail. */
 export async function selftestGate(io: SelftestIo): Promise<number> {
-  const skipped = skipReason(io.env.GAUNTLET_PROFILE ?? 'pr');
+  const labels = readPullRequest(io.env.GITHUB_EVENT_PATH)?.labels ?? [];
+  const skipped = skipReason(io.env.GAUNTLET_PROFILE ?? 'pr', labels);
   if (skipped !== null) {
     io.write(`\nselftest: SKIP. ${skipped}\n`);
     addToResult(io.resultFile, 'skipped', [], { skipped });

@@ -90,12 +90,20 @@ describe('planProblems', () => {
 
 describe('skipReason', () => {
   it('runs on the nightly profile', () => {
-    expect(skipReason('nightly')).toBeNull();
+    expect(skipReason('nightly', [])).toBeNull();
   });
 
-  it.each(['pr', 'weekly'])('skips on the %s profile, and says how to run it (OD-8)', (profile) => {
-    expect(skipReason(profile)).toBe(
-      'G-SELF runs nightly only (OD-8); run it now with `pnpm gauntlet:selftest`.',
+  it('runs on a PR labelled gate-change', () => {
+    expect(skipReason('pr', ['documentation', 'gate-change'])).toBeNull();
+  });
+
+  it.each([
+    ['pr', []],
+    ['pr', ['spec-change']],
+    ['weekly', []],
+  ])('skips on the %s profile with labels %j, and says how to run it (OD-8)', (profile, labels) => {
+    expect(skipReason(profile, labels)).toBe(
+      'G-SELF runs nightly and on PRs labelled gate-change (OD-8); run it now with `pnpm gauntlet:selftest`.',
     );
   });
 });
@@ -395,7 +403,25 @@ describe('selftestGate', () => {
     ]);
   });
 
-  it('reports skipped on the pr profile, even on a gate-change PR that changes gates/ (OD-8)', async () => {
+  it('proves every patch on a PR labelled gate-change (OD-8)', async () => {
+    const root = repo({
+      'gates/gauntlet/G-A.json': manifest('G-A'),
+      'gates/selftest/G-A--adds-bad-a.patch': addsBadFile('G-A'),
+    });
+    const eventPath = join(root, 'event.json');
+    writeFileSync(
+      eventPath,
+      JSON.stringify({ pull_request: { labels: [{ name: 'gate-change' }] } }),
+    );
+    const { code, result } = await run(root, {
+      env: { GAUNTLET_PROFILE: 'pr', GITHUB_EVENT_PATH: eventPath },
+    });
+    expect(code).toBe(0);
+    expect(result.value).toBe('1 of 1 patches caught');
+    expect(worktrees(root)).toHaveLength(1);
+  });
+
+  it('reports skipped on a PR without gate-change, even one that changes gates/ (OD-8)', async () => {
     const root = repo({
       'gates/gauntlet/G-A.json': manifest('G-A'),
       'gates/selftest/G-A--adds-bad-a.patch': addsBadFile('G-A'),
@@ -404,14 +430,14 @@ describe('selftestGate', () => {
     const eventPath = join(root, 'event.json');
     writeFileSync(
       eventPath,
-      JSON.stringify({ pull_request: { labels: [{ name: 'gate-change' }] } }),
+      JSON.stringify({ pull_request: { labels: [{ name: 'spec-change' }] } }),
     );
     const { code, result, installs } = await run(root, {
       env: { GAUNTLET_PROFILE: 'pr', GITHUB_EVENT_PATH: eventPath },
     });
     expect(code).toBe(0);
     expect(result.skipped).toBe(
-      'G-SELF runs nightly only (OD-8); run it now with `pnpm gauntlet:selftest`.',
+      'G-SELF runs nightly and on PRs labelled gate-change (OD-8); run it now with `pnpm gauntlet:selftest`.',
     );
     expect(installs).toEqual([]);
     expect(worktrees(root)).toHaveLength(1);
@@ -464,11 +490,11 @@ describe('selftestGate', () => {
     ]);
   });
 
-  it('skips when no profile is set, as on the pr profile', async () => {
+  it('skips when no profile is set and there is no PR, as in a local run', async () => {
     const root = repo({ 'gates/gauntlet/G-A.json': manifest('G-A') });
     const { code, result } = await run(root, { env: { GAUNTLET_PROFILE: undefined } });
     expect(code).toBe(0);
-    expect(result.skipped).toMatch(/^G-SELF runs nightly only/);
+    expect(result.skipped).toMatch(/^G-SELF runs nightly and on PRs labelled gate-change/);
   });
 
   it('names the patch when preparing it throws something that is not an Error', async () => {
