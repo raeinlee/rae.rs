@@ -108,6 +108,12 @@ Then create the `snapshot-update`, `spec-change` and `gate-change` labels.
 
 Hooks run on your machine and can be bypassed there. This is the layer that can't.
 
+**Current state (OD-7, `docs/plan.md`):** the repository is private on GitHub's free plan, which has
+no rulesets or branch protection for private repositories, so the protection above waits until the
+repository goes public (the plan's Backlog). Done so far: the three labels exist, and merge commits
+and squash merging are off, so PRs land by rebase only. Until then, merge only PRs whose `gauntlet`
+check is green.
+
 ## 7. Close M0
 
 Run slice S0.11 like the others. It uses the `verifier` subagent from S0.10, which treats the
