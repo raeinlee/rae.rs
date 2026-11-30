@@ -1,5 +1,5 @@
 // The BDD test instance and its "visitor" fixture: a browser page opened with or without
-// JavaScript, and the response it last got.
+// JavaScript, the response it last got, and every response its loading brought.
 
 import type { Browser, Page, Response } from '@playwright/test';
 import { test as base, createBdd } from 'playwright-bdd';
@@ -11,6 +11,7 @@ export class Visitor {
   javaScript = true;
   #page: Page | undefined;
   #response: Response | null = null;
+  #loaded: Response[] = [];
 
   readonly #browser: Browser;
   readonly #baseURL: string;
@@ -27,6 +28,8 @@ export class Visitor {
       baseURL: this.#baseURL,
       javaScriptEnabled: this.javaScript,
     });
+    this.#loaded = [];
+    context.on('response', (response) => this.#loaded.push(response));
     this.#page = await context.newPage();
     this.#response = await this.#page.goto(path);
     return this.#page;
@@ -35,6 +38,11 @@ export class Visitor {
   get page(): Page {
     if (!this.#page) throw new Error('No page is open yet.');
     return this.#page;
+  }
+
+  /** Every response the last opened page received: the page itself and what it loaded. */
+  get loaded(): readonly Response[] {
+    return this.#loaded;
   }
 
   get response(): Response {
