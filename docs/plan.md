@@ -38,7 +38,7 @@ The owner approved OD-1 to OD-6 after the M0 plan audit, and whitepaper v0.6 ado
 | S0.6b Ownership and human content | `m0/s0.6b-ownership` | G-HUMAN | done (PR #20) |
 | S0.8 Gate self-tests and schedules | `m0/s0.8-selftest` | G-SELF | done (PR #22) |
 | S0.7 Gate report | `m0/s0.7-gate-report` | none | done (PR #24) |
-| S0.9a Hosting and security headers | `m0/s0.9a-hosting` | G-HEADERS | in review |
+| S0.9a Hosting and security headers | `m0/s0.9a-hosting` | G-HEADERS | done (PR #25); follow-up for preview builds in review |
 | S0.9b Reproducible build | `m0/s0.9b-repro` | G-REPRO | planned |
 | S0.10 Agent harness guidance | `m0/s0.10-harness-guidance` | none | planned |
 | S0.11 M0 QA run | `m0/s0.11-qa` | none | planned |
@@ -586,9 +586,8 @@ on 2026-11-30.
     4. Settings › Build › Branch control: the production branch is `master` (the default
        branch; the dashboard may not offer a choice), and tick "Enable Preview Builds".
     5. Settings › Build › Build variables and secrets: add `SITE_ENV` = `preview`. It stays
-       `preview` until launch (S7.3), because a production build needs your `site.yml`. Also
-       add `NODE_VERSION` = `26.13.1`, the Node CI uses; without it the deploy command fails on
-       the build image's default Node (ADR-0019).
+       `preview` until launch (S7.3), because a production build needs your `site.yml`. Node
+       comes from `.node-version` in the repository, not from a dashboard variable (ADR-0021).
     6. Settings › Domains & Routes: keep `workers.dev` and previews on, so the PR comment carries
        a preview URL. Add no custom domain until S7.3.
     7. Add nothing to GitHub's secrets. None are needed.

@@ -17,9 +17,9 @@ dashboards. GitHub holds no Cloudflare secrets, and agents never handle Cloudfla
    each PR gets a preview.
 5. **Build variables.** Settings › Build › Build variables and secrets. They apply to every
    build, production included:
-   - `NODE_VERSION` = `26.13.1`: the Node version CI uses. Without it, the deploy command runs on
-     the build image's default Node, and npm refuses to run (`EBADDEVENGINES`). When Node is
-     upgraded, change this and `devEngines` in `package.json` together.
+   - No `NODE_VERSION`. Cloudflare takes Node from `.node-version` in the repository, which a test
+     keeps equal to `devEngines` in `package.json` (ADR-0021). If an older setup has
+     `NODE_VERSION`, delete it, so the version is set in one place only.
    - `SITE_ENV` = `preview`, until launch (S7.3). It means "this build may show mock content",
      not "this is a preview deploy". A `production` build must fail while any page still uses
      mock content (R-CNT-10), so it switches to `production` only at launch, once your own
