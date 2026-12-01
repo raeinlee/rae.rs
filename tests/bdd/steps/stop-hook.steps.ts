@@ -1,4 +1,4 @@
-// Steps for features/harness/stop-hook.feature (whitepaper §6.7). Each scenario copies the
+// Steps for features/harness/stop-hook.feature and locked-renames.feature (whitepaper §6.7). Each scenario copies the
 // repository to a temporary folder, makes it a git repository with master and a branch, makes the
 // change the scenario names, and runs that copy's .claude/hooks/stop-gate.sh there, the way
 // Claude Code runs it before a turn ends. The real working tree is never touched.
@@ -80,6 +80,27 @@ Given('a change on the branch to a file the owner has locked on master', () => {
   git(['commit', '-q', '--no-verify', '-am', 'agent change']);
 });
 
+/** `git mv`, after making sure the file really is on master, so the scenario tests a locked file. */
+function renameLocked(locked: string, renamed: string): void {
+  execFileSync('git', ['cat-file', '-e', `master:${locked}`], { cwd: copy, stdio: 'ignore' });
+  git(['mv', locked, renamed]);
+}
+
+Given(
+  'the branch renames the locked file {string} to {string}, committed',
+  ({ $testInfo: _info }, locked: string, renamed: string) => {
+    renameLocked(locked, renamed);
+    git(['commit', '-q', '--no-verify', '-m', 'agent rename']);
+  },
+);
+
+Given(
+  'the branch renames the locked file {string} to {string}, staged but not committed',
+  ({ $testInfo: _info }, locked: string, renamed: string) => {
+    renameLocked(locked, renamed);
+  },
+);
+
 Given('a new source file with no problems', () => {
   writeFileSync(join(copy, PROBE), 'export const answer = 42;\n');
 });
@@ -126,6 +147,11 @@ Then('the hook says the type check failed', () => {
 Then('the hook says the lint check failed', () => {
   expect(hook.stderr).toContain('run lint` (lint and format check) failed');
   expect(hook.stderr).toContain('noUnusedVariables');
+});
+
+Then('the hook names the locked file {string}', ({ $testInfo: _info }, locked: string) => {
+  expect(hook.stderr).toContain('locked on master');
+  expect(hook.stderr).toContain(`  - ${locked}`);
 });
 
 Then('the hook names the locked file', () => {
