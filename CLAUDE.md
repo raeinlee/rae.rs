@@ -28,6 +28,13 @@ behavior and evidence, not implementation.
   write an ADR in `docs/adr/`, list it under "Assumptions", and keep going.
 - Open decisions (whitepaper §9): use the stated default.
 
+## Engineering Principles
+
+- **Engineering time is the most valuable resource.** Batch compatible work and consolidate validation at meaningful integration boundaries. Avoid redundant execution and unnecessary feedback cycles.
+- **Verification must be proportional to impact.** Execute only the tests and gates relevant to the changes and their downstream effects. Never bypass mandatory checks.
+- **Maintainability takes precedence over maximalism.** Prefer the simplest sufficient solution. Do not introduce speculative abstractions, unnecessary complexity, redundant tests or unrequested improvements.
+- **Repository state is the source of truth.** Derive context from version-controlled code, documentation and specifications rather than persistent agent memory. Record durable engineering decisions in the repository.
+
 ## Finishing a turn
 
 Never run G-SELF unless the owner asks; it runs nightly and on gate-change PRs (OD-8). This makes the rule apply to any agent, not just my sessions.
