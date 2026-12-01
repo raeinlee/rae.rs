@@ -1,0 +1,16 @@
+Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-REPRO.
+Stand-in (docs/plan.md) for the fingerprint Math.random() patch (S2.7): a new page shows the
+time it was built, so two clean builds of the same commit differ (R-NFR-08).
+
+diff --git a/src/pages/built-at.astro b/src/pages/built-at.astro
+new file mode 100644
+index 0000000..5dea4b7
+--- /dev/null
++++ b/src/pages/built-at.astro
+@@ -0,0 +1,6 @@
++---
++// The time this page was built, which differs between any two builds (P6, R-NFR-08).
++const builtAt = new Date().toISOString();
++---
++
++<p>{builtAt}</p>

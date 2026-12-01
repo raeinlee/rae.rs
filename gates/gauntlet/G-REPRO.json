@@ -1,0 +1,8 @@
+{
+  "id": "G-REPRO",
+  "title": "Reproducible build",
+  "order": 230,
+  "blocking": true,
+  "profiles": ["pr"],
+  "run": ["pnpm exec node gates/scripts/repro.ts"]
+}

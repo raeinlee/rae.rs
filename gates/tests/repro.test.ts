@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   lstatSync,
@@ -229,6 +230,15 @@ describe('cleanCopies', () => {
   it('works without node_modules', () => {
     made = cleanCopies(gitRepo({ 'a.txt': 'a' }));
     for (const dir of made) expect(existsSync(join(dir, 'node_modules'))).toBe(false);
+  });
+
+  it('fails, leaving no copy behind, on a source file it cannot copy', () => {
+    // A submodule is a folder in the working tree that git lists as one file.
+    const root = gitRepo({ 'a.txt': 'a' });
+    mkdirSync(join(root, 'sub'));
+    const gitlink = ['update-index', '--add', '--cacheinfo', `160000,${'a'.repeat(40)},sub`];
+    execFileSync('git', gitlink, { cwd: root });
+    expect(() => cleanCopies(root)).toThrow();
   });
 
   it('keeps nothing once removed', () => {
