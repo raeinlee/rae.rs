@@ -19,6 +19,8 @@ The owner approved OD-1 to OD-6 after the M0 plan audit, and whitepaper v0.6 ado
 | OD-6 | A requirement's `milestone` is the milestone by whose close at least one scenario is tagged with it (ADR-0003). At each milestone, the verifier checks that parts delivered later get their own scenarios. | The verifier's instructions (S0.10) carry the check, and S0.11 runs it for M0. |
 | OD-7 | (2026-11-30) The repository stays private on GitHub's free plan, which offers no rulesets or branch protection for private repositories. Going public is in the Backlog. | Until then, nothing on GitHub enforces the `gauntlet` check, the force-push block or code-owner review, and a direct push to `master` could still add a merge commit. The owner merges only PRs with a green `gauntlet`; merge commits and squash merging are off in the repository settings, so PRs land by rebase only; the local hooks still guard edits. The "Branch protection" owner check becomes "labels set up and rebase-only merging". |
 | OD-8 | (2026-12-01) G-SELF runs nightly and on PRs labelled `gate-change`, as whitepaper §6.1 says, and not on other PRs, even ones that change `gates/`. Agents never run it locally unless the owner asks (`pnpm gauntlet:selftest`). | A full G-SELF costs about 7 minutes locally and 9 in CI. Only the owner applies `gate-change`, so only rule changes pay it before merge; an agent's slice is proven the next night. Each slice still proves its own patch once with an `--only` run. ADR-0017. |
+| OD-9 | (2026-12-01) Cloudflare previews are exempt from OD-4: on a preview, a 404 for a request that isn't a browser navigation may lack the security headers (QA F1, undocumented Cloudflare behavior with no setting to change it). Production is not exempt and is checked after every deploy. | S0.12 records the exemption in an ADR that replaces ADR-0025's claim, and adds a check of the deployed production site (owner `gate-change`). Every other preview check still applies. |
+| OD-10 | (2026-12-01) All four M0 QA failures are fixed in M0 (S0.12 to S0.15), and `/404` must never answer 200: no ADR accepting it. | M0 closes only when S0.12 to S0.15 are done. |
 
 ## Status
 
@@ -678,19 +680,24 @@ on 2026-11-30.
   Browser navigations and production are correct. ADR-0025 assumed previews handle 404s like
   production. The gauntlet missed it because it runs against `wrangler dev` locally, never the
   deployed preview.
+- **Owner decision:** OD-9. Previews are exempt; production is checked after every deploy.
+  Cloudflare serves the 404 page and `_headers` on a preview only to requests with
+  `Sec-Fetch-Mode: navigate`; its documentation (read 2026-12-01) neither describes this nor
+  offers a setting for it.
 - **Adds:**
   - A failing test first: the R-NFR-06 scenario "An unknown address requested by a non-browser
     client still carries every header" (`docs/qa/M0.md` Step 2), and a way to run the
     security-headers and baseline feature files against a deployed URL given as an environment
     variable.
-  - A fix in the deploy config, or a documented Cloudflare setting, so the preview answers unknown
-    addresses as production does; ADR-0025 corrected by a new ADR.
-  - Locked files (`features/`, `gates/`): the owner applies them in a `gate-change` PR. A
-    post-deploy check of the preview is a gate change. Exempting previews from OD-4 is the owner's
-    decision alone; no ADR can waive it.
+  - A check that runs those scenarios against the production `workers.dev` address after each
+    deploy to `master`. It touches `gates/` or `.github/`, so the owner applies it in a
+    `gate-change` PR.
+  - An ADR recording OD-9 and replacing ADR-0025's claim that previews handle 404s like
+    production; `docs/ops/hosting.md` notes the exemption.
 - **Exit criteria:**
-  - The new scenario fails on the S0.11 preview and passes on this slice's preview and production.
-  - `curl -sI <preview>/no-such-page/` shows status 404 and all 5 headers.
+  - The new scenario passes against production, and fails when pointed at a preview (showing the
+    check would catch the same fault in production).
+  - The production check runs after a deploy to `master` and fails if a header is removed.
 
 ### S0.13 Fix QA F2: Stop hook misses renamed or moved locked files
 
@@ -734,8 +741,7 @@ on 2026-11-30.
 - **Adds:**
   - A failing test first: the R-CNT-02 scenario "The not-found page is never served with status
     200" (`docs/qa/M0.md` Step 2).
-  - A fix so `/404` and `/404.html` never answer 200, or, if the owner prefers, an ADR accepting
-    the behavior (low severity).
+  - A fix so `/404` and `/404.html` never answer 200 (OD-10: fixed, not accepted).
 - **Exit criteria:**
   - The scenario fails before the change and passes after, on the preview and in production.
   - G-HEADERS and the R-NFR-06 scenarios stay green.
