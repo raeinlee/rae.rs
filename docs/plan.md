@@ -24,30 +24,34 @@ The owner approved OD-1 to OD-6 after the M0 plan audit, and whitepaper v0.6 ado
 
 ## Status
 
+A "genesis PR" is a pull request in the private genesis repository, where S0.1 to S0.15 were
+built. Work moved to this public repository on 2026-12-01 and its PR numbers start again at #1,
+so genesis PR #2 and PR #2 here are different PRs.
+
 | Slice | Branch | Gates | Status |
 |---|---|---|---|
-| S0.1 Scaffold, script contract, CI | `m0/s0.1-scaffold` | G-TYPE, G-LINT | done (PR #2) |
-| S0.2a Traceability and thresholds | `m0/s0.2a-trace` | G-TRACE | done (PR #4) |
-| S0.2b Source scanners | `m0/s0.2b-source-scanners` | G-CODESIZE, G-SUPPRESS | done (PR #5) |
-| S0.3a Sample library, unit, known-answer and coverage tests | `m0/s0.3a-unit-gates` | G-UNIT, G-KAT, G-COV | done (PR #6) |
-| S0.3b Mutation and golden tests | `m0/s0.3b-mutation-golden` | G-MUT, G-GOLD | done (PR #7, landed on `master` by #14) |
-| S0.4a Acceptance and no-JS on hello world | `m0/s0.4a-acceptance` | G-BDD, G-NOJS | done (PR #8, landed on `master` by #14) |
-| S0.4b Accessibility and visual regression | `m0/s0.4b-a11y-visual` | G-A11Y, G-VIS | done (PR #9, landed on `master` by #14) |
-| S0.5a Lighthouse and JS budgets | `m0/s0.5a-perf-budgets` | G-LH, G-JS | done (PR #10) |
-| S0.5b HTML, links and redaction | `m0/s0.5b-build-output` | G-HTML, G-LINK, G-REDACT | done (PR #11) |
-| S0.5c Supply chain | `m0/s0.5c-supply-chain` | G-SECRETS, G-DEPS | done (PR #12); gitleaks race fix done (PR #31, gate-change, ADR-0024) |
-| S0.6a Ratchet and label rules | `m0/s0.6a-ratchet` | G-RATCHET | done (PR #16) |
-| S0.6b Ownership and human content | `m0/s0.6b-ownership` | G-HUMAN | done (PR #20) |
-| S0.8 Gate self-tests and schedules | `m0/s0.8-selftest` | G-SELF | done (PR #22) |
-| S0.7 Gate report | `m0/s0.7-gate-report` | none | done (PR #24) |
-| S0.9a Hosting and security headers | `m0/s0.9a-hosting` | G-HEADERS | done (PR #25, #27); preview-build fix done (PR #32, ADR-0025) |
-| S0.9b Reproducible build | `m0/s0.9b-repro` | G-REPRO | done (PR #29) |
-| S0.10 Agent harness guidance | `m0/s0.10-harness-guidance` | none | done (PR #30) |
-| S0.11 M0 QA run | `m0/s0.11-qa` | none | done (PR #33) |
-| S0.12 Fix QA F1: preview 404s lose the security headers | `m0/s0.12-preview-404-headers` | G-HEADERS, G-BDD | done (PR #34); the verifier checks headers on production (owner `gate-change` PR #39) |
-| S0.13 Fix QA F2: Stop hook misses renamed or moved locked files | `m0/s0.13-hook-locked-renames` | Stop hook | done (PR #35, with the owner's `gate-change` PR #36) |
-| S0.14 Fix QA F3: long unbroken words overflow at 320 px | `m0/s0.14-long-word-wrap` | G-BDD, G-A11Y | done (PR #37) |
-| S0.15 Fix QA F4: the not-found page answers 200 at `/404` | `m0/s0.15-404-status` | G-BDD, G-LINK | done (PR #38) |
+| S0.1 Scaffold, script contract, CI | `m0/s0.1-scaffold` | G-TYPE, G-LINT | done (genesis PR #2) |
+| S0.2a Traceability and thresholds | `m0/s0.2a-trace` | G-TRACE | done (genesis PR #4) |
+| S0.2b Source scanners | `m0/s0.2b-source-scanners` | G-CODESIZE, G-SUPPRESS | done (genesis PR #5) |
+| S0.3a Sample library, unit, known-answer and coverage tests | `m0/s0.3a-unit-gates` | G-UNIT, G-KAT, G-COV | done (genesis PR #6) |
+| S0.3b Mutation and golden tests | `m0/s0.3b-mutation-golden` | G-MUT, G-GOLD | done (genesis PR #7, landed on `master` by genesis PR #14) |
+| S0.4a Acceptance and no-JS on hello world | `m0/s0.4a-acceptance` | G-BDD, G-NOJS | done (genesis PR #8, landed on `master` by genesis PR #14) |
+| S0.4b Accessibility and visual regression | `m0/s0.4b-a11y-visual` | G-A11Y, G-VIS | done (genesis PR #9, landed on `master` by genesis PR #14) |
+| S0.5a Lighthouse and JS budgets | `m0/s0.5a-perf-budgets` | G-LH, G-JS | done (genesis PR #10) |
+| S0.5b HTML, links and redaction | `m0/s0.5b-build-output` | G-HTML, G-LINK, G-REDACT | done (genesis PR #11) |
+| S0.5c Supply chain | `m0/s0.5c-supply-chain` | G-SECRETS, G-DEPS | done (genesis PR #12); gitleaks race fix done (genesis PR #31, gate-change, ADR-0024) |
+| S0.6a Ratchet and label rules | `m0/s0.6a-ratchet` | G-RATCHET | done (genesis PR #16) |
+| S0.6b Ownership and human content | `m0/s0.6b-ownership` | G-HUMAN | done (genesis PR #20) |
+| S0.8 Gate self-tests and schedules | `m0/s0.8-selftest` | G-SELF | done (genesis PR #22) |
+| S0.7 Gate report | `m0/s0.7-gate-report` | none | done (genesis PR #24) |
+| S0.9a Hosting and security headers | `m0/s0.9a-hosting` | G-HEADERS | done (genesis PR #25, #27); preview-build fix done (genesis PR #32, ADR-0025) |
+| S0.9b Reproducible build | `m0/s0.9b-repro` | G-REPRO | done (genesis PR #29) |
+| S0.10 Agent harness guidance | `m0/s0.10-harness-guidance` | none | done (genesis PR #30) |
+| S0.11 M0 QA run | `m0/s0.11-qa` | none | done (genesis PR #33) |
+| S0.12 Fix QA F1: preview 404s lose the security headers | `m0/s0.12-preview-404-headers` | G-HEADERS, G-BDD | done (genesis PR #34); the verifier checks headers on production (owner genesis `gate-change` PR #39) |
+| S0.13 Fix QA F2: Stop hook misses renamed or moved locked files | `m0/s0.13-hook-locked-renames` | Stop hook | done (genesis PR #35, with the owner's genesis `gate-change` PR #36) |
+| S0.14 Fix QA F3: long unbroken words overflow at 320 px | `m0/s0.14-long-word-wrap` | G-BDD, G-A11Y | done (genesis PR #37) |
+| S0.15 Fix QA F4: the not-found page answers 200 at `/404` | `m0/s0.15-404-status` | G-BDD, G-LINK | done (genesis PR #38) |
 
 Slices run in this order; S0.8 runs before S0.7 so that G-SELF proves every patch from then on
 (owner decision, 2026-11-30). Each is one branch and one PR (P7, CLAUDE.md). From S0.3a to S0.11,
@@ -83,11 +87,11 @@ Every slice, S0.1 to S0.15, is done. OD-10 holds: all four QA failures (F1 to F4
 
 | Row | Holds? | Evidence |
 |---|---|---|
-| CI is green on hello world | yes | `gauntlet` passed on PRs #37, #38 and #39 |
-| Every patch in `gates/selftest/` fails CI | yes | G-SELF in the gate report on `gate-change` PR #39: 27 of 27 patches caught |
-| The Stop hook blocks a deliberate type and lint error | yes | S0.1 PR #2 and the S0.10 scenarios; renames and moves too since S0.13 |
-| The owner has received the first gate report with a preview link | yes | S0.9a PRs #25 and #27 |
-| The verifier's QA report is in `docs/qa/M0.md` | yes | PR #33; its four failures became S0.12 to S0.15, all done |
+| CI is green on hello world | yes | `gauntlet` passed on genesis PRs #37, #38 and #39 |
+| Every patch in `gates/selftest/` fails CI | yes | G-SELF in the gate report on genesis `gate-change` PR #39: 27 of 27 patches caught |
+| The Stop hook blocks a deliberate type and lint error | yes | S0.1 genesis PR #2 and the S0.10 scenarios; renames and moves too since S0.13 |
+| The owner has received the first gate report with a preview link | yes | S0.9a genesis PRs #25 and #27 |
+| The verifier's QA report is in `docs/qa/M0.md` | yes | genesis PR #33; its four failures became S0.12 to S0.15, all done |
 | Labels set up and rebase-only merging | yes | Labels `gate-change`, `spec-change` and `snapshot-update` exist; the repository allows rebase merging only |
 | The first scheduled nightly run is green | **no** | `nightly` has no runs: its 03:17 UTC schedule on 2026-12-01 did not start one. Open: the owner starts it by hand (Actions, `nightly`, Run workflow, `nightly`) or waits for the next schedule |
 | A push to `master` deploys, and production serves the hello-world page | yes | The `production` workflow passes after each merge; `https://personal.r-lee-intl.workers.dev/` answers 200, `/no-such-page/`, `/404` and `/404.html` answer 404 with all 5 R-NFR-06 headers |
