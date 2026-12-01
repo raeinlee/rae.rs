@@ -44,8 +44,8 @@ The owner approved OD-1 to OD-6 after the M0 plan audit, and whitepaper v0.6 ado
 | S0.9b Reproducible build | `m0/s0.9b-repro` | G-REPRO | done (PR #29) |
 | S0.10 Agent harness guidance | `m0/s0.10-harness-guidance` | none | done (PR #30) |
 | S0.11 M0 QA run | `m0/s0.11-qa` | none | done (PR #33) |
-| S0.12 Fix QA F1: preview 404s lose the security headers | `m0/s0.12-preview-404-headers` | G-HEADERS, G-BDD | in review (PR #34) |
-| S0.13 Fix QA F2: Stop hook misses renamed or moved locked files | `m0/s0.13-hook-locked-renames` | Stop hook | planned (from `docs/qa/M0.md` F2) |
+| S0.12 Fix QA F1: preview 404s lose the security headers | `m0/s0.12-preview-404-headers` | G-HEADERS, G-BDD | done (PR #34) |
+| S0.13 Fix QA F2: Stop hook misses renamed or moved locked files | `m0/s0.13-hook-locked-renames` | Stop hook | in review (PR #35); waits on the owner's `gate-change` PR for `.claude/hooks/lib.sh` |
 | S0.14 Fix QA F3: long unbroken words overflow at 320 px | `m0/s0.14-long-word-wrap` | G-BDD, G-A11Y | planned (from `docs/qa/M0.md` F3) |
 | S0.15 Fix QA F4: the not-found page answers 200 at `/404` | `m0/s0.15-404-status` | G-BDD, G-LINK | planned (from `docs/qa/M0.md` F4) |
 
@@ -709,10 +709,13 @@ on 2026-11-30.
 - **Adds:**
   - A failing test first: the `@harness` scenario "A turn cannot end after a locked file was
     renamed or moved on the branch" (`docs/qa/M0.md` Step 2).
-  - The Stop hook treats a rename or move of a locked file like an edit or deletion.
-  - `.claude/` and `features/` are locked: the owner applies this in a `gate-change` PR.
-  - Check whether CI (G-RATCHET's label rules) catches the same rename, and add a test if it
-    doesn't.
+  - The Stop hook treats a rename or move of a locked file like an edit or deletion: one flag
+    (`--no-renames`) in `changed_locked_paths`, `.claude/hooks/lib.sh` (ADR-0027).
+  - `.claude/hooks/` is locked: the owner makes that change in a `gate-change` PR, merged before
+    this slice's PR. The new scenarios go in a new feature file,
+    `features/harness/locked-renames.feature`, so no locked feature file changes.
+  - CI: G-RATCHET's label rules already check both sides of a rename; CI doesn't check the lock on
+    unlabeled PRs (OD-7). No CI change.
 - **Exit criteria:**
   - The new scenario fails before the change and passes after.
   - The existing `features/harness/stop-hook.feature` scenarios still pass.
