@@ -33,7 +33,6 @@ describe('labelProblems', () => {
     'docs/requirements.yml',
     'docs/plan.md',
     'docs/adr/0013-ratchet.md',
-    'SETUP.md',
   ])('spec-change allows %s', (path) => {
     expect(labelProblems(['spec-change'], [path])).toEqual([]);
   });
@@ -46,6 +45,7 @@ describe('labelProblems', () => {
     'package.json',
     'CLAUDE.md',
     'featuresx/a.feature',
+    'SETUP.md',
   ])('spec-change refuses %s', (path) => {
     const problems = labelProblems(['spec-change'], [path]);
     expect(problems).toHaveLength(1);
