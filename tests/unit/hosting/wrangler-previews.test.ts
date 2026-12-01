@@ -1,7 +1,8 @@
 // Cloudflare's Git integration builds each pull request with `npx wrangler preview` (Worker
 // Previews, ADR-0025). That command refuses to run unless wrangler.jsonc has a `previews` block,
 // and needs wrangler 4.135.0 or later. The block stays empty, so a preview runs with exactly the
-// settings production does: the same static assets from ./dist and the same 404 handling.
+// settings production does: the same static assets from ./dist and the same 404 handling. Cloudflare
+// still serves a preview's 404 page only to browser page loads (ADR-0026, OD-9).
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

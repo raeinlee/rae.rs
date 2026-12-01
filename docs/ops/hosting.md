@@ -32,8 +32,16 @@ dashboards. GitHub holds no Cloudflare secrets, and agents never handle Cloudfla
 
 - Each PR gets Cloudflare's build check and a comment with its preview URL, and the gate report
   links the preview.
-- Every response carries the security headers (R-NFR-06), the 404 page included (OD-4). To look
-  for yourself, run `curl -sI <preview URL>/no-such-page/`. The status is 404, and the
-  `content-security-policy`, `strict-transport-security`, `x-content-type-options`,
-  `referrer-policy` and `permissions-policy` headers are all there.
+- Every production response carries the security headers (R-NFR-06), the 404 page included
+  (OD-4). To look for yourself, run `curl -sI https://personal.r-lee-intl.workers.dev/no-such-page/`.
+  The status is 404, and the `content-security-policy`, `strict-transport-security`,
+  `x-content-type-options`, `referrer-policy` and `permissions-policy` headers are all there.
+- Previews are exempt for the 404 page (OD-9, ADR-0026): Cloudflare serves it with the headers to
+  a browser, but `curl` gets a bare `Not found` without them. Open a preview's unknown address in
+  a browser to see the real 404 page.
+- The production check (`.github/workflows/production.yml`) runs the security-header and baseline
+  scenarios against production after each deploy to `master`, daily, and by hand from the Actions
+  tab. A failure opens an issue titled "Production check failed". To run the same check from your
+  machine: `SITE_URL=https://personal.r-lee-intl.workers.dev pnpm test:deployed` (after
+  `pnpm build`).
 - A push to `master` deploys to the production `workers.dev` address.

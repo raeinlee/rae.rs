@@ -1,0 +1,137 @@
+# The production check (S0.12, OD-9, ADR-0026). Owner-controlled.
+#
+# Runs the site's security-header and baseline scenarios (features/site/security-headers.feature,
+# features/site/baseline.feature) against the deployed production site, in Chromium, Firefox and
+# WebKit. The gauntlet tests a local copy of the host; this tests what Cloudflare actually serves.
+# Previews are exempt from the 404-header rule (OD-9), so only production is checked.
+#
+# When it runs:
+# - after Cloudflare's "Workers Builds: personal" check succeeds on the newest master commit,
+#   that is, once a merge has deployed;
+# - daily, to catch a change on Cloudflare's side;
+# - by hand, from the Actions tab.
+#
+# A failure opens an issue (or comments on the open one), so it can't go unnoticed.
+name: production
+
+on:
+  check_run:
+    types: [completed]
+  schedule:
+    - cron: '29 5 * * *' # daily, 05:29 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write # opens or comments on the "Production check failed" issue
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+env:
+  SITE_URL: https://personal.r-lee-intl.workers.dev
+  ISSUE_TITLE: Production check failed
+
+jobs:
+  production:
+    name: production check
+    # A check_run run starts for every check on every commit; only Cloudflare's successful
+    # deploy check matters. Its commit is compared with master's tip in the first step.
+    if: >-
+      github.event_name != 'check_run' ||
+      (github.event.check_run.name == 'Workers Builds: personal' &&
+       github.event.check_run.conclusion == 'success')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+    steps:
+      # check_run runs use master's newest commit. A deploy of anything else (a preview, or an
+      # older master commit) is skipped: a later run covers the commit production serves.
+      - name: Decide whether this deploy is master's newest commit
+        id: target
+        env:
+          EVENT: ${{ github.event_name }}
+          DEPLOYED: ${{ github.event.check_run.head_sha }}
+        run: |
+          if [ "$EVENT" = check_run ] && [ "$DEPLOYED" != "$GITHUB_SHA" ]; then
+            echo "Skipped: $DEPLOYED is not master's newest commit ($GITHUB_SHA)."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out master
+        if: steps.target.outputs.run == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm (version from "packageManager" in package.json)
+        if: steps.target.outputs.run == 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node (version from "devEngines.runtime" in package.json)
+        if: steps.target.outputs.run == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: package.json
+          cache: pnpm
+
+      - name: Restore tool downloads
+        if: steps.target.outputs.run == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/tools
+          key: gauntlet-tools-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'gates/**') }}
+          restore-keys: gauntlet-tools-${{ runner.os }}-
+
+      - name: Install dependencies
+        if: steps.target.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile
+
+      # The scenarios list the site's addresses from dist/, so they request every address this
+      # commit serves.
+      - name: Build the site
+        if: steps.target.outputs.run == 'true'
+        run: pnpm build
+
+      - name: Install the browsers
+        if: steps.target.outputs.run == 'true'
+        run: pnpm exec node gates/scripts/playwright-gate.ts install
+
+      # Called directly, not through `pnpm test:deployed`, because package.json is not
+      # owner-controlled (ADR-0002 §5). playwright.config.ts targets SITE_URL and starts no
+      # local server when it is set.
+      - name: Run the scenarios against production
+        if: steps.target.outputs.run == 'true'
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: .cache/tools/ms-playwright
+        run: |
+          pnpm exec bddgen
+          pnpm exec playwright test --project='bdd-*' \
+            features/site/security-headers.feature features/site/baseline.feature
+
+      - name: Upload the test results
+        if: failure() && steps.target.outputs.run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: production-check
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Report the failure in an issue
+        if: failure() && steps.target.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="The production check failed on $SITE_URL at $GITHUB_SHA ($GITHUB_EVENT_NAME): $RUN_URL"
+          open="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$ISSUE_TITLE\" in:title" --json number --jq '.[0].number')"
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$ISSUE_TITLE" --body "$body"
+          fi

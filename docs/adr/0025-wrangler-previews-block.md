@@ -4,6 +4,8 @@
 - Date: 2026-12-01
 - Branch: `m0/s0.9a-wrangler-previews`
 - Amends: ADR-0019 (hosting), on the deploy config only.
+- Amended by: ADR-0026. A preview serves the 404 page and headers only to browser page loads;
+  other requests for an unknown address get a bare `Not found` (QA F1, OD-9).
 
 ## Context
 

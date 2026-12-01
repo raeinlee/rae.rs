@@ -43,8 +43,8 @@ The owner approved OD-1 to OD-6 after the M0 plan audit, and whitepaper v0.6 ado
 | S0.9a Hosting and security headers | `m0/s0.9a-hosting` | G-HEADERS | done (PR #25, #27); preview-build fix done (PR #32, ADR-0025) |
 | S0.9b Reproducible build | `m0/s0.9b-repro` | G-REPRO | done (PR #29) |
 | S0.10 Agent harness guidance | `m0/s0.10-harness-guidance` | none | done (PR #30) |
-| S0.11 M0 QA run | `m0/s0.11-qa` | none | in review (PR #33) |
-| S0.12 Fix QA F1: preview 404s lose the security headers | `m0/s0.12-preview-404-headers` | G-HEADERS, G-BDD | planned (from `docs/qa/M0.md` F1) |
+| S0.11 M0 QA run | `m0/s0.11-qa` | none | done (PR #33) |
+| S0.12 Fix QA F1: preview 404s lose the security headers | `m0/s0.12-preview-404-headers` | G-HEADERS, G-BDD | in review (PR #34) |
 | S0.13 Fix QA F2: Stop hook misses renamed or moved locked files | `m0/s0.13-hook-locked-renames` | Stop hook | planned (from `docs/qa/M0.md` F2) |
 | S0.14 Fix QA F3: long unbroken words overflow at 320 px | `m0/s0.14-long-word-wrap` | G-BDD, G-A11Y | planned (from `docs/qa/M0.md` F3) |
 | S0.15 Fix QA F4: the not-found page answers 200 at `/404` | `m0/s0.15-404-status` | G-BDD, G-LINK | planned (from `docs/qa/M0.md` F4) |
@@ -690,8 +690,9 @@ on 2026-11-30.
     security-headers and baseline feature files against a deployed URL given as an environment
     variable.
   - A check that runs those scenarios against the production `workers.dev` address after each
-    deploy to `master`. It touches `gates/` or `.github/`, so the owner applies it in a
-    `gate-change` PR.
+    deploy to `master`: a new workflow, `.github/workflows/production.yml`. It is a new file, so it
+    is created on the slice branch and locks when the owner merges it (§2.4); later changes to it
+    are `gate-change`.
   - An ADR recording OD-9 and replacing ADR-0025's claim that previews handle 404s like
     production; `docs/ops/hosting.md` notes the exemption.
 - **Exit criteria:**
