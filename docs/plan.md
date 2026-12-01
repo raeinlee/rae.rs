@@ -1,13 +1,13 @@
 # M0 plan: the gauntlet
 
-Source: `docs/whitepaper.md` v0.6, which includes the owner's decisions of 2026-11-28 (below).
+Source: `docs/whitepaper.md` v0.7.2, which includes the owner's decisions of 2026-11-28 (below).
 This file records current state and has the lowest authority (§0.8): feature files and gates
 win, then the whitepaper.
 Requirement IDs come from `docs/requirements.yml` (51 IDs). Gate IDs come from §6.1 (29 gates).
 
 ## Owner decisions (2026-11-28)
 
-The owner approved OD-1 to OD-6 after the M0 plan audit, and whitepaper v0.6 adopted all six. OD-7 and OD-8 came later and are not yet in the whitepaper.
+The owner approved OD-1 to OD-6 after the M0 plan audit, and whitepaper v0.6 adopted all six. OD-7 to OD-10 came later. Whitepaper v0.7.2 states OD-7's interim rule (§2.4, §6.3, §6.7), and §6.1 already runs G-SELF as OD-8 says; OD-9 and OD-10 are recorded only here and in ADR-0026 and ADR-0028.
 
 | # | Decision | Effect on this plan |
 |---|---|---|
