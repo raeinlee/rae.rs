@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type Baseline,
   fetchMasterBaseline,
+  floorComparison,
   metricsFromReports,
   type RatchetPart,
   ratchetGate,
@@ -139,6 +140,41 @@ describe('scoreComparison', () => {
   });
 });
 
+describe('floorComparison', () => {
+  const t = thresholds();
+
+  it('passes a score at or above its floor', () => {
+    expect(floorComparison(t, { 'coverage.lib.lines': 98 })).toEqual({ problems: [], skipped: [] });
+  });
+
+  it('fails a score below its floor, naming both', () => {
+    const r = floorComparison(t, { 'coverage.lib.lines': 97.99 });
+    expect(r.problems).toHaveLength(1);
+    expect(r.problems[0]).toContain('97.99');
+    expect(r.problems[0]).toContain('98');
+  });
+
+  it('skips, visibly, a score with no floor', () => {
+    const r = floorComparison(t, { 'mutation.bloom': 10 });
+    expect(r.problems).toEqual([]);
+    expect(r.skipped[0]).toContain('mutation.bloom');
+  });
+
+  it('does not treat a max limit or a warning as a floor', () => {
+    const r = floorComparison(
+      thresholds({
+        limits: {
+          'coverage.repo.lines': { value: 90, direction: 'max', unit: '%', source: 's' },
+          'mutation.ec': { value: 90, direction: 'min', unit: '%', source: 's', blocking: false },
+        },
+      }),
+      { 'coverage.repo.lines': 99, 'mutation.ec': 1 },
+    );
+    expect(r.problems).toEqual([]);
+    expect(r.skipped).toHaveLength(2);
+  });
+});
+
 function writeReports(dir: string, cov: object | null, mut: object | null): void {
   mkdirSync(join(dir, 'gates'), { recursive: true });
   if (cov)
@@ -229,10 +265,38 @@ describe('ratchetGate', () => {
     expect(code).toBe(1);
   });
 
-  it('fails when master has no baseline run to compare with', () => {
-    const { code, result } = runGate(THRESHOLDS, null, { 'coverage.lib.lines': 99 });
+  it('fails when master has no baseline run and a score is below its floor', () => {
+    const { code, result } = runGate(THRESHOLDS, null, { 'coverage.lib.lines': 97 });
     expect(code).toBe(1);
-    expect(result.problems[0]).toContain('baseline');
+    expect(result.problems[0]).toContain('coverage.lib.lines');
+    expect(result).toMatchObject({ baseline: null, fallback: 'thresholds' });
+  });
+
+  it("checks the floors in master's thresholds, visibly, when master has no successful run", () => {
+    const { code, out, result } = runGate(
+      THRESHOLDS,
+      null,
+      { 'coverage.lib.lines': 98.5, 'mutation.bloom': 85 },
+      'scores',
+    );
+    expect(code).toBe(0);
+    expect(out).toContain(
+      'no baseline: master has no successful gauntlet run; checked 2 scores against the gates/thresholds.json floors on master',
+    );
+    expect(out).toContain('skipped: mutation.bloom');
+    expect(result).toMatchObject({ baseline: null, fallback: 'thresholds', problems: [] });
+    expect(result.skipped[0]).toContain('mutation.bloom');
+  });
+
+  it("takes the floors from master's thresholds, not this branch's", () => {
+    const lowered = JSON.stringify(withLimit('coverage.lib.lines', { value: 97 }));
+    const { code } = runGate(lowered, null, { 'coverage.lib.lines': 97.5 }, 'scores');
+    expect(code).toBe(1);
+  });
+
+  it('records no fallback when master has a baseline', () => {
+    const { result } = runGate(THRESHOLDS, BASELINE, { 'coverage.lib.lines': 99 }, 'scores');
+    expect(result).toMatchObject({ baseline: 'run 1', fallback: null });
   });
 
   it('fails when the thresholds file does not parse', () => {
@@ -257,7 +321,7 @@ describe('ratchetGate', () => {
     expect(held.result).toMatchObject({ baseline: 'run 1', problems: [] });
     expect(held.out).toContain('ratchet (scores): PASS.');
     expect(runGate(THRESHOLDS, BASELINE, { 'coverage.lib.lines': 98 }, 'scores').code).toBe(1);
-    expect(runGate(THRESHOLDS, null, {}, 'scores').code).toBe(1);
+    expect(runGate(THRESHOLDS, null, { 'coverage.lib.lines': 97 }, 'scores').code).toBe(1);
   });
 
   it('adds to what earlier steps wrote to the result file', () => {
