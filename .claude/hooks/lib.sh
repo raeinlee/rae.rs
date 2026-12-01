@@ -68,7 +68,7 @@ diff_base() {
 changed_locked_paths() {
   base="$(diff_base)"
   [ -n "$base" ] || return 0
-  git diff --name-only "$base" 2>/dev/null | while IFS= read -r f; do
+  git diff --name-only --no-renames "$base" 2>/dev/null | while IFS= read -r f; do
     [ -n "$f" ] && is_locked "$f" && printf '%s\n' "$f"
   done
 }
