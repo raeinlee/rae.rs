@@ -50,8 +50,8 @@ The owner approved OD-1 to OD-6 after the M0 plan audit, and whitepaper v0.6 ado
 | S0.15 Fix QA F4: the not-found page answers 200 at `/404` | `m0/s0.15-404-status` | G-BDD, G-LINK | done (PR #38) |
 
 Slices run in this order; S0.8 runs before S0.7 so that G-SELF proves every patch from then on
-(owner decision, 2026-11-30). Each is one branch and one PR (P7, CLAUDE.md). From S0.3a on, agent
-sessions build them in review batches of stacked PRs (`docs/batches.md`). §8's S0.2 to S0.6 and
+(owner decision, 2026-11-30). Each is one branch and one PR (P7, CLAUDE.md). From S0.3a to S0.11,
+agent sessions built them in review batches of stacked PRs. §8's S0.2 to S0.6 and
 S0.9 are split so each PR stays near P7's 400-line target (see Assumptions). Sizes are
 estimates: a slice that grows past the target is split again before its PR opens.
 
@@ -143,8 +143,7 @@ Decisions and work deferred by the owner. Each names what reopens it.
 
 ## How each slice is built
 
-These rules apply to every slice, whether it is built alone or in a batch (`docs/batches.md` only
-groups slices; it adds no rules). They follow CLAUDE.md; the faster loop was approved by the owner
+These rules apply to every slice, whether it is built alone or stacked on another. They follow CLAUDE.md; the faster loop was approved by the owner
 on 2026-11-30.
 
 - **Read first:** whitepaper §2, §6.7 and every §6 subsection the slice's gates touch; the
