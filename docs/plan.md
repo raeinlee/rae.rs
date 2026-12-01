@@ -93,8 +93,9 @@ Every slice, S0.1 to S0.15, is done. OD-10 holds: all four QA failures (F1 to F4
 | A push to `master` deploys, and production serves the hello-world page | yes | The `production` workflow passes after each merge; `https://personal.r-lee-intl.workers.dev/` answers 200, `/no-such-page/`, `/404` and `/404.html` answer 404 with all 5 R-NFR-06 headers |
 | The owner has reviewed the preview together with `docs/qa/M0.md` | owner | The owner confirms |
 
-When the last two rows hold, the owner closes M0 by adding `M0` to `trace.enforcedMilestones` in a
-`gate-change` PR (ADR-0003), and M1 planning starts.
+When the last two rows hold, M0 is closed and M1 planning starts. `trace.enforcedMilestones`
+already starts at `["M0"]` and no requirement belongs to M0 (ADR-0003), so closing M0 needs no
+`gate-change` PR; the first one appends `"M1"` when M1 closes.
 
 ## Owner actions
 
