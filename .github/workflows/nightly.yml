@@ -7,6 +7,7 @@
 #   stays green whatever it finds, and the findings go to the job summary and the artifact.
 #
 # Both run on master, the default branch, and can be started by hand from the Actions tab.
+# Manual update counts for Github to pick up: 1
 name: nightly
 
 on:
