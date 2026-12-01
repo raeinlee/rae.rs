@@ -22,7 +22,7 @@ describe('wrangler.jsonc, for preview builds', () => {
     const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
     const pinned = String(pkg.devDependencies?.wrangler ?? pkg.dependencies?.wrangler);
     expect(pinned).toMatch(/^\d+\.\d+\.\d+$/);
-    const [major, minor] = pinned.split('.').map(Number);
+    const [major = 0, minor = 0] = pinned.split('.').map(Number);
     expect(major > 4 || (major === 4 && minor >= 135)).toBe(true);
   });
 });
