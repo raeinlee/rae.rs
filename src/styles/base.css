@@ -13,3 +13,9 @@
     background: #141414;
   }
 }
+
+/* A long word or web address breaks onto the next line instead of making the page scroll
+   sideways on a narrow screen (R-NFR-04). It only applies when nothing else fits. */
+:root {
+  overflow-wrap: anywhere;
+}

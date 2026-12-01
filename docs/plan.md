@@ -45,8 +45,8 @@ The owner approved OD-1 to OD-6 after the M0 plan audit, and whitepaper v0.6 ado
 | S0.10 Agent harness guidance | `m0/s0.10-harness-guidance` | none | done (PR #30) |
 | S0.11 M0 QA run | `m0/s0.11-qa` | none | done (PR #33) |
 | S0.12 Fix QA F1: preview 404s lose the security headers | `m0/s0.12-preview-404-headers` | G-HEADERS, G-BDD | done (PR #34) |
-| S0.13 Fix QA F2: Stop hook misses renamed or moved locked files | `m0/s0.13-hook-locked-renames` | Stop hook | in review (PR #35); waits on the owner's `gate-change` PR for `.claude/hooks/lib.sh` |
-| S0.14 Fix QA F3: long unbroken words overflow at 320 px | `m0/s0.14-long-word-wrap` | G-BDD, G-A11Y | planned (from `docs/qa/M0.md` F3) |
+| S0.13 Fix QA F2: Stop hook misses renamed or moved locked files | `m0/s0.13-hook-locked-renames` | Stop hook | done (PR #35, with the owner's `gate-change` PR #36) |
+| S0.14 Fix QA F3: long unbroken words overflow at 320 px | `m0/s0.14-long-word-wrap` | G-BDD, G-A11Y | in review (PR #37) |
 | S0.15 Fix QA F4: the not-found page answers 200 at `/404` | `m0/s0.15-404-status` | G-BDD, G-LINK | planned (from `docs/qa/M0.md` F4) |
 
 Slices run in this order; S0.8 runs before S0.7 so that G-SELF proves every patch from then on
