@@ -42,6 +42,10 @@ The owner approved OD-1 to OD-6 after the M0 plan audit, and whitepaper v0.6 ado
 | S0.9b Reproducible build | `m0/s0.9b-repro` | G-REPRO | done (PR #29) |
 | S0.10 Agent harness guidance | `m0/s0.10-harness-guidance` | none | done (PR #30) |
 | S0.11 M0 QA run | `m0/s0.11-qa` | none | in review (PR #33) |
+| S0.12 Fix QA F1: preview 404s lose the security headers | `m0/s0.12-preview-404-headers` | G-HEADERS, G-BDD | planned (from `docs/qa/M0.md` F1) |
+| S0.13 Fix QA F2: Stop hook misses renamed or moved locked files | `m0/s0.13-hook-locked-renames` | Stop hook | planned (from `docs/qa/M0.md` F2) |
+| S0.14 Fix QA F3: long unbroken words overflow at 320 px | `m0/s0.14-long-word-wrap` | G-BDD, G-A11Y | planned (from `docs/qa/M0.md` F3) |
+| S0.15 Fix QA F4: the not-found page answers 200 at `/404` | `m0/s0.15-404-status` | G-BDD, G-LINK | planned (from `docs/qa/M0.md` F4) |
 
 Slices run in this order; S0.8 runs before S0.7 so that G-SELF proves every patch from then on
 (owner decision, 2026-11-30). Each is one branch and one PR (P7, CLAUDE.md). From S0.3a on, agent
@@ -664,6 +668,77 @@ on 2026-11-30.
 - **Exit criteria:**
   - `docs/qa/M0.md` has a result for every §6.6 step and for the OD-6 check.
   - Every failure it lists has a new slice in this plan's Status table (§6.6 step 2).
+
+### S0.12 Fix QA F1: preview 404s lose the security headers
+
+- **Gates:** G-HEADERS, G-BDD
+- **R-IDs:** R-NFR-06, R-CNT-02 (OD-4: the 404 headers are a hard requirement)
+- **Failure:** on the preview, a request for an unknown address that isn't a browser navigation
+  (`curl`, `fetch`, a crawler) gets a bare `Not found` with none of the 5 required headers.
+  Browser navigations and production are correct. ADR-0025 assumed previews handle 404s like
+  production. The gauntlet missed it because it runs against `wrangler dev` locally, never the
+  deployed preview.
+- **Adds:**
+  - A failing test first: the R-NFR-06 scenario "An unknown address requested by a non-browser
+    client still carries every header" (`docs/qa/M0.md` Step 2), and a way to run the
+    security-headers and baseline feature files against a deployed URL given as an environment
+    variable.
+  - A fix in the deploy config, or a documented Cloudflare setting, so the preview answers unknown
+    addresses as production does; ADR-0025 corrected by a new ADR.
+  - Locked files (`features/`, `gates/`): the owner applies them in a `gate-change` PR. A
+    post-deploy check of the preview is a gate change. Exempting previews from OD-4 is the owner's
+    decision alone; no ADR can waive it.
+- **Exit criteria:**
+  - The new scenario fails on the S0.11 preview and passes on this slice's preview and production.
+  - `curl -sI <preview>/no-such-page/` shows status 404 and all 5 headers.
+
+### S0.13 Fix QA F2: Stop hook misses renamed or moved locked files
+
+- **Gates:** the Stop hook (§6.7)
+- **R-IDs:** none (`@harness`)
+- **Failure:** `git mv` of `CLAUDE.md`, or of a feature file inside or out of `features/`,
+  staged or committed, ends the turn with exit 0. Deleting the same files is caught.
+- **Adds:**
+  - A failing test first: the `@harness` scenario "A turn cannot end after a locked file was
+    renamed or moved on the branch" (`docs/qa/M0.md` Step 2).
+  - The Stop hook treats a rename or move of a locked file like an edit or deletion.
+  - `.claude/` and `features/` are locked: the owner applies this in a `gate-change` PR.
+  - Check whether CI (G-RATCHET's label rules) catches the same rename, and add a test if it
+    doesn't.
+- **Exit criteria:**
+  - The new scenario fails before the change and passes after.
+  - The existing `features/harness/stop-hook.feature` scenarios still pass.
+
+### S0.14 Fix QA F3: long unbroken words overflow at 320 px
+
+- **Gates:** G-BDD, G-A11Y
+- **R-IDs:** R-NFR-04
+- **Failure:** a 500-character word makes the page 8,008 px wide at 320 px in all 3 engines; a
+  long URL makes it 453 px wide in Chromium and WebKit.
+- **Adds:**
+  - A failing test first: the R-NFR-04 scenario "A very long unbroken word does not make the page
+    scroll sideways at 320 px", using mock copy under `src/content/_mock/` (`mock: true`). A new
+    feature file, or an owner-approved addition to a locked one.
+  - Wrapping rules in the site's stylesheet so long words and URLs break instead of overflowing.
+- **Exit criteria:**
+  - The scenario fails before the change and passes after, in Chromium, Firefox and WebKit.
+  - G-VIS and G-A11Y stay green. Any baseline change carries the `snapshot-update` label and a
+    reason.
+
+### S0.15 Fix QA F4: the not-found page answers 200 at `/404`
+
+- **Gates:** G-BDD, G-LINK
+- **R-IDs:** R-CNT-02 (also R-NFR-05, due M1)
+- **Failure:** `/404.html` redirects (307) to `/404`, which answers 200 with the not-found
+  heading, on the preview and in production.
+- **Adds:**
+  - A failing test first: the R-CNT-02 scenario "The not-found page is never served with status
+    200" (`docs/qa/M0.md` Step 2).
+  - A fix so `/404` and `/404.html` never answer 200, or, if the owner prefers, an ADR accepting
+    the behavior (low severity).
+- **Exit criteria:**
+  - The scenario fails before the change and passes after, on the preview and in production.
+  - G-HEADERS and the R-NFR-06 scenarios stay green.
 
 ## Coverage check
 
