@@ -90,8 +90,12 @@ screenshot for each check.
 - **Throttled network.** Chromium only, through a CDP session:
   `Network.emulateNetworkConditions` with 400 ms latency and about 50 KB/s each way. The main
   content appears, nothing shifts once it has; record the load time.
-- **Headers.** `curl -sI <preview>/` and `curl -sI <preview>/no-such-page/`: both carry every
-  R-NFR-06 header, and the second answers 404 (OD-4).
+- **Headers.** `curl -sI <production>/` and `curl -sI <production>/no-such-page/`: both carry
+  every R-NFR-06 header, and the second answers 404 (OD-4). Production is
+  `https://personal.r-lee-intl.workers.dev` until S7.3. On the preview, check the same two
+  addresses with a browser page load only: previews are exempt for non-browser 404s (OD-9,
+  ADR-0026), so a bare `Not found` without headers from curl on a preview is not a failure.
+  Also confirm the latest `production` workflow run is green (`gh run list --workflow production`).
 
 ## Step 4: One post, end to end
 
