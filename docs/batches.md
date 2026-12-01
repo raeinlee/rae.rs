@@ -25,9 +25,9 @@ built"), and the plan wins on anything else.
 |---|---|---|---|---|
 | 0 | S0.1, S0.2a, S0.2b | (built one at a time, before batches) | n/a | done |
 | 1 | S0.3a, S0.3b, S0.4a, S0.4b | The hello-world page exists: the owner can see it locally | none | done |
-| 2 | S0.5a, S0.5b, S0.5c, S0.6a, S0.6b | Branch protection and labels need the owner (S0.6b) | none | S0.6b in review (PR #20) |
-| 3 | S0.8, S0.7, S0.9a | S0.9a needs the owner's Cloudflare dashboard steps, then the first preview link | none | planned |
-| 4 | S0.9b, S0.10, S0.11 | M0 closes: the verifier's QA report and the owner's review | S0.10 may need a session started with `CLAUDE_HARNESS_UNLOCK=1` (plan, S0.10) | planned |
+| 2 | S0.5a, S0.5b, S0.5c, S0.6a, S0.6b | Branch protection and labels need the owner (S0.6b) | none | done |
+| 3 | S0.8, S0.7, S0.9a | S0.9a needs the owner's Cloudflare dashboard steps, then the first preview link | none | done |
+| 4 | S0.9b, S0.10, S0.11 | M0 closes: the verifier's QA report and the owner's review | S0.10 may need a session started with `CLAUDE_HARNESS_UNLOCK=1` (plan, S0.10) | in progress |
 
 After S0.6b merges, the owner sets up branch protection and the three labels, following
 `docs/ops/branch-protection.md`.
