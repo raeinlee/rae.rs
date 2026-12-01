@@ -253,7 +253,7 @@ describe('scanBase', () => {
 
 describe('secretsGate, with the real gitleaks', () => {
   beforeAll(async () => {
-    await installGitleaks(ROOT);
+    (await installGitleaks(ROOT)).remove();
   }, 120_000);
 
   it('passes a branch with no secrets', async () => {
