@@ -30,7 +30,6 @@ const SPEC_CHANGE = [
   'docs/requirements.yml',
   'docs/plan.md',
   'docs/adr/',
-  'SETUP.md',
 ];
 
 const GATE_CHANGE = [
