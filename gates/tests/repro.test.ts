@@ -9,12 +9,13 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   ALLOWLIST_FILE,
   buildIn,
   cleanCopies,
+  cleanCopy,
   compareTrees,
   type Difference,
   excuse,
@@ -232,13 +233,20 @@ describe('cleanCopies', () => {
     for (const dir of made) expect(existsSync(join(dir, 'node_modules'))).toBe(false);
   });
 
-  it('fails, leaving no copy behind, on a source file it cannot copy', () => {
+  it('fails on a source file it cannot copy, rather than build an incomplete copy', () => {
     // A submodule is a folder in the working tree that git lists as one file.
     const root = gitRepo({ 'a.txt': 'a' });
     mkdirSync(join(root, 'sub'));
     const gitlink = ['update-index', '--add', '--cacheinfo', `160000,${'a'.repeat(40)},sub`];
     execFileSync('git', gitlink, { cwd: root });
     expect(() => cleanCopies(root)).toThrow();
+  });
+
+  it('makes a single copy too, named by its prefix', () => {
+    const dir = cleanCopy(gitRepo({ 'a.txt': 'a' }), 'g-harness');
+    made = [dir];
+    expect(basename(dir)).toMatch(/^g-harness-/);
+    expect(readFileSync(join(dir, 'a.txt'), 'utf8')).toBe('a');
   });
 
   it('keeps nothing once removed', () => {

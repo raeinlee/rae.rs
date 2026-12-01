@@ -191,20 +191,25 @@ function copyInto(root: string, files: string[], dir: string): void {
   linkPackages(root, dir);
 }
 
+/**
+ * A clean copy of the source in a new temporary folder whose name starts with `prefix`. The
+ * harness scenarios (features/harness/) use it too.
+ */
+export function cleanCopy(root: string, prefix: string, files = sourceFiles(root)): string {
+  const dir = mkdtempSync(join(tmpdir(), `${prefix}-`));
+  try {
+    copyInto(root, files, dir);
+  } catch (err) {
+    removeCopies([dir]);
+    throw err;
+  }
+  return dir;
+}
+
 /** Two clean copies of the source, each in a new temporary folder with a different path. */
 export function cleanCopies(root: string): string[] {
   const files = sourceFiles(root);
-  const dirs: string[] = [];
-  try {
-    for (const name of BUILDS) {
-      dirs.push(mkdtempSync(join(tmpdir(), `g-repro-${name}-`)));
-      copyInto(root, files, dirs[dirs.length - 1] as string);
-    }
-  } catch (err) {
-    removeCopies(dirs);
-    throw err;
-  }
-  return dirs;
+  return BUILDS.map((name) => cleanCopy(root, `g-repro-${name}`, files));
 }
 
 /** Removes the copies and everything built in them. */
