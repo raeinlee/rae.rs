@@ -2,8 +2,10 @@
 //
 //   node gates/scripts/secrets.ts      writes $GATE_RESULT
 //
-// Installs gitleaks 8.30.1 into .cache/tools/gitleaks/ from its GitHub release, refusing any
-// archive whose SHA-256 differs from the one pinned here, and scans every commit the change adds:
+// Downloads gitleaks 8.30.1 into .cache/tools/gitleaks/ from its GitHub release, refusing any
+// archive whose SHA-256 differs from the one pinned here. Each run extracts the binary into a new
+// folder of its own and removes it when the scan ends, so runs at the same time never touch each
+// other's gitleaks (ADR-0024). It scans every commit the change adds:
 // a pull request's commits from its base, a push's new commits, or, outside CI, the commits since
 // the branch left master. Uncommitted changes and new files are scanned too, as one more commit
 // made only for the scan, so a patch applied to the working tree is caught as well.
@@ -15,13 +17,14 @@
 // file, line, rule and commit only.
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -63,19 +66,36 @@ const fetchBytes: Download = async (url) => {
 
 const sha256Of = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
+/** A run's own copy of gitleaks, and how to remove it. */
+export interface Gitleaks {
+  binary: string;
+  remove: () => void;
+}
+
 /**
- * Installs gitleaks and returns its path. The archive is cached in .cache/tools and checked
- * against its pinned SHA-256 every time; the binary is extracted from it afresh.
+ * Installs gitleaks for one run. The archive is cached in .cache/tools and checked against its
+ * pinned SHA-256 every time. A first download is written under a name of its own and then renamed
+ * into place, so no run ever reads a partly written archive. The binary is extracted into a new
+ * folder that belongs to this run alone; call remove() when the run ends.
  */
 export async function installGitleaks(
   root: string,
   download: Download = fetchBytes,
-): Promise<string> {
+): Promise<Gitleaks> {
   const { file, sha256 } = archiveFor(process.platform, process.arch);
   const dir = join(root, TOOLS_DIR);
   const archive = join(dir, file);
   mkdirSync(dir, { recursive: true });
-  if (!existsSync(archive)) writeFileSync(archive, await download(`${RELEASES}/${file}`));
+  if (!existsSync(archive)) {
+    const bytes = await download(`${RELEASES}/${file}`);
+    const partial = `${archive}.${randomUUID()}.download`;
+    try {
+      writeFileSync(partial, bytes);
+      renameSync(partial, archive);
+    } finally {
+      rmSync(partial, { force: true });
+    }
+  }
   const actual = sha256Of(readFileSync(archive));
   if (actual !== sha256) {
     rmSync(archive, { force: true });
@@ -83,11 +103,15 @@ export async function installGitleaks(
       `The SHA-256 of ${file} is ${actual}, which does not match the pinned ${sha256}.`,
     );
   }
-  const bin = join(dir, 'bin');
-  rmSync(bin, { recursive: true, force: true });
-  mkdirSync(bin);
-  execFileSync('tar', ['-xzf', archive, '-C', bin, 'gitleaks']);
-  return join(bin, 'gitleaks');
+  const folder = mkdtempSync(join(dir, 'run-'));
+  const remove = () => rmSync(folder, { recursive: true, force: true });
+  try {
+    execFileSync('tar', ['-xzf', archive, '-C', folder, 'gitleaks']);
+  } catch (err) {
+    remove();
+    throw err;
+  }
+  return { binary: join(folder, 'gitleaks'), remove };
 }
 
 const git = (root: string, args: string[], env: NodeJS.ProcessEnv = {}) =>
@@ -178,7 +202,15 @@ const gitleaksEnv = (env: NodeJS.ProcessEnv) =>
   );
 
 async function scan(root: string, env: NodeJS.ProcessEnv) {
-  const binary = await installGitleaks(root);
+  const gitleaks = await installGitleaks(root);
+  try {
+    return runGitleaks(root, env, gitleaks.binary);
+  } finally {
+    gitleaks.remove();
+  }
+}
+
+function runGitleaks(root: string, env: NodeJS.ProcessEnv, binary: string) {
   const base = scanBase(root, env);
   const { tip, extra } = workingTreeCommit(root);
   const range = base ? `${base}..${tip}` : tip;
@@ -227,7 +259,7 @@ export interface SecretsIo {
 
 /** Runs G-SECRETS. Returns the exit code: 0 pass, 1 fail. */
 export async function secretsGate(io: SecretsIo): Promise<number> {
-  let outcome: Awaited<ReturnType<typeof scan>> = {
+  let outcome: ReturnType<typeof runGitleaks> = {
     findings: [],
     problems: [],
     commits: 0,

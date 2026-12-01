@@ -4,18 +4,21 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   archiveFor,
   GITLEAKS_CONFIG,
   installGitleaks,
   scanBase,
   secretsGate,
+  TOOLS_DIR,
 } from '../scripts/secrets.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
@@ -95,6 +98,126 @@ describe('installGitleaks', () => {
     ).rejects.toThrow(/SHA-256 .* does not match the pinned/);
     const again = installGitleaks(root, async () => new TextEncoder().encode('still not'));
     await expect(again).rejects.toThrow(/does not match/);
+  });
+});
+
+describe('installGitleaks, one folder per run', () => {
+  const pinned = archiveFor(process.platform, process.arch);
+  const cached = () => readFileSync(join(ROOT, TOOLS_DIR, pinned.file));
+  const tools = (root: string) => readdirSync(join(root, TOOLS_DIR)).sort();
+
+  beforeAll(async () => {
+    (await installGitleaks(ROOT)).remove();
+  }, 120_000);
+
+  it('renames a first download into place, leaving no partial file, and removes its folder', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'g-secrets-install-'));
+    const gitleaks = await installGitleaks(root, async () => cached());
+    expect(execFileSync(gitleaks.binary, ['version'], { encoding: 'utf8' })).toContain('8.30.1');
+    const [run1, ...rest] = tools(root).filter((name) => name !== pinned.file);
+    expect(run1).toMatch(/^run-/);
+    expect(rest).toEqual([]);
+    expect(tools(root)).toContain(pinned.file);
+    gitleaks.remove();
+    expect(tools(root)).toEqual([pinned.file]);
+  });
+
+  it('gives each run its own gitleaks, which outlives another run removing its own', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'g-secrets-install-'));
+    const first = await installGitleaks(root, async () => cached());
+    const second = await installGitleaks(root, async () => {
+      throw new Error('the archive is cached, so nothing is downloaded');
+    });
+    expect(second.binary).not.toBe(first.binary);
+    second.remove();
+    expect(execFileSync(first.binary, ['version'], { encoding: 'utf8' })).toContain('8.30.1');
+    first.remove();
+  });
+
+  it('leaves neither archive nor partial file when the checksum does not match', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'g-secrets-install-'));
+    await expect(
+      installGitleaks(root, async () => new TextEncoder().encode('not gitleaks')),
+    ).rejects.toThrow(/does not match the pinned/);
+    expect(tools(root)).toEqual([]);
+  });
+
+  describe('from the release, when nothing is cached', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('downloads the pinned archive from its GitHub release', async () => {
+      const root = mkdtempSync(join(tmpdir(), 'g-secrets-install-'));
+      const urls: string[] = [];
+      vi.stubGlobal('fetch', async (url: string) => {
+        urls.push(url);
+        return new Response(cached());
+      });
+      (await installGitleaks(root)).remove();
+      expect(urls).toEqual([
+        `https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/${pinned.file}`,
+      ]);
+      expect(tools(root)).toEqual([pinned.file]);
+    });
+
+    it('fails, keeping nothing, when the download fails', async () => {
+      const root = mkdtempSync(join(tmpdir(), 'g-secrets-install-'));
+      vi.stubGlobal('fetch', async () => new Response('gone', { status: 404 }));
+      await expect(installGitleaks(root)).rejects.toThrow(/failed: HTTP 404/);
+      expect(tools(root)).toEqual([]);
+    });
+  });
+
+  it('removes its folder when extracting fails', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'g-secrets-install-'));
+    const bin = mkdtempSync(join(tmpdir(), 'g-secrets-tar-'));
+    writeFileSync(join(bin, 'tar'), '#!/bin/sh\nexit 2\n', { mode: 0o755 });
+    const path = process.env.PATH;
+    process.env.PATH = `${bin}:${path}`;
+    try {
+      await expect(installGitleaks(root, async () => cached())).rejects.toThrow(/tar/);
+    } finally {
+      process.env.PATH = path;
+    }
+    expect(tools(root)).toEqual([pinned.file]);
+  });
+});
+
+describe('secretsGate fails closed when gitleaks misbehaves', () => {
+  /** Runs the gate with a stand-in for tar that installs `gitleaks` as the given script. */
+  async function withGitleaks(script: string) {
+    const root = repo();
+    commit(root, { 'src/a.ts': 'export const a = 1;\n' });
+    const bin = mkdtempSync(join(tmpdir(), 'g-secrets-tar-'));
+    writeFileSync(join(bin, 'gitleaks.sh'), `#!/bin/sh\n${script}\n`);
+    // Called as: tar -xzf <archive> -C <folder> gitleaks
+    writeFileSync(
+      join(bin, 'tar'),
+      `#!/bin/sh\ncp "${join(bin, 'gitleaks.sh')}" "$4/gitleaks"\nchmod +x "$4/gitleaks"\n`,
+      { mode: 0o755 },
+    );
+    const path = process.env.PATH;
+    process.env.PATH = `${bin}:${path}`;
+    try {
+      return await run(root);
+    } finally {
+      process.env.PATH = path;
+    }
+  }
+
+  it('fails when gitleaks writes no report', async () => {
+    const { code, result } = await withGitleaks('exit 0');
+    expect(code).toBe(1);
+    expect(result.problems).toEqual(['Error: gitleaks wrote no report (exit code 0).']);
+  });
+
+  it('fails when gitleaks exits with an error but reports no finding', async () => {
+    const { code, result } = await withGitleaks(
+      `for a in "$@"; do case "$a" in --report-path=*) echo '[]' > "\${a#--report-path=}";; esac; done\nexit 2`,
+    );
+    expect(code).toBe(1);
+    expect(result.problems).toEqual(['gitleaks exited with code 2.']);
   });
 });
 
@@ -231,6 +354,36 @@ describe('secretsGate, with the real gitleaks', () => {
     });
     expect(out.status).toBe(1);
     expect(out.stdout).toContain('secrets: FAIL.');
+  });
+
+  it("removes the run's gitleaks folder after a pass, a fail and an error", async () => {
+    const pinned = archiveFor(process.platform, process.arch);
+    const own = (root: string) => {
+      // Its own tool cache, not the shared link, so other runs' folders don't show here.
+      rmSync(join(root, '.cache', 'tools'));
+      mkdirSync(join(root, TOOLS_DIR), { recursive: true });
+      copyFileSync(join(ROOT, TOOLS_DIR, pinned.file), join(root, TOOLS_DIR, pinned.file));
+      return root;
+    };
+    const tools = (root: string) => readdirSync(join(root, TOOLS_DIR));
+
+    const passing = own(repo());
+    commit(passing, { 'src/a.ts': 'export const a = 1;\n' });
+    expect((await run(passing)).code).toBe(0);
+    expect(tools(passing)).toEqual([pinned.file]);
+
+    const failing = own(repo());
+    commit(failing, { 'scripts/deploy.sh': LEAK });
+    expect((await run(failing)).code).toBe(1);
+    expect(tools(failing)).toEqual([pinned.file]);
+
+    const broken = own(repo());
+    const event = join(broken, 'event.json');
+    writeFileSync(event, 'not json');
+    const { code, result } = await run(broken, { GITHUB_EVENT_PATH: event });
+    expect(code).toBe(1);
+    expect(result.problems[0]).toMatch(/JSON/);
+    expect(tools(broken)).toEqual([pinned.file]);
   });
 
   it('lets two runs at once, sharing .cache/tools, each finish with the right result', async () => {
