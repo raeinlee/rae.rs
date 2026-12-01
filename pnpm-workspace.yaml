@@ -1,3 +1,7 @@
 allowBuilds:
   esbuild: false
   workerd: false
+
+# GHSA-37g9-w4hg-h9qr: miniflare (through wrangler) pins ws@8.21.0; the fix is in 8.23.0 (ADR-0030).
+overrides:
+  ws@8.21.0: 8.23.1
