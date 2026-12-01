@@ -276,16 +276,16 @@ describe('ratchetGate', () => {
     const { code, out, result } = runGate(
       THRESHOLDS,
       null,
-      { 'coverage.lib.lines': 98.5, 'mutation.bloom': 85 },
+      { 'coverage.lib.lines': 98.5, 'coverage.repo.lines': 50 },
       'scores',
     );
     expect(code).toBe(0);
     expect(out).toContain(
       'no baseline: master has no successful gauntlet run; checked 2 scores against the gates/thresholds.json floors on master',
     );
-    expect(out).toContain('skipped: mutation.bloom');
+    expect(out).toContain('skipped: coverage.repo.lines');
     expect(result).toMatchObject({ baseline: null, fallback: 'thresholds', problems: [] });
-    expect(result.skipped[0]).toContain('mutation.bloom');
+    expect(result.skipped[0]).toContain('coverage.repo.lines');
   });
 
   it("takes the floors from master's thresholds, not this branch's", () => {

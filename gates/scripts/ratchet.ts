@@ -11,9 +11,11 @@
 //   removed, changes direction or stops blocking;
 // - trace.enforcedMilestones loses a milestone, or mock.enforceOnRepo goes back to false;
 // - a coverage or mutation score this run measured is below the score in the reports of
-//   master's latest successful gauntlet run (the gauntlet-reports artifact).
-// A score only one side has is listed as skipped, not failed: new areas have no record on master,
-// and areas with no code yet have no score.
+//   master's latest successful gauntlet run (the gauntlet-reports artifact);
+// - master has never had a successful run, and a score is below its floor in master's
+//   gates/thresholds.json (ADR-0031: a new repository has no baseline yet).
+// A score only one side has, or with no floor, is listed as skipped, not failed: new areas have
+// no record on master, and areas with no code yet have no score.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
@@ -90,6 +92,24 @@ export function scoreComparison(
   return { problems, skipped };
 }
 
+/** Scores below their floor (a blocking `min` limit), and scores with no floor. */
+export function floorComparison(
+  thresholds: Thresholds,
+  head: Record<string, number>,
+): { problems: string[]; skipped: string[] } {
+  const problems: string[] = [];
+  const skipped: string[] = [];
+  for (const [id, now] of Object.entries(head).sort(([a], [b]) => a.localeCompare(b))) {
+    const floor = thresholds.limits[id];
+    if (floor?.direction !== 'min' || floor.blocking === false) {
+      skipped.push(`${id}: ${THRESHOLDS_FILE} has no floor for it.`);
+    } else if (now < floor.value) {
+      problems.push(`${id}: ${now} is below its floor of ${floor.value} in ${THRESHOLDS_FILE}.`);
+    }
+  }
+  return { problems, skipped };
+}
+
 /** The coverage and mutation scores in a reports directory's gate reports. */
 export function metricsFromReports(reportsDir: string): Record<string, number> {
   const found: Record<string, number> = {};
@@ -134,20 +154,32 @@ export interface RatchetIo extends GateIo {
   fetchBaseline: () => Baseline | null;
 }
 
-function compareThresholds(io: RatchetIo): string[] {
+/** Master's thresholds (the PR's base), or why they can't be read. */
+function masterThresholds(io: RatchetIo): Thresholds | string {
   const base = baseCommit(io.root, readPullRequest(io.env.GITHUB_EVENT_PATH)?.baseSha ?? null);
   const text = base === null ? null : git(io.root, ['show', `${base}:${THRESHOLDS_FILE}`]);
-  if (text === null) return [`no ${THRESHOLDS_FILE} on master to compare with.`];
+  if (text === null) return `no ${THRESHOLDS_FILE} on master to compare with.`;
   try {
-    return thresholdProblems(parseThresholds(text), readThresholds(io.root));
+    return parseThresholds(text);
+  } catch (err) {
+    return String(err);
+  }
+}
+
+function compareThresholds(io: RatchetIo): string[] {
+  const base = masterThresholds(io);
+  if (typeof base === 'string') return [base];
+  try {
+    return thresholdProblems(base, readThresholds(io.root));
   } catch (err) {
     return [String(err)];
   }
 }
 
-function fetchSafely(io: RatchetIo): Baseline | string {
+/** Master's baseline; null if master has never had a successful run; a string if reading failed. */
+function fetchSafely(io: RatchetIo): Baseline | null | string {
   try {
-    return io.fetchBaseline() ?? 'no baseline: master has no successful gauntlet run.';
+    return io.fetchBaseline();
   } catch (err) {
     return `no baseline: reading master's gauntlet-reports failed (${String(err)}).`;
   }
@@ -165,10 +197,26 @@ interface PartResult {
   extra: Record<string, unknown>;
 }
 
+/**
+ * Master has never had a successful run, so there are no scores to compare with: checks the
+ * floors in master's thresholds instead (ADR-0031). A failed download never comes here.
+ */
+function compareFloors(io: RatchetIo, head: Record<string, number>): PartResult {
+  const value =
+    'no baseline: master has no successful gauntlet run; ' +
+    `checked ${Object.keys(head).length} scores against the ${THRESHOLDS_FILE} floors on master`;
+  const base = masterThresholds(io);
+  const floors =
+    typeof base === 'string' ? { problems: [base], skipped: [] } : floorComparison(base, head);
+  const extra = { skipped: floors.skipped, baseline: null, fallback: 'thresholds', metrics: head };
+  return { problems: floors.problems, value, skipped: floors.skipped, extra };
+}
+
 /** Compares this run's scores with master's latest successful gauntlet run. */
 function compareScores(io: RatchetIo): PartResult {
   const baseline = fetchSafely(io);
   const head = metricsFromReports(join(io.root, 'reports'));
+  if (baseline === null) return compareFloors(io, head);
   const from = typeof baseline === 'string' ? null : baseline.run;
   const value = `${Object.keys(head).length} scores against master${from ? ` ${from}` : ''}`;
   if (typeof baseline === 'string') {
@@ -176,11 +224,11 @@ function compareScores(io: RatchetIo): PartResult {
       problems: [baseline],
       value,
       skipped: [],
-      extra: { skipped: [], baseline: from, metrics: head },
+      extra: { skipped: [], baseline: from, fallback: null, metrics: head },
     };
   }
   const scores = scoreComparison(baseline.metrics, head);
-  const extra = { skipped: scores.skipped, baseline: from, metrics: head };
+  const extra = { skipped: scores.skipped, baseline: from, fallback: null, metrics: head };
   return { problems: scores.problems, value, skipped: scores.skipped, extra };
 }
 

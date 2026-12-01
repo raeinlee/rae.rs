@@ -3,7 +3,8 @@
 - Status: Proposed in the S0.6a PR. Accepted when the owner merges it.
 - Date: 2026-11-30
 - Slice: S0.6a (`m0/s0.6a-ratchet`)
-- Amended by: ADR-0015 (the score comparison runs on Linux only)
+- Amended by: ADR-0015 (the score comparison runs on Linux only), ADR-0031 (no successful master
+  run: check floors instead of failing)
 
 ## Context
 
@@ -38,7 +39,9 @@ this run's. It runs after G-COV and G-MUT (order 280).
 - A score that only one side has is listed as **skipped**, not failed: a new mutation area has no
   record on `master`, and an area with no code yet has no score.
 - No baseline at all (no successful `master` run, or the download fails) **fails** the gate. A
-  ratchet that passes when it can't see `master` would be a silent pass.
+  ratchet that passes when it can't see `master` would be a silent pass. (Amended by ADR-0031:
+  with no successful `master` run, the scores are checked against their floors instead. A failed
+  download still fails.)
 - Only successful runs count, so a red `master` run never becomes the baseline.
 
 Committing baselines to the repository was the alternative. It needs a bot to write to `master`
