@@ -1,5 +1,12 @@
-import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -225,4 +232,90 @@ describe('secretsGate, with the real gitleaks', () => {
     expect(out.status).toBe(1);
     expect(out.stdout).toContain('secrets: FAIL.');
   });
+
+  it('lets two runs at once, sharing .cache/tools, each finish with the right result', async () => {
+    const clean = repo();
+    commit(clean, { 'src/a.ts': 'export const a = 1;\n' });
+    const leaky = repo();
+    const sha = commit(leaky, { 'scripts/deploy.sh': LEAK });
+    const first = startPaused(clean, 'after');
+    const second = startPaused(leaky, 'before');
+    const codes: (number | null)[] = [];
+    try {
+      // The first run has gitleaks extracted and is about to run it; the second then starts its
+      // own install and is held just before it extracts. The first finishes before the second
+      // goes on.
+      await first.ready();
+      second.start();
+      await second.ready();
+      first.go();
+      codes.push(await first.done);
+    } finally {
+      first.go();
+      second.go();
+    }
+    codes.push(await second.done);
+    expect(codes).toEqual([0, 1]);
+    expect(second.result().findings).toEqual([
+      { rule: 'generic-api-key', file: 'scripts/deploy.sh', line: 1, commit: sha.slice(0, 7) },
+    ]);
+  });
 });
+
+/**
+ * Starts the gate as its manifest does, with a stand-in for tar that holds the run until go() is
+ * called: after extracting gitleaks ('after') or before extracting it ('before'). This makes two
+ * runs overlap the same way every time.
+ */
+function startPaused(root: string, pause: 'after' | 'before') {
+  const bin = mkdtempSync(join(tmpdir(), 'g-secrets-tar-'));
+  const realTar = execFileSync('sh', ['-c', 'command -v tar'], { encoding: 'utf8' }).trim();
+  writeFileSync(
+    join(bin, 'tar'),
+    [
+      '#!/bin/sh',
+      `if [ "$TAR_PAUSE" = after ]; then "${realTar}" "$@" || exit $?; fi`,
+      ': > "$TAR_READY"',
+      'while [ ! -e "$TAR_GO" ]; do sleep 0.05; done',
+      `if [ "$TAR_PAUSE" = before ]; then exec "${realTar}" "$@"; fi`,
+      '',
+    ].join('\n'),
+    { mode: 0o755 },
+  );
+  const ready = join(bin, 'ready');
+  const go = join(bin, 'go');
+  const resultFile = join(root, 'result.json');
+  let resolveDone: (code: number | null) => void = () => undefined;
+  const done = new Promise<number | null>((resolve) => {
+    resolveDone = resolve;
+  });
+  const start = () => {
+    const child = spawn(process.execPath, [join(ROOT, 'gates/scripts/secrets.ts')], {
+      cwd: root,
+      env: {
+        ...process.env,
+        PATH: `${bin}:${process.env.PATH}`,
+        TAR_PAUSE: pause,
+        TAR_READY: ready,
+        TAR_GO: go,
+        GATE_RESULT: resultFile,
+        GITHUB_EVENT_PATH: '',
+      },
+      stdio: 'ignore',
+    });
+    child.on('exit', (code) => resolveDone(code));
+  };
+  if (pause === 'after') start();
+  return {
+    start,
+    ready: async () => {
+      for (let waited = 0; !existsSync(ready); waited += 50) {
+        if (waited > 20_000) throw new Error(`The ${pause} run never reached tar.`);
+        await new Promise((r) => setTimeout(r, 50));
+      }
+    },
+    go: () => writeFileSync(go, ''),
+    done,
+    result: () => JSON.parse(readFileSync(resultFile, 'utf8')),
+  };
+}
