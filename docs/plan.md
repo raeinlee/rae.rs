@@ -769,6 +769,16 @@ on 2026-11-30.
   - The scenario fails before the change and passes after, on the preview and in production.
   - G-HEADERS and the R-NFR-06 scenarios stay green.
 
+### S0.16 Fix: `ws` advisory through `wrangler`
+
+- **Gates:** G-DEPS
+- **R-IDs:** none
+- **Failure:** GHSA-37g9-w4hg-h9qr (high, published 2026-12-01) affects `ws@8.21.0`, which
+  `wrangler` brings in through `miniflare`. G-DEPS fails on every run; no newer `wrangler` fixes it.
+- **Adds:** a pnpm override to `ws@8.23.1` in `pnpm-workspace.yaml`, and ADR-0030.
+- **Exit criteria:** G-DEPS passes, and the gates that run the site through `wrangler dev`
+  (G-BDD, G-NOJS, G-HEADERS, G-LH) still pass.
+
 ## Coverage check
 
 ### Gates (§6.1): 29 total, 26 in M0
