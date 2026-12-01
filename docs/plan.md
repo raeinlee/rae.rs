@@ -33,14 +33,14 @@ The owner approved OD-1 to OD-6 after the M0 plan audit, and whitepaper v0.6 ado
 | S0.4b Accessibility and visual regression | `m0/s0.4b-a11y-visual` | G-A11Y, G-VIS | done (PR #9, landed on `master` by #14) |
 | S0.5a Lighthouse and JS budgets | `m0/s0.5a-perf-budgets` | G-LH, G-JS | done (PR #10) |
 | S0.5b HTML, links and redaction | `m0/s0.5b-build-output` | G-HTML, G-LINK, G-REDACT | done (PR #11) |
-| S0.5c Supply chain | `m0/s0.5c-supply-chain` | G-SECRETS, G-DEPS | done (PR #12) |
+| S0.5c Supply chain | `m0/s0.5c-supply-chain` | G-SECRETS, G-DEPS | done (PR #12); gitleaks race fix in review (PR #31, gate-change, ADR-0024) |
 | S0.6a Ratchet and label rules | `m0/s0.6a-ratchet` | G-RATCHET | done (PR #16) |
 | S0.6b Ownership and human content | `m0/s0.6b-ownership` | G-HUMAN | done (PR #20) |
 | S0.8 Gate self-tests and schedules | `m0/s0.8-selftest` | G-SELF | done (PR #22) |
 | S0.7 Gate report | `m0/s0.7-gate-report` | none | done (PR #24) |
-| S0.9a Hosting and security headers | `m0/s0.9a-hosting` | G-HEADERS | done (PR #25, #27) |
+| S0.9a Hosting and security headers | `m0/s0.9a-hosting` | G-HEADERS | done (PR #25, #27); preview-build fix in review (PR #32, ADR-0025) |
 | S0.9b Reproducible build | `m0/s0.9b-repro` | G-REPRO | done (PR #29) |
-| S0.10 Agent harness guidance | `m0/s0.10-harness-guidance` | none | in review (PR #30) |
+| S0.10 Agent harness guidance | `m0/s0.10-harness-guidance` | none | done (PR #30) |
 | S0.11 M0 QA run | `m0/s0.11-qa` | none | planned |
 
 Slices run in this order; S0.8 runs before S0.7 so that G-SELF proves every patch from then on
