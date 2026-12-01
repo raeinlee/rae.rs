@@ -41,7 +41,7 @@ The owner approved OD-1 to OD-6 after the M0 plan audit, and whitepaper v0.6 ado
 | S0.9a Hosting and security headers | `m0/s0.9a-hosting` | G-HEADERS | done (PR #25, #27); preview-build fix done (PR #32, ADR-0025) |
 | S0.9b Reproducible build | `m0/s0.9b-repro` | G-REPRO | done (PR #29) |
 | S0.10 Agent harness guidance | `m0/s0.10-harness-guidance` | none | done (PR #30) |
-| S0.11 M0 QA run | `m0/s0.11-qa` | none | planned |
+| S0.11 M0 QA run | `m0/s0.11-qa` | none | in review (PR #33) |
 
 Slices run in this order; S0.8 runs before S0.7 so that G-SELF proves every patch from then on
 (owner decision, 2026-11-30). Each is one branch and one PR (P7, CLAUDE.md). From S0.3a on, agent
