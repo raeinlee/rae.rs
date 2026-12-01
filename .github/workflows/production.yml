@@ -11,7 +11,9 @@
 # - daily, to catch a change on Cloudflare's side;
 # - by hand, from the Actions tab.
 #
-# A failure opens an issue (or comments on the open one), so it can't go unnoticed.
+# A failure shows as a failed check on master's newest commit, and GitHub emails the owner when a
+# scheduled run fails. It doesn't open an issue: only gate-report.yml may write to issues or PRs
+# (gates/tests/gate-comment.test.ts).
 name: production
 
 on:
@@ -23,7 +25,6 @@ on:
 
 permissions:
   contents: read
-  issues: write # opens or comments on the "Production check failed" issue
 
 concurrency:
   group: production
@@ -31,7 +32,6 @@ concurrency:
 
 env:
   SITE_URL: https://personal.r-lee-intl.workers.dev
-  ISSUE_TITLE: Production check failed
 
 jobs:
   production:
@@ -122,16 +122,3 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-      - name: Report the failure in an issue
-        if: failure() && steps.target.outputs.run == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          body="The production check failed on $SITE_URL at $GITHUB_SHA ($GITHUB_EVENT_NAME): $RUN_URL"
-          open="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$ISSUE_TITLE\" in:title" --json number --jq '.[0].number')"
-          if [ -n "$open" ]; then
-            gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "$body"
-          else
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$ISSUE_TITLE" --body "$body"
-          fi

@@ -43,8 +43,10 @@ exempt previews and to check production instead.
      the default branch);
    - daily at 05:29 UTC, to catch a change on Cloudflare's side;
    - by hand.
-   A failure uploads the test results and opens an issue titled "Production check failed", or
-   comments on the open one.
+   A failure uploads the test results and shows as a failed check on `master`'s newest commit;
+   GitHub emails the owner when a scheduled run fails. The workflow doesn't open an issue: only
+   `gate-report.yml` may write to issues or PRs (`gates/tests/gate-comment.test.ts`), and changing
+   that rule would be a `gate-change`.
 3. **The tests can target a deployed site.** With `SITE_URL` set to an http or https origin,
    `playwright.config.ts` targets it and starts no local server. Without it, nothing changes for
    the gates. A unit test (`tests/unit/hosting/deployed-target.test.ts`) keeps both behaviors.

@@ -41,7 +41,8 @@ dashboards. GitHub holds no Cloudflare secrets, and agents never handle Cloudfla
   a browser to see the real 404 page.
 - The production check (`.github/workflows/production.yml`) runs the security-header and baseline
   scenarios against production after each deploy to `master`, daily, and by hand from the Actions
-  tab. A failure opens an issue titled "Production check failed". To run the same check from your
+  tab. A failure shows as a failed check on `master`'s newest commit, and GitHub emails you when a
+  scheduled run fails. To run the same check from your
   machine: `SITE_URL=https://personal.r-lee-intl.workers.dev pnpm test:deployed` (after
   `pnpm build`).
 - A push to `master` deploys to the production `workers.dev` address.
