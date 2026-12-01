@@ -44,10 +44,10 @@ The owner approved OD-1 to OD-6 after the M0 plan audit, and whitepaper v0.6 ado
 | S0.9b Reproducible build | `m0/s0.9b-repro` | G-REPRO | done (PR #29) |
 | S0.10 Agent harness guidance | `m0/s0.10-harness-guidance` | none | done (PR #30) |
 | S0.11 M0 QA run | `m0/s0.11-qa` | none | done (PR #33) |
-| S0.12 Fix QA F1: preview 404s lose the security headers | `m0/s0.12-preview-404-headers` | G-HEADERS, G-BDD | done (PR #34) |
+| S0.12 Fix QA F1: preview 404s lose the security headers | `m0/s0.12-preview-404-headers` | G-HEADERS, G-BDD | done (PR #34); the verifier checks headers on production (owner `gate-change` PR #39) |
 | S0.13 Fix QA F2: Stop hook misses renamed or moved locked files | `m0/s0.13-hook-locked-renames` | Stop hook | done (PR #35, with the owner's `gate-change` PR #36) |
-| S0.14 Fix QA F3: long unbroken words overflow at 320 px | `m0/s0.14-long-word-wrap` | G-BDD, G-A11Y | in review (PR #37) |
-| S0.15 Fix QA F4: the not-found page answers 200 at `/404` | `m0/s0.15-404-status` | G-BDD, G-LINK | in review (PR #38) |
+| S0.14 Fix QA F3: long unbroken words overflow at 320 px | `m0/s0.14-long-word-wrap` | G-BDD, G-A11Y | done (PR #37) |
+| S0.15 Fix QA F4: the not-found page answers 200 at `/404` | `m0/s0.15-404-status` | G-BDD, G-LINK | done (PR #38) |
 
 Slices run in this order; S0.8 runs before S0.7 so that G-SELF proves every patch from then on
 (owner decision, 2026-11-30). Each is one branch and one PR (P7, CLAUDE.md). From S0.3a on, agent
@@ -76,6 +76,25 @@ merges:
 | The owner has reviewed the preview together with `docs/qa/M0.md` (§8 intro) | S0.11 |
 
 M0 closes when every row in both tables holds.
+
+### M0 close status (2026-12-01)
+
+Every slice, S0.1 to S0.15, is done. OD-10 holds: all four QA failures (F1 to F4) are fixed.
+
+| Row | Holds? | Evidence |
+|---|---|---|
+| CI is green on hello world | yes | `gauntlet` passed on PRs #37, #38 and #39 |
+| Every patch in `gates/selftest/` fails CI | yes | G-SELF in the gate report on `gate-change` PR #39: 27 of 27 patches caught |
+| The Stop hook blocks a deliberate type and lint error | yes | S0.1 PR #2 and the S0.10 scenarios; renames and moves too since S0.13 |
+| The owner has received the first gate report with a preview link | yes | S0.9a PRs #25 and #27 |
+| The verifier's QA report is in `docs/qa/M0.md` | yes | PR #33; its four failures became S0.12 to S0.15, all done |
+| Labels set up and rebase-only merging | yes | Labels `gate-change`, `spec-change` and `snapshot-update` exist; the repository allows rebase merging only |
+| The first scheduled nightly run is green | **no** | `nightly` has no runs: its 03:17 UTC schedule on 2026-12-01 did not start one. Open: the owner starts it by hand (Actions, `nightly`, Run workflow, `nightly`) or waits for the next schedule |
+| A push to `master` deploys, and production serves the hello-world page | yes | The `production` workflow passes after each merge; `https://personal.r-lee-intl.workers.dev/` answers 200, `/no-such-page/`, `/404` and `/404.html` answer 404 with all 5 R-NFR-06 headers |
+| The owner has reviewed the preview together with `docs/qa/M0.md` | owner | The owner confirms |
+
+When the last two rows hold, the owner closes M0 by adding `M0` to `trace.enforcedMilestones` in a
+`gate-change` PR (ADR-0003), and M1 planning starts.
 
 ## Owner actions
 
