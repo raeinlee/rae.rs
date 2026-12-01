@@ -15,5 +15,8 @@
     "directory": "./dist",
     // Unknown addresses get dist/404.html with status 404 (R-CNT-02).
     "not_found_handling": "404-page"
-  }
+  },
+  // Preview builds run `npx wrangler preview` (Worker Previews), which needs this block. It stays
+  // empty, so a preview uses exactly the settings above, as production does (ADR-0025).
+  "previews": {}
 }
