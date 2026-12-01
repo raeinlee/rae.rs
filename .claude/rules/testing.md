@@ -1,0 +1,64 @@
+---
+paths:
+  - "tests/**"
+  - "gates/tests/**"
+  - "features/**"
+---
+
+# Tests and feature files
+
+Tests are what the owner trusts instead of reading code (whitepaper §2). They only ever get
+stronger. This file summarizes the whitepaper and CLAUDE.md; where they differ, they win.
+
+## Test first
+
+- Write the failing test before the code: a unit or property test, a known-answer test, or a
+  Gherkin scenario. Commit it red and keep that commit in the PR's history (P3).
+- New behavior a visitor can see gets a scenario in `features/`, tagged with its `@R-…` IDs from
+  `docs/requirements.yml`. Harness behavior is tagged `@harness`. Any other `@R-…` tag fails
+  G-TRACE.
+
+## Never weaken a test
+
+- No `.skip`, `.only` or `.todo`, and no Gherkin tag that skips, focuses or expects a failure
+  (`@skip`, `@only`, `@fixme`, `@fail`). G-LINT and G-BDD fail them.
+- Never delete or loosen an existing test, assertion or scenario. Lower no threshold and widen no
+  coverage or mutation exclude.
+- A feature file on `master` is accepted and locked. Behavior changes go in a separate
+  `spec-change` PR the owner opens. Write new scenarios in new feature files.
+- A gate script's tests also run it from the command line, the way its manifest does, with and
+  without `$GATE_RESULT`. A new gate script reaches 100% statements, branches and functions:
+  G-RATCHET compares repo coverage with `master` on Linux only, so a drop shows up only in CI.
+
+## Snapshots and baselines
+
+- Adding a new golden snapshot or visual baseline is fine.
+- Changing or deleting an existing one needs the `snapshot-update` label and a one-line reason
+  per file in the PR description (G-GOLD, G-VIS). Never update them just to make a test pass.
+- Visual baselines are generated in CI's Linux container, not on a developer's machine.
+
+## Copy comes from site.yml
+
+- Every string a visitor reads or hears comes from `site.yml`, accessible labels (`aria-label`,
+  `alt`, titles) and status words included (§2.3, OD-5).
+- Tests read expected strings from the same file (`loadSite()`; the mock twin is
+  `src/content/_mock/site.yml`) or assert on structure. Never hard-code copy in a test or a step.
+- Sample content for tests is mock content: under `src/content/_mock/` or `tests/`, marked
+  `mock: true`, and never something that could pass as the owner's words.
+
+## Where tests go
+
+| What | Where | Gate |
+|---|---|---|
+| Unit and property tests | `tests/unit/`, `tests/property/` | G-UNIT, G-COV |
+| Known-answer vectors | `tests/kat/` | G-KAT |
+| Golden outputs | `tests/golden/` | G-GOLD |
+| Gherkin scenarios | `features/`, steps in `tests/bdd/steps/` | G-BDD, in Chromium, Firefox and WebKit |
+| Browser checks | `tests/e2e/` | G-NOJS, G-A11Y, G-VIS |
+| Gate script tests | `gates/tests/` | G-UNIT, G-COV |
+
+- Property tests take their run count from `gates/thresholds.json`; every property runs at least
+  1,000 cases (G-UNIT).
+- Every scenario runs in every engine, so a step must not depend on one browser or on state left
+  by another scenario. Steps that need a repository or a build work in a temporary copy, never in
+  the real working tree.

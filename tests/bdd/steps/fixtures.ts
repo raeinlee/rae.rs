@@ -63,4 +63,4 @@ export const test = base.extend<{ visitor: Visitor }>({
   },
 });
 
-export const { Given, When, Then } = createBdd(test);
+export const { Given, When, Then, After } = createBdd(test);
