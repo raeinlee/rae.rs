@@ -416,6 +416,7 @@ Decisions and work deferred by the owner. Each names what reopens it.
 | Item | Context | Revisit when |
 |---|---|---|
 | Make the repository public, then set up branch protection (`docs/ops/branch-protection.md` steps 1 and 3) | OD-7. Before going public: switch commit email to GitHub's noreply address and decide whether to rewrite past author emails; check the tracked file under `.human/`; reword CLAUDE.md's "The owner does not read code" for job-market readers; add a README explaining the method. | The owner decides, at the latest before launch (M7) |
+| A lasting footer tagline ("Verifiable by design.") | `footer.mockMarker` shows only while a build uses mock content, so it disappears at launch (S7.3, `SITE_ENV=production`). The owner keeps it as the marker's wording until then (decided 2026-12-03). A tagline on every page after launch needs its own string in `site.yml`, written by the owner, and a slice that adds it to the page shell. That changes the look of every page, so it ships as a `snapshot-update` slice, like S1.3d. | The owner decides, at the latest before launch (S7.3) |
 
 ## Design rules for M0
 
