@@ -46,6 +46,9 @@ describe('relativeLuminance', () => {
     // 0x0a / 255 = 0.0392 is below the 0.04045 knee, so it is divided by 12.92.
     expect(relativeLuminance('#0a0a0a')).toBeCloseTo(0.003035, 6);
     expect(relativeLuminance('#808080')).toBeCloseTo(0.2158605, 6);
+    // Channel 10 is the last on the linear segment, channel 11 the first on the curve.
+    expect(relativeLuminance('#0a0000')).toBe(0.2126 * (10 / 255 / 12.92));
+    expect(relativeLuminance('#0b0000')).toBe(0.2126 * ((11 / 255 + 0.055) / 1.055) ** 2.4);
   });
 
   it('accepts only six-digit hex colours', () => {
