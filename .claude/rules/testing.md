@@ -44,7 +44,9 @@ stronger. This file summarizes the whitepaper and CLAUDE.md; where they differ, 
 - Tests read expected strings from the same file (`loadSite()`; the mock twin is
   `src/content/_mock/site.yml`) or assert on structure. Never hard-code copy in a test or a step.
 - Sample content for tests is mock content: under `src/content/_mock/` or `tests/`, marked
-  `mock: true`, and never something that could pass as the owner's words.
+  `mock: true`, and never something that could pass as the owner's words. The one exception is
+  the production sample site under `tests/fixtures/sample-site/`: fictional, not mock-marked
+  (a production build of it must succeed, R-CNT-10), and never deployed.
 
 ## Where tests go
 
