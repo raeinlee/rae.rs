@@ -16,4 +16,4 @@ notFound:
   body: "No record exists at this address. Return to genesis."
 
 footer:
-  mockMarker: "Don't trust. Verify."
+  mockMarker: "Verifiable by design."
