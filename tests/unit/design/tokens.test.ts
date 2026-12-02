@@ -90,7 +90,7 @@ describe('readThemes', () => {
   it('names a missing theme block', () => {
     const lightOnly = `:root {\n${declarations(LIGHT)}\n}\n`;
     expect(() => readThemes(lightOnly)).toThrow('the dark theme has no --bg colour');
-    const darkOnly = css(LIGHT, DARK).replace(/^:root \{[^}]*\}/, '');
+    const darkOnly = css(LIGHT, DARK).replace(/:root \{[^}]*\}/, '');
     expect(() => readThemes(darkOnly)).toThrow('the light theme has no --bg colour');
   });
 });
