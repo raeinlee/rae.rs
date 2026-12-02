@@ -212,9 +212,15 @@ export function cleanCopies(root: string): string[] {
   return BUILDS.map((name) => cleanCopy(root, `g-repro-${name}`, files));
 }
 
-/** Removes the copies and everything built in them. */
-export function removeCopies(dirs: string[]): void {
-  for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+/**
+ * Removes the copies and everything built in them. A process started in a copy can still be
+ * writing while the tree is walked, which fails once with ENOTEMPTY or EBUSY; Node retries
+ * those, and an error that persists is still thrown (ADR-0037).
+ */
+export function removeCopies(dirs: string[], remove: typeof rmSync = rmSync): void {
+  for (const dir of dirs) {
+    remove(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+  }
 }
 
 const tail = (text: string) => text.trimEnd().split('\n').slice(-OUTPUT_LINES).join('\n');
