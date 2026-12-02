@@ -2,6 +2,7 @@
 # is the owner's writing.
 lang: en
 description: "Sample site: a fictional ledger of a lighthouse keeper's tide tables."
+name: "Sample site: the tide-table ledger"
 
 home:
   title: "Sample site — the tide-table ledger"

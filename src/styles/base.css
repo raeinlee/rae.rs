@@ -1,21 +1,91 @@
-/* Base colours for both themes (R-NFR-10), with text contrast above 4.5:1 in each (R-NFR-04).
-   Browsers' own dark-mode defaults fall short: Firefox's failed axe's contrast check. M1 brings
-   the design system (§5). */
+/* The page shell (whitepaper §5.3): one column, static typography, 1 px rules between the
+   header, main and footer, and generous vertical space. No cards, shadows, gradients, rounded
+   containers or icons. Nothing moves (§5.4). */
+
 :root {
   color-scheme: light dark;
-  color: #1a1a1a;
-  background: #ffffff;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color: #ececec;
-    background: #141414;
-  }
-}
-
-/* A long word or web address breaks onto the next line instead of making the page scroll
-   sideways on a narrow screen (R-NFR-04). It only applies when nothing else fits. */
-:root {
+  color: var(--fg);
+  background: var(--bg);
+  font-family: var(--font-text);
+  font-size: 100%;
+  line-height: var(--leading);
+  /* A long word or web address breaks onto the next line instead of making the page scroll
+     sideways on a narrow screen (R-NFR-04). It only applies when nothing else fits. */
   overflow-wrap: anywhere;
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0 auto;
+  padding: 0 var(--space);
+  max-width: var(--measure);
+  font-size: var(--size-body);
+}
+
+header,
+footer {
+  font-family: var(--font-mono);
+}
+
+header {
+  padding: var(--space) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+main {
+  padding: calc(var(--space) * 2) 0;
+}
+
+footer {
+  padding: var(--space) 0 calc(var(--space) * 2);
+  border-top: 1px solid var(--rule);
+  font-size: var(--size-small);
+  color: var(--muted);
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 0 0 var(--space);
+}
+
+h1 {
+  font-size: var(--size-title);
+}
+
+h2,
+h3 {
+  font-size: var(--size-large);
+}
+
+p {
+  margin: 0 0 var(--space);
+}
+
+code,
+kbd,
+samp,
+pre {
+  font-family: var(--font-mono);
+  font-size: var(--size-small);
+}
+
+a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+header p,
+footer p {
+  margin: 0;
+}
+
+/* A keyboard user always sees where focus is (R-NFR-04), in the text colour of the theme. */
+:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 3px;
 }

@@ -1,0 +1,58 @@
+/* Design tokens (whitepaper §5). Colours for both themes follow prefers-color-scheme (R-NFR-10);
+   every text colour meets 4.5:1 on --bg in each (R-NFR-04), which tests/unit/design checks.
+   --accent is reserved for live cryptographic state (§5.2) and nothing else uses it.
+   --rule draws 1 px separators only, never text. */
+
+/* Fallbacks matched to Plex's metrics, so swapping in the web font moves nothing (R-NFR-03).
+   Overrides computed from the fonts' own tables (ADR-0036). Liberation Sans and Liberation Mono
+   share Arial's and Courier New's metrics, for systems without them. */
+@font-face {
+  font-family: "Plex Sans Fallback";
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("LiberationSans");
+  size-adjust: 101.17%;
+  ascent-override: 101.31%;
+  descent-override: 27.18%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Plex Mono Fallback";
+  src:
+    local("Courier New"), local("CourierNewPSMT"), local("Liberation Mono"), local("LiberationMono");
+  size-adjust: 99.98%;
+  ascent-override: 102.52%;
+  descent-override: 27.5%;
+  line-gap-override: 0%;
+}
+
+:root {
+  --bg: #fbfbf9;
+  --fg: #1c1c1a;
+  --muted: #5e5e5a;
+  --rule: #dcdcd6;
+  --accent: #17803a;
+
+  /* Two families (§5.1): a text face for prose, a monospace for structure. */
+  --font-text: "IBM Plex Sans", "Plex Sans Fallback", sans-serif;
+  --font-mono: "IBM Plex Mono", "Plex Mono Fallback", monospace;
+
+  /* The four sizes (§5.1): 13, 16, 20 and 28 px, in rem so text zoom scales them. */
+  --size-small: 0.8125rem;
+  --size-body: 1rem;
+  --size-large: 1.25rem;
+  --size-title: 1.75rem;
+
+  --leading: 1.6;
+  --measure: 68ch;
+  --space: 1.5rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #131312;
+    --fg: #e6e6e1;
+    --muted: #9d9d97;
+    --rule: #34342f;
+    --accent: #4cc76f;
+  }
+}

@@ -21,6 +21,8 @@ export interface Copy {
   lang: string;
   /** The site's summary for search engines, on every page that sets none of its own (R-CNT-05). */
   description: string;
+  /** The site's name, in the header of every page. */
+  name: string;
   home: { title: string; heading: string; intro: string };
   notFound: { title: string; heading: string; body: string };
   footer: { mockMarker: string };
@@ -35,6 +37,7 @@ export interface Site extends Copy {
 export const REQUIRED = [
   'lang',
   'description',
+  'name',
   'home.title',
   'home.heading',
   'home.intro',
