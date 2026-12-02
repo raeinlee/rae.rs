@@ -5,10 +5,13 @@ const HEX = /^#[0-9a-f]{6}$/i;
 /** The weights of red, green and blue in relative luminance. */
 const WEIGHTS = [0.2126, 0.7152, 0.0722];
 
-/** One sRGB channel, 0 to 255, in linear light. */
+/**
+ * One sRGB channel, 0 to 255, in linear light. WCAG's knee is 0.04045, which is 10.3 out of 255,
+ * so channels up to 10 take the linear segment.
+ */
 const linear = (channel: number) => {
   const c = channel / 255;
-  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  return channel <= 10 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 };
 
 /** The relative luminance of a `#rrggbb` colour: 0 for black, 1 for white. */

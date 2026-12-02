@@ -16,7 +16,7 @@ const ROOT_BLOCK = /:root\s*\{([^}]*)\}/;
 function palette(theme: Theme, block: string | undefined): Palette {
   const colours: Partial<Palette> = {};
   for (const token of TOKENS) {
-    const value = new RegExp(`--${token}\\s*:\\s*(#[0-9a-f]{6})\\s*;`, 'i').exec(block ?? '')?.[1];
+    const value = block?.match(new RegExp(`--${token}\\s*:\\s*(#[0-9a-f]{6})\\s*;`, 'i'))?.[1];
     if (value === undefined) throw new Error(`the ${theme} theme has no --${token} colour`);
     colours[token] = value;
   }
@@ -24,14 +24,13 @@ function palette(theme: Theme, block: string | undefined): Palette {
 }
 
 /**
- * The colours of each theme: light from the top-level `:root` rule, dark from the `:root` rule
- * inside `@media (prefers-color-scheme: dark)`.
+ * The colours of each theme: light from the `:root` rule before the dark media query, dark from
+ * the `:root` rule inside `@media (prefers-color-scheme: dark)`.
  */
 export function readThemes(css: string): Record<Theme, Palette> {
   const dark = DARK_BLOCK.exec(css);
-  const rest = dark ? css.replace(dark[0], '') : css;
   return {
-    light: palette('light', ROOT_BLOCK.exec(rest)?.[1]),
+    light: palette('light', ROOT_BLOCK.exec(css.slice(0, dark?.index))?.[1]),
     dark: palette('dark', dark?.[1]),
   };
 }
