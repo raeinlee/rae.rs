@@ -18,6 +18,7 @@ import {
 const copy = (tag: string) => ({
   lang: `${tag}-lang`,
   description: `${tag} description`,
+  name: `${tag} name`,
   home: { title: `${tag} home title`, heading: `${tag} home heading`, intro: `${tag} intro` },
   notFound: { title: `${tag} nf title`, heading: `${tag} nf heading`, body: `${tag} nf body` },
   footer: { mockMarker: `${tag} marker` },
@@ -38,6 +39,7 @@ describe('the strings the pages use', () => {
     expect(REQUIRED).toEqual([
       'lang',
       'description',
+      'name',
       'home.title',
       'home.heading',
       'home.intro',
@@ -46,7 +48,7 @@ describe('the strings the pages use', () => {
       'notFound.body',
       'footer.mockMarker',
     ]);
-    expect(GROUPS).toEqual(['lang', 'description', 'home', 'notFound', 'footer']);
+    expect(GROUPS).toEqual(['lang', 'description', 'name', 'home', 'notFound', 'footer']);
   });
 
   it('names the two files', () => {
