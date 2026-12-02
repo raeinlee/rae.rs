@@ -1,0 +1,6 @@
+# Mock log entry (whitepaper §2.3, R-CNT-01). Placeholder text; none of it is the owner's writing.
+mock: true
+date: 2025-12-01
+kind: release
+title: "Mock release 0.0.0 of a tool that does not exist"
+note: "Placeholder note: nothing was released."

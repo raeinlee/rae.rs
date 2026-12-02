@@ -1,0 +1,7 @@
+# Mock log entry (whitepaper §2.3, R-CNT-01). Placeholder text; none of it is the owner's writing.
+mock: true
+date: 2025-09-15
+kind: publication
+title: "仮の論文: a mock publication with a CJK title"
+url: "https://example.org/papers/mock"
+note: "Mock note with a long sentence that wraps on narrow screens, to check the timeline layout holds."

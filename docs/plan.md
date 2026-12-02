@@ -65,7 +65,7 @@ At M1's close the owner appends `"M1"` to `trace.enforcedMilestones` (Owner acti
 
 | Slice | Branch | Gates | Status |
 |---|---|---|---|
-| S1.0 M1 plan | `m1/s1.0-plan` | none | in review (PR #5) |
+| S1.0 M1 plan | `m1/s1.0-plan` | none | done (PR #5) |
 | S1.1a Collections and schemas | `m1/s1.1a-collections` | G-BDD, G-UNIT | planned |
 | S1.1b Site copy, mock fallback and production rules | `m1/s1.1b-mock-fallback` | G-BDD, G-UNIT | planned |
 | S1.1c G-MOCK | `m1/s1.1c-g-mock` | G-MOCK (new) | planned |
@@ -103,6 +103,9 @@ files, baselines and lockfiles excluded); a slice that grows past it is split be
 
 Agents use the default until the owner decides (§0.5). Each default gets its ADR in the named
 slice.
+
+**Decided 2026-12-02:** the owner accepted all five defaults below (Q1 to Q5). Each still gets
+its ADR in the named slice.
 
 | # | Question | Default | Slice |
 |---|---|---|---|

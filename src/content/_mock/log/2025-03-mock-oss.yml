@@ -1,0 +1,6 @@
+# Mock log entry (whitepaper §2.3, R-CNT-01). Placeholder text; none of it is the owner's writing.
+mock: true
+date: 2025-03-03
+kind: oss
+title: "Mock open-source contribution: one imaginary pull request"
+url: "https://example.com/mock/pull/1"
