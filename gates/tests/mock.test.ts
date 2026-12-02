@@ -93,9 +93,7 @@ describe('mockStrings', () => {
       [`${MOCK_DIR}/log/bad.yml`]: 'title: [unclosed\n',
       [`${MOCK_DIR}/posts/plain.md`]: 'No frontmatter.\n',
     });
-    expect(mockStrings(root).problems).toEqual([
-      `${MOCK_DIR}/log/bad.yml is not valid YAML.`,
-    ]);
+    expect(mockStrings(root).problems).toEqual([`${MOCK_DIR}/log/bad.yml is not valid YAML.`]);
     expect(mockStrings(mkdtempSync(join(tmpdir(), 'g-mock-empty-')))).toEqual({
       needles: [],
       problems: [],
@@ -154,7 +152,8 @@ describe('fixtureHashes', () => {
     const notJson = repo({ 'ledger/fixtures/chain.json': '[' });
     const noHash = repo({ 'ledger/fixtures/chain.json': '[{"header":{}}]' });
     const notList = repo({ 'ledger/fixtures/chain.json': '{}' });
-    for (const root of [notJson, noHash, notList]) {
+    const notEntries = repo({ 'ledger/fixtures/chain.json': '[1]' });
+    for (const root of [notJson, noHash, notList, notEntries]) {
       expect(fixtureHashes(root)).toBe(
         'ledger/fixtures/chain.json is not a list of ledger entries with a "hash" (§4.4.2).',
       );
@@ -170,7 +169,7 @@ describe('mockGate', () => {
       'mock: PASS. 1 production build(s), 1 file(s) in dist/, 0 mock item(s), 0 mock string(s), 0 fixtures-ledger block(s).',
     );
     expect(out).toContain('No fixtures ledger yet (S2.3)');
-    expect(out).toContain('The repository\'s own production build is checked from S7.2');
+    expect(out).toContain("The repository's own production build is checked from S7.2");
     expect(result.metrics).toEqual({
       builds: 1,
       files: 1,
@@ -185,7 +184,7 @@ describe('mockGate', () => {
     expect(code).toBe(1);
     expect(result.problems).toHaveLength(1);
     expect(result.problems[0]).toMatch(
-      new RegExp(`^The production build of ${SAMPLE_SITE} failed \\(exit code 1\\)`),
+      new RegExp(`^The production build of ${SAMPLE_SITE} failed \\(exit code 1, signal null\\)`),
     );
     expect(result.problems[0]).toContain(`the build broke on ${SAMPLE_SITE}`);
   });

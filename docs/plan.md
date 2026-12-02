@@ -67,8 +67,8 @@ At M1's close the owner appends `"M1"` to `trace.enforcedMilestones` (Owner acti
 |---|---|---|---|
 | S1.0 M1 plan | `m1/s1.0-plan` | none | done (PR #5) |
 | S1.1a Collections and schemas | `m1/s1.1a-collections` | G-BDD, G-UNIT | done (PR #6) |
-| S1.1b Site copy, mock fallback and production rules | `m1/s1.1b-mock-fallback` | G-BDD, G-UNIT | in review (PR #7) |
-| S1.1c G-MOCK | `m1/s1.1c-g-mock` | G-MOCK (new) | planned |
+| S1.1b Site copy, mock fallback and production rules | `m1/s1.1b-mock-fallback` | G-BDD, G-UNIT | done (PR #7) |
+| S1.1c G-MOCK | `m1/s1.1c-g-mock` | G-MOCK (new) | in review |
 | S1.2a Design system (`snapshot-update`) | `m1/s1.2a-design-system` | G-VIS, G-A11Y, G-LH | planned |
 | S1.2b Design-system scenarios | `m1/s1.2b-design-scenarios` | G-BDD | planned |
 | S1.5 Math and code at build time | `m1/s1.5-katex-shiki` | G-UNIT, G-DEPS | planned |
@@ -159,8 +159,9 @@ its ADR in the named slice.
 - **Adds:** `gates/gauntlet/G-MOCK.json`, `gates/scripts/mock.ts` and its tests. The gate builds
   the sample site with `SITE_ENV=production` and fails on any mock item, any string from
   `src/content/_mock/site.yml` in `dist/`, or a build that used the fixtures ledger. The ledger
-  check reads a build record the M2 ledger loader writes (S2.3); until then there is no ledger
-  and it passes (ADR). With `mock.enforceOnRepo` true (S7.2), it also checks the repo's own
+  check looks for the fixtures ledger's block hashes in `dist/`; until S2.3 creates that ledger
+  there is nothing to compare, and the gate says so (ADR-0034, which replaces the build record
+  this line first planned). With `mock.enforceOnRepo` true (S7.2), it also checks the repo's own
   production build. Self-test patch `G-MOCK--production-build-with-mock-post.patch` (§6.4).
 - **Exit criteria:** one red `--only` run with the patch applied; the gate's tests reach 100%.
 

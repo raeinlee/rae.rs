@@ -1,0 +1,20 @@
+Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-MOCK.
+The §6.4 patch: a production build that includes a `mock: true` post. The post is added to the
+sample site, which G-MOCK builds with SITE_ENV=production (R-CNT-10).
+
+diff --git a/tests/fixtures/sample-site/posts/selftest-mock-post.md b/tests/fixtures/sample-site/posts/selftest-mock-post.md
+new file mode 100644
+index 0000000..f4bf4cc
+--- /dev/null
++++ b/tests/fixtures/sample-site/posts/selftest-mock-post.md
+@@ -0,0 +1,10 @@
++---
++# Self-test (gates/selftest): a mock post in a production build. G-MOCK must fail (§6.4).
++title: "Self-test: a mock post that must never reach production"
++summary: "A mock post, marked as mock, inside the production sample site."
++date: 2026-01-16
++tags: ["sample"]
++mock: true
++---
++
++Mock body.
