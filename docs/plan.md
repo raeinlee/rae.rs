@@ -69,7 +69,7 @@ At M1's close the owner appends `"M1"` to `trace.enforcedMilestones` (Owner acti
 | S1.1a Collections and schemas | `m1/s1.1a-collections` | G-BDD, G-UNIT | done (PR #6) |
 | S1.1b Site copy, mock fallback and production rules | `m1/s1.1b-mock-fallback` | G-BDD, G-UNIT | done (PR #7) |
 | S1.1c G-MOCK | `m1/s1.1c-g-mock` | G-MOCK (new) | done (PR #9) |
-| S1.2a Design system (`snapshot-update`) | `m1/s1.2a-design-system` | G-VIS, G-A11Y, G-LH | in progress |
+| S1.2a Design system (`snapshot-update`) | `m1/s1.2a-design-system` | G-VIS, G-A11Y, G-LH | in review (PR #10) |
 | S1.2b Design-system scenarios | `m1/s1.2b-design-scenarios` | G-BDD | planned |
 | S1.5 Math and code at build time | `m1/s1.5-katex-shiki` | G-UNIT, G-DEPS | planned |
 | S1.3a Posts: `/posts/` and `/posts/<slug>/` | `m1/s1.3a-posts` | G-BDD, G-VIS, G-A11Y | planned |
