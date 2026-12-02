@@ -19,6 +19,8 @@ function builtFile(dist: string, url: string): string | undefined {
 
 export class Visitor {
   javaScript = true;
+  /** The color scheme the visitor's device prefers; the browser's default when unset. */
+  colorScheme: 'light' | 'dark' | undefined;
   /** A scenario's own build (its dist/ folder) to answer requests from, instead of the server. */
   servedFrom: string | undefined;
   #page: Page | undefined;
@@ -39,6 +41,7 @@ export class Visitor {
     const context = await this.#browser.newContext({
       baseURL: this.#baseURL,
       javaScriptEnabled: this.javaScript,
+      ...(this.colorScheme ? { colorScheme: this.colorScheme } : {}),
     });
     this.#loaded = [];
     context.on('response', (response) => this.#loaded.push(response));
