@@ -1,0 +1,6 @@
+# Mock log entry (whitepaper §2.3, R-CNT-01). Placeholder text; none of it is the owner's writing.
+mock: true
+date: 2026-02-20
+kind: talk
+title: "A mock talk about placeholder blocks, given to an empty room"
+url: "https://example.org/talks/mock"
