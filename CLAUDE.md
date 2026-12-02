@@ -48,6 +48,16 @@ If it blocks you, fix the cause. Never weaken a rule, add a suppression without 
 or work around the hook. Only say a task is done after the hook passes and you have run
 the tests relevant to your change. Before opening a PR, run the full `gauntlet` script.
 
+### How to structure the final output
+
+The final output should clearly separate the different types of information:
+
+- Summary of code changes, test results, documentation updates referencing the relevant R-IDs and ADRs, and the basis of these changes.
+- Required human actions beyond reviewing and merging in step-by-step instructions.
+- Required human decisions with suggested options.
+
+If no human attention is needed byeond reviewing and merging, indicate: "none".
+
 ## Owner-controlled files
 
 `gates/`, `.github/`, `CODEOWNERS`, `CLAUDE.md`, `.claude/`, `docs/whitepaper.md`,
