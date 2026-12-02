@@ -1,0 +1,17 @@
+# Sample site copy (R-CNT-10). Fictional, for build scenarios only; never deployed, and none of it
+# is the owner's writing.
+lang: en
+description: "Sample site: a fictional ledger of a lighthouse keeper's tide tables."
+
+home:
+  title: "Sample site — the tide-table ledger"
+  heading: "Sample site: tide tables kept by a fictional lighthouse"
+  intro: "Every entry here is invented for a test build."
+
+notFound:
+  title: "Sample site — no such tide"
+  heading: "Sample site: this tide was never recorded"
+  body: "The fictional keeper has no entry at this address."
+
+footer:
+  mockMarker: "Sample site marker: shown only if mock copy leaks into a build."

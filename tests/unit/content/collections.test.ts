@@ -1,15 +1,26 @@
 // The collection schemas and where they read from (R-CNT-01, ADR-0032).
 
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   COLLECTIONS,
   CONTENT_ROOT_VARIABLE,
+  collectionSource,
   contentRoot,
+  contentRootName,
   entryId,
+  forbidMock,
+  hasRealEntries,
+  isProduction,
   LOG_KINDS,
   logSchema,
+  MOCK_IN_PRODUCTION,
   OUTCOMES_MAX,
   postSchema,
+  SITE_ENV_VARIABLE,
   SUMMARY_MAX,
   sources,
   workSchema,
@@ -242,10 +253,11 @@ describe('where entries come from', () => {
     expect(COLLECTIONS).toEqual(['posts', 'work', 'log']);
   });
 
-  it('reads each collection from the real folder and from _mock/', () => {
-    expect(sources('posts')).toEqual(['posts/**/*.{md,mdx}', '_mock/posts/**/*.{md,mdx}']);
-    expect(sources('work')).toEqual(['work/**/*.{md,mdx}', '_mock/work/**/*.{md,mdx}']);
-    expect(sources('log')).toEqual(['log/**/*.{yml,yaml}', '_mock/log/**/*.{yml,yaml}']);
+  it('reads each collection from the real folder or from _mock/ (R-CNT-10)', () => {
+    expect(sources('posts', 'real')).toEqual(['posts/**/*.{md,mdx}']);
+    expect(sources('posts', 'mock')).toEqual(['_mock/posts/**/*.{md,mdx}']);
+    expect(sources('work', 'real')).toEqual(['work/**/*.{md,mdx}']);
+    expect(sources('log', 'mock')).toEqual(['_mock/log/**/*.{yml,yaml}']);
   });
 
   it('names each entry after its file, without folders or extension', () => {
@@ -262,5 +274,85 @@ describe('where entries come from', () => {
     expect(contentRoot({ CONTENT_ROOT: '' }, '/repo').href).toBe('file:///repo/src/content/');
     expect(contentRoot({ CONTENT_ROOT: 'other' }, '/repo').href).toBe('file:///repo/other/');
     expect(contentRoot({ CONTENT_ROOT: '/abs/dir/' }, '/repo').href).toBe('file:///abs/dir/');
+  });
+
+  it('names the content folder as it was given, without a trailing slash', () => {
+    expect(contentRootName({})).toBe('src/content');
+    expect(contentRootName({ CONTENT_ROOT: '' })).toBe('src/content');
+    expect(contentRootName({ CONTENT_ROOT: 'other/' })).toBe('other');
+    expect(contentRootName({ CONTENT_ROOT: 'other' })).toBe('other');
+  });
+});
+
+describe('production and preview builds (R-CNT-10)', () => {
+  it('is a production build only when SITE_ENV says so; unset means preview (ADR-0019)', () => {
+    expect(SITE_ENV_VARIABLE).toBe('SITE_ENV');
+    expect(isProduction({})).toBe(false);
+    expect(isProduction({ SITE_ENV: '' })).toBe(false);
+    expect(isProduction({ SITE_ENV: 'preview' })).toBe(false);
+    expect(isProduction({ SITE_ENV: 'production' })).toBe(true);
+  });
+
+  it('rejects any other SITE_ENV, naming it', () => {
+    expect(() => isProduction({ SITE_ENV: 'prod' })).toThrow(
+      new Error('SITE_ENV must be "production" or "preview", not "prod"'),
+    );
+  });
+});
+
+describe('real or mock entries (R-CNT-10)', () => {
+  /** A project folder holding the given files under `content/`. */
+  function project(files: string[]): string {
+    const cwd = mkdtempSync(join(tmpdir(), 'collections-'));
+    for (const path of files) {
+      const file = join(cwd, 'content', path);
+      mkdirSync(join(file, '..'), { recursive: true });
+      writeFileSync(file, '');
+    }
+    return cwd;
+  }
+  const root = (cwd: string) => new URL('content/', pathToFileURL(`${cwd}/`));
+
+  it('finds real entries in nested folders, by the collection’s file types', () => {
+    const cwd = project(['posts/2026/a.mdx', 'log/notes.txt', 'work/b.md', '_mock/log/c.yml']);
+    expect(hasRealEntries(root(cwd), 'posts')).toBe(true);
+    expect(hasRealEntries(root(cwd), 'work')).toBe(true);
+    expect(hasRealEntries(root(cwd), 'log')).toBe(false);
+  });
+
+  it('finds none when the folder is missing, or holds only folders', () => {
+    const cwd = project([]);
+    mkdirSync(join(cwd, 'content', 'posts', 'empty.md'), { recursive: true });
+    expect(hasRealEntries(root(cwd), 'posts')).toBe(false);
+    expect(hasRealEntries(root(cwd), 'work')).toBe(false);
+  });
+
+  it('falls back to mock entries for a collection with no real ones, except in production', () => {
+    const cwd = project(['posts/a.md']);
+    const env = { CONTENT_ROOT: 'content' };
+    expect(collectionSource('posts', env, cwd)).toBe('real');
+    expect(collectionSource('work', env, cwd)).toBe('mock');
+    expect(collectionSource('work', { ...env, SITE_ENV: 'production' }, cwd)).toBe('real');
+  });
+});
+
+describe('forbidMock (R-CNT-10)', () => {
+  it('rejects an entry marked mock, naming the field and why', () => {
+    const result = forbidMock(postSchema).safeParse({ ...post, mock: true });
+    expect(result.error?.issues).toMatchObject([
+      { code: 'custom', path: ['mock'], message: MOCK_IN_PRODUCTION },
+    ]);
+    expect(MOCK_IN_PRODUCTION).toContain('SITE_ENV=production');
+  });
+
+  it('accepts entries that are not marked mock', () => {
+    expect(rejected(forbidMock(postSchema), post)).toEqual([]);
+    expect(rejected(forbidMock(postSchema), { ...post, mock: false })).toEqual([]);
+    expect(rejected(forbidMock(logSchema), log)).toEqual([]);
+  });
+
+  it('keeps the schema’s own checks', () => {
+    const redacted = { ...work, orgVisibility: 'redacted', mock: true };
+    expect(rejected(forbidMock(workSchema), redacted).sort()).toEqual(['mock', 'orgDescriptor']);
   });
 });
