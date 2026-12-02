@@ -1,0 +1,19 @@
+# Mock site copy (whitepaper §2.3, R-CNT-10). Placeholder text that exercises the layout; none of
+# it is the owner's writing. The owner's real copy goes in src/content/site.yml.
+mock: false
+lang: en
+description: "A cryptographically verifiable personal website anchored in Bitcoin."
+name: "rae.rs"
+
+home:
+  title: "Raein Lee | Software Engineer"
+  heading: "An append-only record of my work and thoughts."
+  intro: "An independent ledger of thoughts, experiments, and engineering. Verified by deterministic design, Written by a human, Built with agents. All anchored in Bitcoin."
+
+notFound:
+  title: "404 | Block not found"
+  heading: "Unknown block."
+  body: "No record exists at this address. Return to genesis."
+
+footer:
+  mockMarker: "Don't trust. Verify."
