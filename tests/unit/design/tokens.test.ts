@@ -49,7 +49,7 @@ describe('relativeLuminance', () => {
   });
 
   it('accepts only six-digit hex colours', () => {
-    for (const bad of ['#fff', 'ffffff', '#gggggg', '#ffffff00', 'red', '']) {
+    for (const bad of ['#fff', 'ffffff', 'x#ffffff', '#gggggg', '#ffffff00', 'red', '']) {
       expect(() => relativeLuminance(bad)).toThrow(`"${bad}" is not a #rrggbb colour`);
     }
   });
@@ -74,6 +74,17 @@ describe('readThemes', () => {
     expect(TOKENS).toEqual(['bg', 'fg', 'muted', 'rule', 'accent']);
     expect(TEXT_TOKENS).toEqual(['fg', 'muted', 'accent']);
     expect(readThemes(css(LIGHT, DARK))).toEqual({ light: LIGHT, dark: DARK });
+  });
+
+  it('reads minified CSS and upper-case hex, as a minifier may write them', () => {
+    const minified = (values: Record<string, string>) =>
+      Object.entries(values)
+        .map(([name, value]) => `--${name}:${value.toUpperCase()};`)
+        .join('');
+    const upper = (values: Record<string, string>) =>
+      Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v.toUpperCase()]));
+    const text = `:root{${minified(LIGHT)}}@media(prefers-color-scheme:dark){:root{${minified(DARK)}}}`;
+    expect(readThemes(text)).toEqual({ light: upper(LIGHT), dark: upper(DARK) });
   });
 
   it('names a token missing from a theme', () => {
