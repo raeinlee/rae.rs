@@ -1,4 +1,298 @@
-# M0 plan: the gauntlet
+# M1 plan: content skeleton
+
+Source: `docs/whitepaper.md` v0.8 (§3.1, §3.5, §5, §8 M1). This file records current state and
+has the lowest authority (§0.8): feature files and gates win, then the whitepaper. The M0 plan
+follows below, unchanged except for its close status. Its "How each slice is built", Owner
+decisions (OD-1 to OD-10), Owner actions, Backlog and Assumptions still apply to M1; locked gate
+files cite its sections, so it stays in this file.
+
+M1 turns the hello-world page into a publishable site built from mock content: the three
+collections, the design system, the post, work and about pages, feeds and metadata, math and code
+rendering, redaction, drafts, and G-MOCK. No cryptography yet: blocks, fingerprints and the
+ledger arrive in M2, the ASCII islands in M3.
+
+## M1 requirements
+
+19 R-IDs are due by M1's close (`docs/requirements.yml`). Five already have scenarios from M0.
+
+| R-ID | Tagged in M0 | Scenarios M1 adds | Slice |
+|---|---|---|---|
+| R-CNT-01 Collections | no | Schema violations fail the build, naming the file and field | S1.1a |
+| R-CNT-02 Routes | yes (404) | `/posts/`, `/posts/<slug>/`, `/work/`, `/work/<slug>/`, `/about/`, `/`; `/rss.xml`, sitemap, `/robots.txt`; no client JS on any of them | S1.3a to S1.3e, S1.4a |
+| R-CNT-04 Drafts | no | A draft is absent from routes, the feed and the sitemap | S1.7 |
+| R-CNT-05 Feeds and metadata | no | Full-content RSS, sitemap, canonical URL, unique title and description, OG and Twitter cards, JSON-LD | S1.4a, S1.4b |
+| R-CNT-07 Build-time rendering | no | Math and code render without client JS | S1.3a |
+| R-CNT-08 Redaction | no | The work page shows the descriptor, and the name is nowhere in `dist/` | S1.6 |
+| R-CNT-09 No-JS | yes (home) | Every route's main content with JS off | S1.7 |
+| R-CNT-10 Mock content | no | Preview falls back to mock and marks it; production fails on mock or a missing string | S1.1b |
+| R-CNT-11 Empty states | no | Real but empty collections: "no posts yet", hidden sections and nav links | S1.3e |
+| R-NFR-01 Performance | no | No layout shift while fonts load; G-LH measures the scores | S1.8 |
+| R-NFR-02 JS budgets | no | Pages without islands load no script | S1.8 |
+| R-NFR-03 Fonts | no | Self-hosted WOFF2 only, at most 2 families | S1.2b |
+| R-NFR-04 Accessibility | yes (zoom) | Keyboard walkthrough with visible focus; 320 px and 200% zoom on every page | S1.2b, S1.3e |
+| R-NFR-05 SEO | no | Valid sitemap and `robots.txt`; structured data parses | S1.4a, S1.4b |
+| R-NFR-06 Security | yes | Nothing new: the header scenarios iterate over every route | n/a |
+| R-NFR-07 Privacy | no | No page requests another origin | S1.8 |
+| R-NFR-08 Reproducible builds | yes | Nothing new: the scenario compares every file | n/a |
+| R-NFR-09 Browser support | no | Every page shows its main content in Chromium, Firefox and WebKit | S1.2b |
+| R-NFR-10 Themes | no | Colors follow `prefers-color-scheme` | S1.2b |
+
+At M1's close the owner appends `"M1"` to `trace.enforcedMilestones` (Owner actions, ADR-0003).
+
+## Design rules for M1
+
+1. **M0's rules still hold:** slices only add to owner-controlled files, one manifest per gate,
+   gate logic in `gates/`, a self-test patch for every new gate, no owner words.
+2. **Changed baselines and feature files never share a PR.** §6.3 limits a `snapshot-update` PR
+   to code, snapshots and baselines, with no owner-controlled file, and `features/` is
+   owner-controlled. So a slice that changes how an existing page looks ships its code and
+   baselines first (`snapshot-update`), and its scenarios in the next slice. Its red commit is a
+   unit test. New pages add baselines, which needs no label (ADR-0007), so they ship with their
+   scenarios as usual. See "Open questions for the owner", Q1.
+3. **Batch look changes.** Each existing page's look changes in as few slices as possible. That
+   is why the design system (S1.2a) lands before any new page, and why the navigation, which
+   appears on every page, lands with the home page in one `snapshot-update` slice (S1.3d).
+4. **Mock content is the test bed.** Every layout case the verifier tries (§6.6 step 2: a
+   one-character post, a 10,000-word post, NFD and RTL titles, CJK, emoji, a long unbroken word,
+   tags differing only in case, math, code) exists as a mock item under `src/content/_mock/`,
+   marked `mock: true`, so G-VIS, G-A11Y and G-BDD see it on every PR.
+5. **Build-level scenarios use a sample content root.** Scenarios that need content the repo
+   must not have (a schema violation, real but empty collections, a production build) build a
+   copy of a sample site under `tests/fixtures/` into a temporary folder. The content root is
+   an environment variable read only by the build (S1.1a), so pages never branch on tests.
+
+## Status
+
+| Slice | Branch | Gates | Status |
+|---|---|---|---|
+| S1.0 M1 plan | `m1/s1.0-plan` | none | in review |
+| S1.1a Collections and schemas | `m1/s1.1a-collections` | G-BDD, G-UNIT | planned |
+| S1.1b Site copy, mock fallback and production rules | `m1/s1.1b-mock-fallback` | G-BDD, G-UNIT | planned |
+| S1.1c G-MOCK | `m1/s1.1c-g-mock` | G-MOCK (new) | planned |
+| S1.2a Design system (`snapshot-update`) | `m1/s1.2a-design-system` | G-VIS, G-A11Y, G-LH | planned |
+| S1.2b Design-system scenarios | `m1/s1.2b-design-scenarios` | G-BDD | planned |
+| S1.5 Math and code at build time | `m1/s1.5-katex-shiki` | G-UNIT, G-DEPS | planned |
+| S1.3a Posts: `/posts/` and `/posts/<slug>/` | `m1/s1.3a-posts` | G-BDD, G-VIS, G-A11Y | planned |
+| S1.3b Work: `/work/` and `/work/<slug>/` | `m1/s1.3b-work` | G-BDD, G-VIS, G-A11Y | planned |
+| S1.3c About: `/about/` | `m1/s1.3c-about` | G-BDD, G-VIS, G-A11Y | planned |
+| S1.3d Home and navigation (`snapshot-update`) | `m1/s1.3d-home-nav` | G-VIS, G-LINK | planned |
+| S1.3e Home, navigation and empty-state scenarios | `m1/s1.3e-home-scenarios` | G-BDD | planned |
+| S1.4a Feed, sitemap and robots | `m1/s1.4a-feeds` | G-BDD, G-LINK, G-HTML | planned |
+| S1.4b Page metadata and JSON-LD | `m1/s1.4b-metadata` | G-BDD, G-LH | planned |
+| S1.6 Redaction | `m1/s1.6-redaction` | G-REDACT, G-BDD | planned |
+| S1.7 Drafts and no-JS on every route | `m1/s1.7-drafts-nojs` | G-BDD, G-NOJS | planned |
+| S1.8 Performance, JS and privacy scenarios | `m1/s1.8-nfr-scenarios` | G-BDD, G-LH, G-JS | planned |
+| S1.9 M1 QA run | `m1/s1.9-qa` | none | planned |
+
+Slices run in this order. S1.5 runs before S1.3a so that post pages get their baselines once,
+with math and code already rendered. Sizes are estimates against P7's 400 lines (content, font
+files, baselines and lockfiles excluded); a slice that grows past it is split before its PR opens.
+
+### M1 exit criteria (§8) and where they are met
+
+| Exit criterion | Met by |
+|---|---|
+| All M1 features pass | Every slice; G-BDD on S1.8's PR runs them all |
+| Every Lighthouse budget is met on the G-LH routes that exist (`/`, one post, `/work/`, 404) | S1.8 records the G-LH report; `/chain/` arrives in M4 |
+| The gauntlet is green | Every slice |
+| Every M1 R-ID has a tagged scenario | G-TRACE, once the owner adds `"M1"` to `trace.enforcedMilestones` |
+| The verifier's report is in `docs/qa/M1.md` | S1.9 |
+| The owner has reviewed the preview with the report | Owner check |
+
+## Open questions for the owner
+
+Agents use the default until the owner decides (§0.5). Each default gets its ADR in the named
+slice.
+
+| # | Question | Default | Slice |
+|---|---|---|---|
+| Q1 | A slice that restyles an existing page can't carry its scenarios (design rule 2). Keep the split, or allow new feature files in `snapshot-update` PRs (a `spec-change` to §6.3 and a `gate-change` to the label rules)? | Keep the split: S1.2a/S1.2b and S1.3d/S1.3e | S1.2a |
+| Q2 | KaTeX's HTML output loads about 20 KaTeX font families, but R-NFR-03 allows 2. | Render math as MathML only (`output: "mathml"`): no KaTeX CSS or fonts, and every supported browser renders MathML | S1.5 |
+| Q3 | The home page lists "the latest 5 blocks", but blocks arrive in M2. | M1 lists the latest 5 posts by date; S2.8 adds height, fingerprint and hash | S1.3d |
+| Q4 | Canonical URLs, the feed and the sitemap need the site's address before the domain is chosen (D-2, M7). | The production `workers.dev` address, set in one place so S7.3 changes one line | S1.4a |
+| Q5 | Where the font files come from (D-3: IBM Plex Mono and IBM Plex Sans). | Subset WOFF2 files committed under `public/fonts/`, taken from IBM's OFL release, with the license file beside them; no font package at build time | S1.2a |
+
+## Slices
+
+### S1.0 M1 plan
+
+- **Adds:** this section; M0's close status.
+- **Exit criteria:** every M1 R-ID is assigned to a slice; every slice names its gates, feature
+  files and exit criteria.
+
+### S1.1a Collections and schemas
+
+- **R-IDs:** R-CNT-01. **Gates:** G-BDD, G-UNIT.
+- **Adds:** `src/content.config.ts` with `posts`, `work` and `log` and the R-CNT-01 fields
+  (`summary` ≤ 160 characters, at most 5 `outcomes`, `orgDescriptor` required when redacted,
+  `period` as `YYYY-MM`, `mock` optional). `@astrojs/mdx` (ADR-0001). Each collection reads the
+  real folder and `_mock/`; the content root comes from an environment variable the build reads,
+  defaulting to `src/content` (ADR). Mock posts, work entries and log entries covering design
+  rule 4, including a named and featured work entry and one log entry of each `kind`.
+- **Feature:** `features/content/collections.feature`: a summary of 161 characters fails the
+  build, naming the file and field; a redacted work entry without a descriptor fails the build;
+  the mock content builds.
+- **Exit criteria:** the scenarios pass in 3 engines; Astro's content-collection API is checked
+  against current documentation (§0.7) and its version recorded.
+
+### S1.1b Site copy, mock fallback and production rules
+
+- **R-IDs:** R-CNT-10. **Gates:** G-BDD, G-UNIT.
+- **Adds:** the loader reads `src/content/site.yml` when it exists and falls back to the mock twin
+  in dev and preview builds, per string group; the same per collection. `SITE_ENV=production`
+  fails the build, naming the cause, when `site.yml` is missing, a required string is missing, or
+  any page, feed or sitemap entry comes from a `mock: true` item. The footer marker shows
+  whenever mock copy or content was used. Sample content under `tests/fixtures/sample-site/`
+  (clearly fictional, not mock-marked, never deployed) for the production scenarios.
+- **Feature:** `features/content/mock-content.feature`: a preview build without real content shows
+  mock content and the marker; a production build without `site.yml` fails naming it; a
+  production build with a mock post fails naming it; a production build of the sample site
+  succeeds with no marker.
+- **Exit criteria:** scenarios pass; the repo's own preview build is unchanged.
+
+### S1.1c G-MOCK
+
+- **R-IDs:** R-CNT-10. **Gates:** G-MOCK (new).
+- **Adds:** `gates/gauntlet/G-MOCK.json`, `gates/scripts/mock.ts` and its tests. The gate builds
+  the sample site with `SITE_ENV=production` and fails on any mock item, any string from
+  `src/content/_mock/site.yml` in `dist/`, or a build that used the fixtures ledger. The ledger
+  check reads a build record the M2 ledger loader writes (S2.3); until then there is no ledger
+  and it passes (ADR). With `mock.enforceOnRepo` true (S7.2), it also checks the repo's own
+  production build. Self-test patch `G-MOCK--production-build-with-mock-post.patch` (§6.4).
+- **Exit criteria:** one red `--only` run with the patch applied; the gate's tests reach 100%.
+
+### S1.2a Design system (`snapshot-update`)
+
+- **R-IDs:** R-NFR-03, R-NFR-04, R-NFR-10 (scenarios in S1.2b). **Gates:** G-VIS, G-A11Y, G-LH.
+- **Adds:** §5 tokens (`--bg`, `--fg`, `--muted`, `--rule`, `--accent`, light and dark), the four
+  type sizes, 68-character prose at 1.6 line height, 1 px rules, visible focus styles, the page
+  shell (header with the site name, main, footer) with every string from `site.yml`. IBM Plex Sans
+  and Mono (D-3) as self-hosted subset WOFF2 with metric-matched fallbacks (Q5; ADR naming the
+  source, subset and license). Red commit: a unit test that every token pair meets 4.5:1 in both
+  themes.
+- **Changes:** the 24 baselines of `/` and the not-found page, each with a one-line reason.
+- **Exit criteria:** G-A11Y 0 violations, G-LH passes on `/` and 404, CLS 0.
+
+### S1.2b Design-system scenarios
+
+- **R-IDs:** R-NFR-03, R-NFR-04, R-NFR-09, R-NFR-10. **Gates:** G-BDD.
+- **Feature:** `features/site/design.feature`: fonts load only from the site, as WOFF2, from at
+  most 2 families; the page colors follow `prefers-color-scheme`; a keyboard user sees where
+  focus is; every page shows its main content in every engine (R-NFR-09, tied to the 3 engines
+  G-BDD runs).
+- **Exit criteria:** the scenarios pass against S1.2a's site.
+
+### S1.5 Math and code at build time
+
+- **R-IDs:** R-CNT-07 (scenario in S1.3a). **Gates:** G-UNIT, G-DEPS.
+- **Adds:** `remark-math`, `rehype-katex` and `katex` (ADR-0001) with MathML output (Q2), Shiki
+  with a light and a dark theme through CSS variables. Unit tests over the Markdown pipeline: math
+  becomes MathML, code becomes highlighted HTML, and neither adds a `<script>` or a font.
+- **Exit criteria:** G-DEPS passes; no existing baseline changes.
+
+### S1.3a Posts: `/posts/` and `/posts/<slug>/`
+
+- **R-IDs:** R-CNT-02, R-CNT-07. **Gates:** G-BDD, G-VIS, G-A11Y, G-LH.
+- **Adds:** the posts list (newest first: title, date; the block columns of R-CNT-02 arrive in
+  S2.8) and the post page (title, date, tags, body). Hashes don't exist yet.
+- **Feature:** `features/site/posts.feature`: the list shows every published post, newest first;
+  a post page shows its title and body; math and code render with no client script.
+- **Exit criteria:** new baselines committed from the CI artifact (ADR-0009); G-LH measures the
+  first post.
+
+### S1.3b Work: `/work/` and `/work/<slug>/`
+
+- **R-IDs:** R-CNT-02. **Gates:** G-BDD, G-VIS, G-A11Y, G-LH.
+- **Adds:** the work list (featured first, then newest period first) and the detail page (role,
+  org or descriptor, period, stack, outcomes, links).
+- **Feature:** `features/site/work.feature`: the list order; the detail page's fields.
+
+### S1.3c About: `/about/`
+
+- **R-IDs:** R-CNT-02. **Gates:** G-BDD, G-VIS, G-A11Y.
+- **Adds:** the bio from `site.yml` and the log timeline, newest first, with each entry's kind
+  worded from `site.yml`. The globe arrives in M3 (S3.9).
+- **Feature:** `features/site/about.feature`: the bio and every log entry, newest first.
+
+### S1.3d Home and navigation (`snapshot-update`)
+
+- **R-IDs:** R-CNT-02, R-CNT-11 (scenarios in S1.3e). **Gates:** G-VIS, G-LINK, G-A11Y.
+- **Adds:** the home page (intro, latest 5 posts (Q3), 3 featured work entries, contact links,
+  all from `site.yml` and the collections); navigation on every page, with a section's link
+  hidden when it has no content (R-CNT-11). The hero arrives in M3. Red commit: unit tests of the
+  home selection and the nav rules.
+- **Changes:** the baselines of every existing page, each with a one-line reason.
+
+### S1.3e Home, navigation and empty-state scenarios
+
+- **R-IDs:** R-CNT-02, R-CNT-11, R-NFR-04. **Gates:** G-BDD.
+- **Feature:** `features/site/home.feature` and `features/content/empty-states.feature`: the home
+  page's sections; a keyboard-only walk reaches every link with visible focus; a production build
+  of the sample site with empty collections builds, shows the "no posts yet" line and hides the
+  work and log sections and their nav links; every page fits 320 px and 200% zoom without
+  horizontal scrolling.
+
+### S1.4a Feed, sitemap and robots
+
+- **R-IDs:** R-CNT-02, R-CNT-05, R-NFR-05. **Gates:** G-BDD, G-LINK, G-HTML, G-REPRO.
+- **Adds:** `@astrojs/rss` and `@astrojs/sitemap` (ADR-0001); the site address (Q4); a
+  full-content `/rss.xml`, the sitemap and `/robots.txt` pointing to it. No dates from the build
+  clock (G-REPRO).
+- **Feature:** `features/site/feeds.feature`: the feed lists every published post with its full
+  content; the sitemap lists every page and parses; `robots.txt` names the sitemap.
+
+### S1.4b Page metadata and JSON-LD
+
+- **R-IDs:** R-CNT-05, R-NFR-05. **Gates:** G-BDD, G-LH (SEO 100).
+- **Adds:** canonical URL, unique title and description per page, Open Graph and Twitter tags, and
+  JSON-LD (`Person` on home and about, `BlogPosting` on posts), with every visitor-facing string
+  from `site.yml` or the content.
+- **Feature:** `features/site/metadata.feature`: every page has a canonical URL and a title and
+  description no other page shares; post pages carry `BlogPosting` and home carries `Person`, both
+  parsing as JSON. The OG image arrives in S2.10.
+
+### S1.6 Redaction
+
+- **R-IDs:** R-CNT-08. **Gates:** G-REDACT, G-BDD.
+- **Adds:** nothing new if S1.3b and S1.4 already show the descriptor everywhere; otherwise the fix.
+- **Feature:** `features/content/redaction.feature` (§7 seed): the work pages, feed, sitemap and
+  JSON-LD show the descriptor, and no file in `dist/` contains the redacted name.
+
+### S1.7 Drafts and no-JS on every route
+
+- **R-IDs:** R-CNT-04, R-CNT-09. **Gates:** G-BDD, G-NOJS.
+- **Adds:** a mock draft post; drafts are left out of every list, page, the feed and the sitemap.
+- **Feature:** `features/content/drafts.feature` and `features/site/no-js.feature`: the draft's
+  address answers 404 and its title appears in no page, feed or sitemap; every route shows its
+  main content with JavaScript off.
+
+### S1.8 Performance, JS and privacy scenarios
+
+- **R-IDs:** R-NFR-01, R-NFR-02, R-NFR-07. **Gates:** G-BDD, G-LH, G-JS.
+- **Feature:** `features/site/performance.feature`: no layout shift while a page and its fonts
+  load (R-NFR-01; Lighthouse's scores stay with G-LH, ADR); pages with no island load no script
+  (R-NFR-02; G-JS measures the island budgets); no page sends a request to another origin
+  (R-NFR-07).
+- **Exit criteria:** the M1 Lighthouse exit criterion, from the G-LH report.
+
+### S1.9 M1 QA run
+
+- **Gates:** none. The verifier agent runs §6.6 on S1.8's preview in a fresh context and writes
+  `docs/qa/M1.md`, including the OD-6 check of the "later" parts listed in `docs/qa/M0.md`.
+  Failures become slices S1.10 onward.
+
+## M1 coverage check
+
+| Gate or patch | Slice |
+|---|---|
+| G-MOCK and its §6.4 patch | S1.1c |
+| G-LH on one post and `/work/` | S1.3a, S1.3b (G-LH measures them once they exist) |
+| G-JS `js.static` on posts and work | S1.3a, S1.3b (same) |
+| No other new gate or patch | The rest of M1 extends existing gates with new files |
+
+---
+
+# M0 plan: the gauntlet (closed 2026-12-02)
 
 Source: `docs/whitepaper.md` v0.8, which states every owner decision below.
 This file records current state and has the lowest authority (§0.8): feature files and gates
@@ -81,7 +375,7 @@ merges:
 
 M0 closes when every row in both tables holds.
 
-### M0 close status (2026-12-01)
+### M0 close status (closed 2026-12-02)
 
 Every slice, S0.1 to S0.15, is done. OD-10 holds: all four QA failures (F1 to F4) are fixed.
 
@@ -93,11 +387,11 @@ Every slice, S0.1 to S0.15, is done. OD-10 holds: all four QA failures (F1 to F4
 | The owner has received the first gate report with a preview link | yes | S0.9a genesis PRs #25 and #27 |
 | The verifier's QA report is in `docs/qa/M0.md` | yes | genesis PR #33; its four failures became S0.12 to S0.15, all done |
 | Labels set up and rebase-only merging | yes | Labels `gate-change`, `spec-change` and `snapshot-update` exist; the repository allows rebase merging only |
-| The first scheduled nightly run is green | **no** | `nightly` has no runs: its 03:17 UTC schedule on 2026-12-01 did not start one. Open: the owner starts it by hand (Actions, `nightly`, Run workflow, `nightly`) or waits for the next schedule |
+| The first scheduled nightly run is green | yes | The 03:17 UTC schedule on 2026-12-01 started no run, so the owner started `nightly` by hand, as this row allowed: run 46761437635 on `3373d30`, green on 2026-12-01 at 22:36 UTC. No scheduled run has appeared yet, so whether the schedule starts runs is still unconfirmed |
 | A push to `master` deploys, and production serves the hello-world page | yes | The `production` workflow passes after each merge; `https://personal.r-lee-intl.workers.dev/` answers 200, `/no-such-page/`, `/404` and `/404.html` answer 404 with all 5 R-NFR-06 headers |
-| The owner has reviewed the preview together with `docs/qa/M0.md` | owner | The owner confirms |
+| The owner has reviewed the preview together with `docs/qa/M0.md` | yes | The owner closed M0 and started M1 on 2026-12-02 |
 
-When the last two rows hold, M0 is closed and M1 planning starts. `trace.enforcedMilestones`
+M0 closed on 2026-12-02, and M1 planning started (S1.0). `trace.enforcedMilestones`
 already starts at `["M0"]` and no requirement belongs to M0 (ADR-0003), so closing M0 needs no
 `gate-change` PR; the first one appends `"M1"` when M1 closes.
 
