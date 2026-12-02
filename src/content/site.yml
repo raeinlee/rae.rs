@@ -8,7 +8,7 @@ name: "rae.rs"
 home:
   title: "Raein Lee | Software Engineer"
   heading: "An append-only record of my work and thoughts."
-  intro: "An independent ledger of thoughts, experiments, and engineering. Verified by deterministic design, Written by a human, Built with agents. All anchored in Bitcoin."
+  intro: "An independent ledger of thoughts, experiments, and engineering. Verified by deterministic design, written by a human, built with agents. All anchored in Bitcoin."
 
 notFound:
   title: "404 | Block not found"
