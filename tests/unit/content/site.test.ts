@@ -104,6 +104,13 @@ describe('chooseCopy in dev and preview builds', () => {
     ).toThrow(`${MOCK} is missing these strings: ${REQUIRED.join(', ')}`);
   });
 
+  it('treats an empty site.yml, which YAML reads as null, as having no strings', () => {
+    expect(chooseCopy(real(null), mockFile(), false)).toEqual({ copy: copy('mock'), mock: true });
+    expect(() => chooseCopy(real(null), neverRead, true)).toThrow(
+      `${REAL} is missing these strings: ${REQUIRED.join(', ')}`,
+    );
+  });
+
   it('treats a string written as another type as missing', () => {
     const chosen = chooseCopy(real({ ...copy('real'), lang: 12 }), mockFile(), false);
     expect(chosen.copy.lang).toBe('mock-lang');

@@ -119,17 +119,15 @@ export function chooseCopy(
     }
     return { copy: pick(real.data, GROUPS) as unknown as Copy, mock: false };
   }
-  const realIsMock = real.data !== undefined && mockFlag(real);
+  const realIsMock = mockFlag(real);
   const fallback = GROUPS.filter((group) => missingStrings(real.data, pathsOf([group])).length > 0);
-  const own = GROUPS.filter((group) => !fallback.includes(group));
-  let copy = pick(real.data, own);
+  let copy = pick(real.data, GROUPS);
   if (fallback.length > 0) {
     const mock = readMock();
     requireStrings(mock, pathsOf(fallback));
     copy = { ...copy, ...pick(mock.data, fallback) };
   }
-  const ordered = Object.fromEntries(GROUPS.map((group) => [group, copy[group]]));
-  return { copy: ordered as unknown as Copy, mock: realIsMock || fallback.length > 0 };
+  return { copy: copy as unknown as Copy, mock: realIsMock || fallback.length > 0 };
 }
 
 /** Reads a site.yml file in the content folder; its data is undefined when it doesn't exist. */
