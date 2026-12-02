@@ -8,7 +8,7 @@
 ## Context
 
 ADR-0019 set Node for Cloudflare's builds with the dashboard variable `NODE_VERSION=26.13.1`.
-Production builds picked it up, but the preview build of PR #25 did not. Its deploy step
+Production builds picked it up, but the preview build of genesis PR #25 did not. Its deploy step
 (`npx wrangler preview`) ran on the build image's default Node 24.22.1, and npm refused to run
 because `devEngines` in `package.json` pins 26.13.1 (`EBADDEVENGINES`). So a dashboard variable
 doesn't reliably reach every kind of build.

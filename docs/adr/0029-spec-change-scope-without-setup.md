@@ -2,13 +2,13 @@
 
 - Status: Proposed in this `gate-change` PR. Accepted when the owner merges it.
 - Date: 2026-12-02
-- Follows: whitepaper v0.8 (§6.3), PR #41.
+- Follows: whitepaper v0.8 (§6.3), genesis PR #41.
 
 ## Context
 
 `SETUP.md`, the genesis setup guide, was removed when M0 closed. Whitepaper v0.8 dropped it from
 the files a `spec-change` PR may change (§6.3). The label rule in `gates/scripts/labels.ts`
-still allowed it, so the gate was more permissive than the spec: PR #41 listed this as a spec
+still allowed it, so the gate was more permissive than the spec: genesis PR #41 listed this as a spec
 conflict.
 
 ## Decision
