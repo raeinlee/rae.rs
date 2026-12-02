@@ -254,6 +254,28 @@ describe('cleanCopies', () => {
     removeCopies(dirs);
     for (const dir of dirs) expect(existsSync(dir)).toBe(false);
   });
+
+  // A process started in a copy (a hook, git, a build) can still be writing while the tree is
+  // removed, which fails once with ENOTEMPTY or EBUSY. Node retries those when asked (ADR-0037).
+  it('asks the remover to retry transient failures, and removes every copy', () => {
+    const calls: [string, unknown][] = [];
+    removeCopies(['a', 'b'], (path, options) => calls.push([String(path), options]));
+    const options = { recursive: true, force: true, maxRetries: 3, retryDelay: 100 };
+    expect(calls).toEqual([
+      ['a', options],
+      ['b', options],
+    ]);
+  });
+
+  it('still fails when removing keeps failing', () => {
+    const notEmpty = Object.assign(new Error('ENOTEMPTY: directory not empty'), {
+      code: 'ENOTEMPTY',
+    });
+    const remove = () => {
+      throw notEmpty;
+    };
+    expect(() => removeCopies(['a'], remove)).toThrow(notEmpty);
+  });
 });
 
 describe('buildIn', () => {
