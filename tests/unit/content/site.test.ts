@@ -26,7 +26,9 @@ const copy = (tag: string) => ({
 const REAL = 'root/site.yml';
 const MOCK = 'root/_mock/site.yml';
 const real = (data: unknown): SiteFile => ({ name: REAL, data });
-const mockFile = (data: unknown = { mock: true, ...copy('mock') }) => () => ({ name: MOCK, data });
+const mockFile =
+  (data: unknown = { mock: true, ...copy('mock') }) =>
+  () => ({ name: MOCK, data });
 const neverRead = () => {
   throw new Error('the mock copy was read');
 };
@@ -97,9 +99,9 @@ describe('chooseCopy in dev and preview builds', () => {
     expect(() => chooseCopy(real(partial), mockFile(thin), false)).toThrow(
       new Error(`${MOCK} is missing these strings: footer.mockMarker`),
     );
-    expect(() => chooseCopy(real(undefined), mockFile(undefined), false)).toThrow(
-      `${MOCK} is missing these strings: ${REQUIRED.join(', ')}`,
-    );
+    expect(() =>
+      chooseCopy(real(undefined), () => ({ name: MOCK, data: undefined }), false),
+    ).toThrow(`${MOCK} is missing these strings: ${REQUIRED.join(', ')}`);
   });
 
   it('treats a string written as another type as missing', () => {

@@ -1,24 +1,40 @@
 // Astro's content collections (R-CNT-01, ADR-0032). The schemas and folders live in
 // src/lib/content/collections.ts, where they are tested; this file only hands them to Astro.
+// Each collection reads the owner's folder or the mock one, and a production build rejects any
+// entry marked mock (R-CNT-10, ADR-0033).
 
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import {
   type Collection,
+  collectionSource,
   contentRoot,
   entryId,
+  forbidMock,
+  isProduction,
   logSchema,
   postSchema,
   sources,
   workSchema,
 } from './lib/content/collections.ts';
 
-const base = contentRoot(process.env, process.cwd());
-const loader = (collection: Collection) =>
-  glob({ base, pattern: sources(collection), generateId: ({ entry }) => entryId(entry) });
+const env = process.env;
+const cwd = process.cwd();
+const base = contentRoot(env, cwd);
+const production = isProduction(env);
+
+const collection = <T extends Parameters<typeof forbidMock>[0]>(name: Collection, schema: T) =>
+  defineCollection({
+    loader: glob({
+      base,
+      pattern: sources(name, collectionSource(name, env, cwd)),
+      generateId: ({ entry }) => entryId(entry),
+    }),
+    schema: production ? forbidMock(schema) : schema,
+  });
 
 export const collections = {
-  posts: defineCollection({ loader: loader('posts'), schema: postSchema }),
-  work: defineCollection({ loader: loader('work'), schema: workSchema }),
-  log: defineCollection({ loader: loader('log'), schema: logSchema }),
+  posts: collection('posts', postSchema),
+  work: collection('work', workSchema),
+  log: collection('log', logSchema),
 };

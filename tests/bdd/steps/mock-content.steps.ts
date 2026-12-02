@@ -99,4 +99,3 @@ Then('no built page shows a mock-content marker', async ({ page }) => {
     for (const marker of markers) await expect(page.getByText(marker)).toHaveCount(0);
   }
 });
-
