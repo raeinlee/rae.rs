@@ -1,22 +1,34 @@
-// Site copy (§2.3, OD-5): every string a visitor reads comes from site.yml. In M0 the site has only
-// the mock copy, src/content/_mock/site.yml; S1.1 adds the owner's file and the fallback rules
-// (R-CNT-10). Pages and tests read strings through this loader, never by hard-coding them.
+// Site copy (§2.3, OD-5): every string a visitor reads comes from site.yml in the content folder.
+// Dev and preview builds fill any group of strings the owner's file lacks from the mock twin,
+// _mock/site.yml, and mark the site as mock; production builds read only the owner's file and
+// stop, naming the cause, when it is missing, incomplete or marked mock (R-CNT-10, ADR-0033).
+// Pages and tests read strings through this loader, never by hard-coding them.
 
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
 import { parse } from 'yaml';
+import {
+  COLLECTIONS,
+  collectionSource,
+  contentRoot,
+  contentRootName,
+  isProduction,
+} from './collections.ts';
 
-export const SITE_FILE = 'src/content/_mock/site.yml';
+export const SITE_FILE = 'site.yml';
+export const MOCK_SITE_FILE = '_mock/site.yml';
 
-export interface Site {
-  /** True for mock copy, which the footer marks (R-CNT-10). */
-  mock: boolean;
+export interface Copy {
   lang: string;
   /** The site's summary for search engines, on every page that sets none of its own (R-CNT-05). */
   description: string;
   home: { title: string; heading: string; intro: string };
   notFound: { title: string; heading: string; body: string };
   footer: { mockMarker: string };
+}
+
+export interface Site extends Copy {
+  /** True when any copy or content in the build is mock, which the footer marks (R-CNT-10). */
+  mock: boolean;
 }
 
 /** Every string the pages use, as dotted paths. */
@@ -32,6 +44,17 @@ export const REQUIRED = [
   'footer.mockMarker',
 ];
 
+/** The groups of strings, by the first part of their path. A group falls back as a whole. */
+export const GROUPS = [...new Set(REQUIRED.map((path) => path.split('.')[0] as string))];
+
+/** A site.yml file: its name as the build reports it, and its contents (undefined if absent). */
+export interface SiteFile {
+  name: string;
+  data: unknown;
+}
+
+const PRODUCTION = 'a production build (SITE_ENV=production)';
+
 const valueAt = (data: unknown, path: string): unknown =>
   path
     .split('.')
@@ -45,27 +68,89 @@ const valueAt = (data: unknown, path: string): unknown =>
 
 const isText = (value: unknown) => typeof value === 'string' && value.trim() !== '';
 
-function parseYaml(text: string): unknown {
+const missingStrings = (data: unknown, paths: string[]) =>
+  paths.filter((path) => !isText(valueAt(data, path)));
+
+const pathsOf = (groups: string[]) =>
+  REQUIRED.filter((path) => groups.includes(path.split('.')[0] as string));
+
+function mockFlag(file: SiteFile): boolean {
+  const flag = valueAt(file.data, 'mock') ?? false;
+  if (typeof flag !== 'boolean') throw new Error(`${file.name}: "mock" must be true or false`);
+  return flag;
+}
+
+function requireStrings(file: SiteFile, paths: string[]): void {
+  const missing = missingStrings(file.data, paths);
+  if (missing.length > 0) {
+    throw new Error(`${file.name} is missing these strings: ${missing.join(', ')}`);
+  }
+}
+
+const pick = (data: unknown, groups: string[]) =>
+  Object.fromEntries(groups.map((group) => [group, valueAt(data, group)]));
+
+export function parseYaml(name: string, text: string): unknown {
   try {
     return parse(text);
   } catch {
-    throw new Error(`${SITE_FILE} is not valid YAML`);
+    throw new Error(`${name} is not valid YAML`);
   }
 }
 
-/** Reads site.yml's text. Throws, naming every problem, if a required string is missing. */
-export function parseSite(text: string): Site {
-  const data = parseYaml(text);
-  const missing = REQUIRED.filter((path) => !isText(valueAt(data, path)));
-  if (missing.length > 0) {
-    throw new Error(`${SITE_FILE} is missing these strings: ${missing.join(', ')}`);
+/**
+ * Chooses the copy a build uses. `readMock` is called only when a dev or preview build needs a
+ * group the owner's file lacks.
+ */
+export function chooseCopy(
+  real: SiteFile,
+  readMock: () => SiteFile,
+  production: boolean,
+): { copy: Copy; mock: boolean } {
+  if (production) {
+    if (real.data === undefined) {
+      throw new Error(`${real.name} is missing, and ${PRODUCTION} needs the owner's site copy`);
+    }
+    requireStrings(real, REQUIRED);
+    if (mockFlag(real)) {
+      throw new Error(
+        `${real.name} is marked "mock: true", and ${PRODUCTION} must not contain mock content`,
+      );
+    }
+    return { copy: pick(real.data, GROUPS) as unknown as Copy, mock: false };
   }
-  const mock = valueAt(data, 'mock') ?? false;
-  if (typeof mock !== 'boolean') throw new Error(`${SITE_FILE}: "mock" must be true or false`);
-  return { ...(data as Omit<Site, 'mock'>), mock };
+  const realIsMock = real.data !== undefined && mockFlag(real);
+  const fallback = GROUPS.filter((group) => missingStrings(real.data, pathsOf([group])).length > 0);
+  const own = GROUPS.filter((group) => !fallback.includes(group));
+  let copy = pick(real.data, own);
+  if (fallback.length > 0) {
+    const mock = readMock();
+    requireStrings(mock, pathsOf(fallback));
+    copy = { ...copy, ...pick(mock.data, fallback) };
+  }
+  const ordered = Object.fromEntries(GROUPS.map((group) => [group, copy[group]]));
+  return { copy: ordered as unknown as Copy, mock: realIsMock || fallback.length > 0 };
 }
 
-/** The site copy under `root`, the repository root by default. */
-export function loadSite(root: string = process.cwd()): Site {
-  return parseSite(readFileSync(join(root, SITE_FILE), 'utf8'));
+/** Reads a site.yml file in the content folder; its data is undefined when it doesn't exist. */
+function readSiteFile(env: Record<string, string | undefined>, cwd: string, file: string) {
+  const name = `${contentRootName(env)}/${file}`;
+  const url = new URL(file, contentRoot(env, cwd));
+  const data = existsSync(url) ? parseYaml(name, readFileSync(url, 'utf8')) : undefined;
+  return { name, data };
+}
+
+/** The site copy of the build that `env` describes, run from `cwd`. */
+export function loadSite(
+  env: Record<string, string | undefined> = process.env,
+  cwd: string = process.cwd(),
+): Site {
+  const production = isProduction(env);
+  const { copy, mock } = chooseCopy(
+    readSiteFile(env, cwd, SITE_FILE),
+    () => readSiteFile(env, cwd, MOCK_SITE_FILE),
+    production,
+  );
+  const mockContent = COLLECTIONS.some((c) => collectionSource(c, env, cwd) === 'mock');
+  return { ...copy, mock: mock || mockContent };
 }

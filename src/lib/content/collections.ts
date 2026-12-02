@@ -1,7 +1,9 @@
 // The three content collections and their schemas (R-CNT-01, ADR-0032). src/content.config.ts
 // hands these to Astro, which checks every entry when the site is built and stops the build,
-// naming the file and the field, when one breaks them.
+// naming the file and the field, when one breaks them. Each collection reads either the owner's
+// folder or the mock one, and production builds never read mock entries (R-CNT-10, ADR-0033).
 
+import { existsSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { z } from 'astro/zod';
 
@@ -16,6 +18,19 @@ export const LOG_KINDS = ['talk', 'release', 'publication', 'award', 'oss', 'mil
 export const CONTENT_ROOT_VARIABLE = 'CONTENT_ROOT';
 const DEFAULT_CONTENT_ROOT = 'src/content';
 const MOCK_FOLDER = '_mock';
+
+/** The environment variable that makes a build a production build (R-CNT-10, ADR-0019). */
+export const SITE_ENV_VARIABLE = 'SITE_ENV';
+
+type Env = Record<string, string | undefined>;
+
+/** True for a production build. Unset means preview (ADR-0019); any other value is a mistake. */
+export function isProduction(env: Env): boolean {
+  const value = env[SITE_ENV_VARIABLE];
+  if (value === 'production') return true;
+  if (value === undefined || value === '' || value === 'preview') return false;
+  throw new Error(`${SITE_ENV_VARIABLE} must be "production" or "preview", not "${value}"`);
+}
 
 /** The file types each collection reads: Markdown and MDX, or YAML for the log. */
 export const EXTENSIONS: Record<Collection, readonly string[]> = {
@@ -74,6 +89,8 @@ export const workSchema = z
         input: ctx.value,
         path: ['orgDescriptor'],
         message: 'is required when orgVisibility is "redacted"',
+        // Later checks still run, so a build names every problem at once.
+        continue: true,
       });
     }
   });
@@ -87,10 +104,13 @@ export const logSchema = z.strictObject({
   mock: z.boolean().optional(),
 });
 
-/** The glob patterns for a collection: the owner's folder, then the mock one (§2.3). */
-export function sources(collection: Collection): string[] {
+/** Where a collection's entries come from: the owner's folder or the mock one (§2.3). */
+export type Source = 'real' | 'mock';
+
+/** The glob patterns for a collection's entries in the given folder. */
+export function sources(collection: Collection, source: Source): string[] {
   const files = `${collection}/**/*.{${EXTENSIONS[collection].join(',')}}`;
-  return [files, `${MOCK_FOLDER}/${files}`];
+  return [source === 'mock' ? `${MOCK_FOLDER}/${files}` : files];
 }
 
 /** An entry's id, which later becomes its address: its file name without folders or extension. */
@@ -100,8 +120,49 @@ export function entryId(entry: string): string {
   return dot > 0 ? name.slice(0, dot) : name;
 }
 
+/** The content folder as given: CONTENT_ROOT, or src/content, without a trailing slash. */
+export function contentRootName(env: Env): string {
+  return (env[CONTENT_ROOT_VARIABLE] || DEFAULT_CONTENT_ROOT).replace(/\/$/, '');
+}
+
 /** The content folder as a file URL: CONTENT_ROOT, relative to `cwd`, or src/content. */
-export function contentRoot(env: Record<string, string | undefined>, cwd: string): URL {
-  const root = env[CONTENT_ROOT_VARIABLE] || DEFAULT_CONTENT_ROOT;
-  return new URL(`${root.replace(/\/?$/, '/')}`, pathToFileURL(`${cwd}/`));
+export function contentRoot(env: Env, cwd: string): URL {
+  return new URL(`${contentRootName(env)}/`, pathToFileURL(`${cwd}/`));
+}
+
+/** True when the owner's folder for a collection holds at least one entry file. */
+export function hasRealEntries(root: URL, collection: Collection): boolean {
+  const dir = new URL(`${collection}/`, root);
+  if (!existsSync(dir)) return false;
+  return readdirSync(dir, { recursive: true, withFileTypes: true }).some(
+    (entry) =>
+      entry.isFile() && EXTENSIONS[collection].some((ext) => entry.name.endsWith(`.${ext}`)),
+  );
+}
+
+/**
+ * Where a build reads a collection from (R-CNT-10). Production: always the owner's folder, even
+ * when it is empty (R-CNT-11). Dev and preview: the owner's folder when it has entries, else the
+ * mock one.
+ */
+export function collectionSource(collection: Collection, env: Env, cwd: string): Source {
+  if (isProduction(env) || hasRealEntries(contentRoot(env, cwd), collection)) return 'real';
+  return 'mock';
+}
+
+export const MOCK_IN_PRODUCTION =
+  'is true, and a production build (SITE_ENV=production) must not contain mock content';
+
+/** The schema, also rejecting any entry marked `mock: true`: what production builds use. */
+export function forbidMock<T extends z.ZodType<{ mock?: boolean | undefined }>>(schema: T): T {
+  return schema.check((ctx) => {
+    if (ctx.value.mock === true) {
+      ctx.issues.push({
+        code: 'custom',
+        input: ctx.value.mock,
+        path: ['mock'],
+        message: MOCK_IN_PRODUCTION,
+      });
+    }
+  });
 }

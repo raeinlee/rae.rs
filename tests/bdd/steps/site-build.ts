@@ -25,14 +25,19 @@ export interface Build {
 }
 
 interface State {
-  copy?: string;
-  contentRoot?: string;
+  copy: string | undefined;
+  contentRoot: string | undefined;
   /** The file a scenario wrote, relative to the copy, which an error should name. */
   writtenFile: string;
-  build?: Build;
+  build: Build | undefined;
 }
 
-export const state: State = { writtenFile: '' };
+export const state: State = {
+  copy: undefined,
+  contentRoot: undefined,
+  writtenFile: '',
+  build: undefined,
+};
 
 After(() => {
   if (state.copy) removeCopies([state.copy]);

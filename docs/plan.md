@@ -66,8 +66,8 @@ At M1's close the owner appends `"M1"` to `trace.enforcedMilestones` (Owner acti
 | Slice | Branch | Gates | Status |
 |---|---|---|---|
 | S1.0 M1 plan | `m1/s1.0-plan` | none | done (PR #5) |
-| S1.1a Collections and schemas | `m1/s1.1a-collections` | G-BDD, G-UNIT | in review (PR #6) |
-| S1.1b Site copy, mock fallback and production rules | `m1/s1.1b-mock-fallback` | G-BDD, G-UNIT | planned |
+| S1.1a Collections and schemas | `m1/s1.1a-collections` | G-BDD, G-UNIT | done (PR #6) |
+| S1.1b Site copy, mock fallback and production rules | `m1/s1.1b-mock-fallback` | G-BDD, G-UNIT | in review (PR #7) |
 | S1.1c G-MOCK | `m1/s1.1c-g-mock` | G-MOCK (new) | planned |
 | S1.2a Design system (`snapshot-update`) | `m1/s1.2a-design-system` | G-VIS, G-A11Y, G-LH | planned |
 | S1.2b Design-system scenarios | `m1/s1.2b-design-scenarios` | G-BDD | planned |
