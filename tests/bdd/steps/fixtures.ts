@@ -1,14 +1,26 @@
 // The BDD test instance and its "visitor" fixture: a browser page opened with or without
-// JavaScript, the response it last got, and every response its loading brought.
+// JavaScript, the response it last got, and every response its loading brought. A scenario that
+// built a site of its own points the visitor at that build's folder instead of the served site.
 
-import type { Browser, Page, Response } from '@playwright/test';
+import { existsSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Browser, BrowserContext, Page, Response } from '@playwright/test';
 import { test as base, createBdd } from 'playwright-bdd';
 
 /** No page of the site has this address. */
 export const UNKNOWN_ADDRESS = '/no-block-was-ever-mined-at-this-address/';
 
+/** The file a static build answers a path with: the path itself, or its folder's index.html. */
+function builtFile(dist: string, url: string): string | undefined {
+  const path = join(dist, decodeURIComponent(new URL(url).pathname));
+  const file = existsSync(path) && statSync(path).isDirectory() ? join(path, 'index.html') : path;
+  return existsSync(file) ? file : undefined;
+}
+
 export class Visitor {
   javaScript = true;
+  /** A scenario's own build (its dist/ folder) to answer requests from, instead of the server. */
+  servedFrom: string | undefined;
   #page: Page | undefined;
   #response: Response | null = null;
   #loaded: Response[] = [];
@@ -30,9 +42,17 @@ export class Visitor {
     });
     this.#loaded = [];
     context.on('response', (response) => this.#loaded.push(response));
+    if (this.servedFrom !== undefined) await this.#serveBuild(context, this.servedFrom);
     this.#page = await context.newPage();
     this.#response = await this.#page.goto(path);
     return this.#page;
+  }
+
+  async #serveBuild(context: BrowserContext, dist: string): Promise<void> {
+    await context.route(`${this.#baseURL}/**`, (route) => {
+      const file = builtFile(dist, route.request().url());
+      return file ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' });
+    });
   }
 
   get page(): Page {
