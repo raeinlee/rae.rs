@@ -37,7 +37,13 @@ describe('timeline', () => {
     const same = [entry('2025-01-01', 'beta'), entry('2025-01-01', 'alpha')];
     expect(titles(same)).toEqual(['alpha', 'beta']);
     expect(titles([...same].reverse())).toEqual(['alpha', 'beta']);
-    expect(titles([entry('2025-01-01', 'x'), entry('2025-01-01', 'x')])).toEqual(['x', 'x']);
+    const many = ['delta', 'alpha', 'echo', 'charlie', 'bravo'].map((t) => entry('2025-01-01', t));
+    expect(titles(many)).toEqual(['alpha', 'bravo', 'charlie', 'delta', 'echo']);
+    const twins = [
+      entry('2025-01-01', 'x', { note: 'first' }),
+      entry('2025-01-01', 'x', { note: 'second' }),
+    ];
+    expect(timeline(twins, kinds).map((e) => e.note)).toEqual(['first', 'second']);
   });
 
   it('words each kind from the copy, and keeps title, address and note', () => {
