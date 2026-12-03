@@ -59,3 +59,187 @@ pre.astro-code {
   border-top: 1px solid var(--rule);
   border-bottom: 1px solid var(--rule);
 }
+
+/* Shiki and Astro write these as inline styles, which G-HTML forbids; each becomes a class on
+   the <pre> or a token inside it (ADR-0049), and each rule sets what the style did, so code looks
+   the same. tests/unit/markdown checks there is one rule per class the pipeline writes. */
+
+.astro-code.c-foreground,
+.astro-code .c-foreground {
+  color: var(--astro-code-foreground);
+}
+
+.astro-code.c-token-comment,
+.astro-code .c-token-comment {
+  color: var(--astro-code-token-comment);
+}
+
+.astro-code.c-token-punctuation,
+.astro-code .c-token-punctuation {
+  color: var(--astro-code-token-punctuation);
+}
+
+.astro-code.c-token-keyword,
+.astro-code .c-token-keyword {
+  color: var(--astro-code-token-keyword);
+}
+
+.astro-code.c-token-constant,
+.astro-code .c-token-constant {
+  color: var(--astro-code-token-constant);
+}
+
+.astro-code.c-token-string,
+.astro-code .c-token-string {
+  color: var(--astro-code-token-string);
+}
+
+.astro-code.c-token-string-expression,
+.astro-code .c-token-string-expression {
+  color: var(--astro-code-token-string-expression);
+}
+
+.astro-code.c-token-function,
+.astro-code .c-token-function {
+  color: var(--astro-code-token-function);
+}
+
+.astro-code.c-token-parameter,
+.astro-code .c-token-parameter {
+  color: var(--astro-code-token-parameter);
+}
+
+.astro-code.c-token-link,
+.astro-code .c-token-link {
+  color: var(--astro-code-token-link);
+}
+
+.astro-code.c-token-inserted,
+.astro-code .c-token-inserted {
+  color: var(--astro-code-token-inserted);
+}
+
+.astro-code.c-token-deleted,
+.astro-code .c-token-deleted {
+  color: var(--astro-code-token-deleted);
+}
+
+.astro-code.c-token-changed,
+.astro-code .c-token-changed {
+  color: var(--astro-code-token-changed);
+}
+
+.astro-code.c-ansi-black,
+.astro-code .c-ansi-black {
+  color: var(--astro-code-ansi-black);
+}
+
+.astro-code.c-ansi-red,
+.astro-code .c-ansi-red {
+  color: var(--astro-code-ansi-red);
+}
+
+.astro-code.c-ansi-green,
+.astro-code .c-ansi-green {
+  color: var(--astro-code-ansi-green);
+}
+
+.astro-code.c-ansi-yellow,
+.astro-code .c-ansi-yellow {
+  color: var(--astro-code-ansi-yellow);
+}
+
+.astro-code.c-ansi-blue,
+.astro-code .c-ansi-blue {
+  color: var(--astro-code-ansi-blue);
+}
+
+.astro-code.c-ansi-magenta,
+.astro-code .c-ansi-magenta {
+  color: var(--astro-code-ansi-magenta);
+}
+
+.astro-code.c-ansi-cyan,
+.astro-code .c-ansi-cyan {
+  color: var(--astro-code-ansi-cyan);
+}
+
+.astro-code.c-ansi-white,
+.astro-code .c-ansi-white {
+  color: var(--astro-code-ansi-white);
+}
+
+.astro-code.c-ansi-bright-black,
+.astro-code .c-ansi-bright-black {
+  color: var(--astro-code-ansi-bright-black);
+}
+
+.astro-code.c-ansi-bright-red,
+.astro-code .c-ansi-bright-red {
+  color: var(--astro-code-ansi-bright-red);
+}
+
+.astro-code.c-ansi-bright-green,
+.astro-code .c-ansi-bright-green {
+  color: var(--astro-code-ansi-bright-green);
+}
+
+.astro-code.c-ansi-bright-yellow,
+.astro-code .c-ansi-bright-yellow {
+  color: var(--astro-code-ansi-bright-yellow);
+}
+
+.astro-code.c-ansi-bright-blue,
+.astro-code .c-ansi-bright-blue {
+  color: var(--astro-code-ansi-bright-blue);
+}
+
+.astro-code.c-ansi-bright-magenta,
+.astro-code .c-ansi-bright-magenta {
+  color: var(--astro-code-ansi-bright-magenta);
+}
+
+.astro-code.c-ansi-bright-cyan,
+.astro-code .c-ansi-bright-cyan {
+  color: var(--astro-code-ansi-bright-cyan);
+}
+
+.astro-code.c-ansi-bright-white,
+.astro-code .c-ansi-bright-white {
+  color: var(--astro-code-ansi-bright-white);
+}
+
+.astro-code.bg-background,
+.astro-code .bg-background {
+  background-color: var(--astro-code-background);
+}
+
+.astro-code.i,
+.astro-code .i {
+  font-style: italic;
+}
+
+.astro-code.b,
+.astro-code .b {
+  font-weight: bold;
+}
+
+.astro-code.u,
+.astro-code .u {
+  text-decoration: underline;
+}
+
+.astro-code.s,
+.astro-code .s {
+  text-decoration: line-through;
+}
+
+.astro-code.scroll-x,
+.astro-code .scroll-x {
+  overflow-x: auto;
+}
+
+.astro-code.no-select,
+.astro-code .no-select {
+  user-select: none;
+}

@@ -3,9 +3,12 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
 // The page shell (§5): language, title, description, viewport, then a header with the site's
 // name, the main landmark and the footer. Every string comes from site.yml (§2.3, OD-5). The
-// viewport allows pinch zoom (R-NFR-04). The footer marks mock copy (R-CNT-10). The two fonts
-// most pages need first are preloaded from the site itself (R-NFR-03).
+// viewport allows pinch zoom (R-NFR-04). The footer marks mock copy (R-CNT-10). The fonts every
+// page needs first are preloaded from the site itself, so none swaps in later (R-NFR-03, ADR-0051).
+// The browser title is cut to 70 characters; the page's heading stays whole (ADR-0050).
 import { loadSite } from '../lib/content/site.ts';
+import { PRELOAD_FONTS } from '../lib/design/fonts.ts';
+import { browserTitle } from '../lib/page/title.ts';
 import '../styles/fonts.css';
 import '../styles/tokens.css';
 import '../styles/base.css';
@@ -16,11 +19,6 @@ interface Props {
   /** The page's summary for search engines. Without one, the site's (R-CNT-05). */
   description?: string;
 }
-
-const PRELOAD = [
-  '/fonts/IBMPlexSans-Regular-Latin1.woff2',
-  '/fonts/IBMPlexMono-Regular-Latin1.woff2',
-];
 
 const site = loadSite();
 const { title, description = site.description } = Astro.props;
@@ -33,8 +31,8 @@ const { title, description = site.description } = Astro.props;
     <meta name="description" content={description} />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>{title}</title>
-    {PRELOAD.map((href) => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />)}
+    <title>{browserTitle(title)}</title>
+    {PRELOAD_FONTS.map((href) => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />)}
   </head>
   <body>
     <header>

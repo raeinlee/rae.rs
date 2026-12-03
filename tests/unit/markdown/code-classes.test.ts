@@ -4,10 +4,10 @@
 // A style with no class fails the build instead of slipping through.
 
 import { readFileSync } from 'node:fs';
-import type { Element, Root } from 'hast';
 import { describe, expect, it } from 'vitest';
 import {
   CODE_CLASSES,
+  type CodeNode,
   classesNotStyles,
   readClassRules,
   styleToClasses,
@@ -52,9 +52,9 @@ describe('styleToClasses', () => {
 
 const element = (
   tagName: string,
-  properties: Element['properties'],
-  children: Element[] = [],
-): Element => ({
+  properties: Record<string, unknown>,
+  children: CodeNode[] = [],
+): CodeNode & { tagName: string } => ({
   type: 'element',
   tagName,
   properties,
@@ -62,7 +62,7 @@ const element = (
 });
 
 describe('classesNotStyles', () => {
-  const run = (tree: Root) => {
+  const run = (tree: CodeNode) => {
     const root = classesNotStyles.root;
     if (!root) throw new Error('the transformer has no root hook');
     root.call({} as never, tree);
@@ -92,13 +92,21 @@ describe('classesNotStyles', () => {
     run({ type: 'root', children: [span] });
     expect(span.properties).toEqual({ class: ['line', 'i'] });
   });
+
+  it('drops an empty style and leaves the class as it was', () => {
+    const span = element('span', { class: 'line', style: '' });
+    run({ type: 'root', children: [span] });
+    expect(span.properties).toEqual({ class: 'line' });
+  });
 });
 
 describe('readClassRules', () => {
-  it('reads each `.astro-code .class` rule with its one declaration', () => {
+  it('reads each rule for the <pre> and its tokens, with its one declaration', () => {
     const css = [
-      '.astro-code .c-fg { color: var(--fg); }',
-      '.astro-code .i{font-style:italic}',
+      '.astro-code.c-fg,\n.astro-code .c-fg { color: var(--fg); }',
+      '.astro-code.i, .astro-code .i{font-style:italic}',
+      '.astro-code .only-tokens { color: red; }',
+      '.astro-code.a, .astro-code .b { color: red; }',
       '.other .x { color: red; }',
     ].join('\n');
     expect(readClassRules(css)).toEqual({ 'c-fg': 'color:var(--fg)', i: 'font-style:italic' });

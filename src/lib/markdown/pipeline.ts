@@ -6,18 +6,21 @@
 //   docs/plan.md); every supported browser renders MathML natively.
 // - Code: Shiki's css-variables theme colours tokens with --astro-code-* variables, which
 //   src/styles/code.css maps to the site's own colour tokens, so code follows the light and dark
-//   themes (R-NFR-10) and meets the same contrast (R-NFR-04).
+//   themes (R-NFR-10) and meets the same contrast (R-NFR-04). Shiki writes those as inline
+//   styles, which G-HTML forbids, so classesNotStyles turns each into a class with a matching
+//   rule in code.css (ADR-0049).
 //
 // Both run at build time. Neither ships client JS, a stylesheet or a font.
 
 import { unified } from '@astrojs/markdown-remark';
 import rehypeKatex from 'rehype-katex';
 import remarkMath from 'remark-math';
+import { classesNotStyles } from './code-classes.ts';
 
 export const markdown = {
   processor: unified({
     remarkPlugins: [remarkMath],
     rehypePlugins: [[rehypeKatex, { output: 'mathml' }]],
   }),
-  shikiConfig: { theme: 'css-variables' },
-} as const;
+  shikiConfig: { theme: 'css-variables' as const, transformers: [classesNotStyles] },
+};
