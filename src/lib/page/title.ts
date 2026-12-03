@@ -6,7 +6,8 @@
 export const TITLE_MAX = 70;
 
 const ELLIPSIS = '…';
-const graphemes = new Intl.Segmenter('en', { granularity: 'grapheme' });
+// Intl.Segmenter splits text into graphemes unless told otherwise.
+const graphemes = new Intl.Segmenter('en');
 
 /** The title as the browser shows it: unchanged up to TITLE_MAX characters, else cut with "…". */
 export function browserTitle(title: string): string {
