@@ -3,13 +3,13 @@ Stand-in (docs/plan.md): a color change. In the light theme the text turns dark 
 contrast stays above 4.5:1, so only the visual comparison notices.
 
 diff --git a/src/components/Page.astro b/src/components/Page.astro
-index a877c07..2a5a390 100644
+index f4ff1ad..baf3768 100644
 --- a/src/components/Page.astro
 +++ b/src/components/Page.astro
-@@ -21,6 +21,13 @@ const site = loadSite();
+@@ -32,6 +32,13 @@ const { title, description = site.description } = Astro.props;
      <meta name="viewport" content="width=device-width, initial-scale=1" />
      <meta name="color-scheme" content="light dark" />
-     <title>{title}</title>
+     <title>{browserTitle(title)}</title>
 +    <style>
 +      @media (prefers-color-scheme: light) {
 +        body {
@@ -17,6 +17,6 @@ index a877c07..2a5a390 100644
 +        }
 +      }
 +    </style>
+     {PRELOAD_FONTS.map((href) => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />)}
    </head>
    <body>
-     <main>
