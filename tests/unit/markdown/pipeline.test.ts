@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { limit, readThresholds } from '../../../gates/scripts/thresholds.ts';
 import { contrastRatio } from '../../../src/lib/design/contrast.ts';
 import { readThemes, THEMES } from '../../../src/lib/design/tokens.ts';
+import { CODE_CLASSES, readClassRules } from '../../../src/lib/markdown/code-classes.ts';
 import {
   codeColourProblems,
   readCodeColours,
@@ -60,6 +61,8 @@ describe('math', () => {
     for (const post of posts) {
       const html = await render(readFileSync(join(MOCK_POSTS, post), 'utf8'));
       expect(html, post).not.toContain('katex-error');
+      // No inline style anywhere: G-HTML's no-inline-style (ADR-0049).
+      expect(html, post).not.toMatch(/\sstyle=/);
     }
   });
 });
@@ -75,11 +78,23 @@ describe('code', () => {
     '```',
   ].join('\n');
 
-  it('renders a fenced block as highlighted HTML, coloured by CSS variables only', async () => {
+  /** The classes of every element in rendered code, and the colour variable each class sets. */
+  const classesOf = (html: string) =>
+    new Set([...html.matchAll(/class="([^"]*)"/g)].flatMap((m) => (m[1] ?? '').split(' ')));
+  const rules = readClassRules(readFileSync(CODE_CSS, 'utf8'));
+  const colourVariables = (html: string) =>
+    [...classesOf(html)]
+      .map((name) => /^color:var\((--astro-code-[a-z-]+)\)$/.exec(rules[name] ?? '')?.[1])
+      .filter((name): name is string => name !== undefined);
+
+  it('renders a fenced block as highlighted HTML, coloured by classes only', async () => {
     const html = await render(SOURCE);
     expect(html).toMatch(/<pre class="astro-code[^"]*"[^>]*data-language="ts"/);
-    expect(html).toContain('var(--astro-code-token-keyword)');
-    expect(html).toContain('var(--astro-code-token-comment)');
+    // No inline style: each colour is a class whose rule in code.css sets a variable (ADR-0049).
+    expect(html).not.toMatch(/\sstyle=/);
+    expect(colourVariables(html)).toContain('--astro-code-token-keyword');
+    expect(colourVariables(html)).toContain('--astro-code-token-comment');
+    expect(classesOf(html)).toContain('scroll-x');
     // No fixed colour: every colour follows the site's theme through a variable (R-NFR-10).
     expect(html).not.toMatch(/#[0-9a-f]{3,8}\b/i);
     expectNothingLoaded(html);
@@ -89,9 +104,18 @@ describe('code', () => {
   const palette = readCodePalette(css);
   const codeTokens = Object.keys(palette.light);
 
+  it('gives every class a code block uses a rule in code.css', async () => {
+    const html = await render(`${SOURCE}\n\n\`\`\`diff\n+ added\n- removed\n\`\`\``);
+    const known = new Set(['astro-code', 'css-variables', 'line', ...Object.values(CODE_CLASSES)]);
+    for (const name of classesOf(html)) expect(known, name).toContain(name);
+    expect(classesOf(html)).toContain('no-select');
+    expect(html).not.toMatch(/\sstyle=/);
+  });
+
   it('defines every colour variable a code block uses with a site or code colour', async () => {
     const html = await render(SOURCE);
-    const used = new Set([...html.matchAll(/var\((--astro-code-[a-z-]+)\)/g)].map((m) => m[1]));
+    const used = new Set(colourVariables(html));
+    expect(used.size).toBeGreaterThan(0);
     const defined = readCodeColours(css);
     for (const name of used) expect(defined, name).toHaveProperty(name ?? '');
     expect(codeColourProblems(defined, codeTokens)).toEqual([]);
@@ -100,9 +124,7 @@ describe('code', () => {
   it('shows code in more colours than body text and comments', async () => {
     const html = await render(SOURCE);
     const defined = readCodeColours(css);
-    const colours = new Set(
-      [...html.matchAll(/color:\s*var\((--astro-code-[a-z-]+)\)/g)].map((m) => defined[m[1] ?? '']),
-    );
+    const colours = new Set(colourVariables(html).map((name) => defined[name]));
     expect(colours).toContain('var(--fg)');
     expect(colours).toContain('var(--muted)');
     expect([...colours].filter((c) => c?.startsWith('var(--code-')).length).toBeGreaterThanOrEqual(
