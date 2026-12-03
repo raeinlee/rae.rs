@@ -9,6 +9,12 @@
 // - a comment under src/ that switches Stryker mutants off has no entry in gates/equivalent-mutants.md (§2.4),
 //   or that file holds a malformed entry.
 // It lists every surviving mutant, and how many results Stryker reused from its incremental file.
+//
+// An undetected result is never reused (ADR-0052). Stryker's incremental mode can keep a mutant
+// "Survived" after new tests kill it. So when the incremental run leaves any mutant Survived or
+// NoCoverage, the gate runs Stryker again with --force on just the files that hold one, and
+// judges that run's report: Stryker carries the other files' results into it. Killed results may
+// still be reused. The nightly profile already runs every mutant with --force, so it never re-runs.
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -309,24 +315,48 @@ function disableProblems(root: string): string[] {
   return [...problems, ...unexplainedDisables(comments, entries)];
 }
 
-function gateValue(scores: AreaScore[], mutants: number, reused: number): string {
+function gateValue(scores: AreaScore[], mutants: number, reused: number, rerun: number): string {
   const areas = scores.map(({ area, score }) => `${area} ${score === null ? 'n/a' : round(score)}`);
-  return `${areas.join(', ')}; ${mutants} mutants, ${reused} reused`;
+  const fresh = rerun === 0 ? '' : `; ${rerun} undetected results re-run fresh`;
+  return `${areas.join(', ')}; ${mutants} mutants, ${reused} reused${fresh}`;
 }
 
-/** Runs Stryker and judges its report. Returns the exit code: 0 pass, 1 fail. */
-export function mutationGate(io: MutationIo): number {
+interface StrykerPass {
+  status: number;
+  output: string;
+  report: MutationReport | null;
+}
+
+/** One Stryker run, with the report it wrote, or null when it wrote none. */
+function strykerPass(io: MutationIo, args: string[]): StrykerPass {
   rmSync(join(io.root, 'reports', 'mutation'), { recursive: true, force: true });
-  mkdirSync(join(io.root, '.cache', 'state'), { recursive: true });
-  const force = io.profile === 'nightly' ? ['--force'] : [];
-  const { status, output } = io.stryker(io.root, ['run', STRYKER_CONFIG, ...force]);
+  const { status, output } = io.stryker(io.root, ['run', STRYKER_CONFIG, ...args]);
   io.write(output);
   const reportFile = join(io.root, REPORT_FILE);
-  if (!existsSync(reportFile)) {
-    io.write(`\nmutation: FAIL. Stryker wrote no ${REPORT_FILE} (exit code ${status}).\n`);
-    return 1;
-  }
-  const report = JSON.parse(readFileSync(reportFile, 'utf8')) as MutationReport;
+  const report = existsSync(reportFile)
+    ? (JSON.parse(readFileSync(reportFile, 'utf8')) as MutationReport)
+    : null;
+  return { status, output, report };
+}
+
+/** Runs the files that hold an undetected mutant again, every mutant fresh (ADR-0052). */
+function rerunFresh(io: MutationIo, undetected: Survivor[]): StrykerPass {
+  const files = [...new Set(undetected.map((s) => s.file))];
+  io.write(
+    `\nmutation: ${undetected.length} undetected results re-run fresh in ${files.join(', ')}.\n`,
+  );
+  return strykerPass(io, ['--force', '--mutate', files.join(',')]);
+}
+
+interface Verdict {
+  report: MutationReport;
+  status: number;
+  reused: number;
+  rerun: number;
+}
+
+/** Judges the final report and writes the verdict. Returns the exit code: 0 pass, 1 fail. */
+function judge(io: MutationIo, { report, status, reused, rerun }: Verdict): number {
   const scores = scoreAreas(io.root, report);
   const mutants = scores.reduce(
     (n, s) => n + s.killed + s.timeout + s.survived + s.noCoverage + s.ignored + s.invalid,
@@ -338,8 +368,7 @@ export function mutationGate(io: MutationIo): number {
     ...disableProblems(io.root),
   ];
   if (status !== 0 && problems.length === 0) problems.push(`Stryker exited with code ${status}.`);
-  const reused = reusedMutants(output);
-  const value = gateValue(scores, mutants, reused);
+  const value = gateValue(scores, mutants, reused, rerun);
   const left = survivors(io.root, report);
   const lines = [`\nmutation: ${problems.length === 0 ? 'PASS' : 'FAIL'}. ${value}.`];
   lines.push(...problems.map((p) => `  - ${p}`));
@@ -349,10 +378,26 @@ export function mutationGate(io: MutationIo): number {
   io.write(`${lines.join('\n')}\n`);
   if (io.resultFile) {
     const metrics = mutationMetrics(scores);
-    const result = { value, metrics, scores, mutants, reused, survivors: left, problems };
+    const result = { value, metrics, scores, mutants, reused, rerun, survivors: left, problems };
     writeFileSync(io.resultFile, JSON.stringify(result, null, 2));
   }
   return problems.length === 0 ? 0 : 1;
+}
+
+/** Runs Stryker and judges its report. Returns the exit code: 0 pass, 1 fail. */
+export function mutationGate(io: MutationIo): number {
+  mkdirSync(join(io.root, '.cache', 'state'), { recursive: true });
+  const nightly = io.profile === 'nightly';
+  const first = strykerPass(io, nightly ? ['--force'] : []);
+  const undetected = first.report && !nightly ? survivors(io.root, first.report) : [];
+  const final = undetected.length === 0 ? first : rerunFresh(io, undetected);
+  const status = first.status || final.status;
+  if (!final.report) {
+    io.write(`\nmutation: FAIL. Stryker wrote no ${REPORT_FILE} (exit code ${status}).\n`);
+    return 1;
+  }
+  const reused = reusedMutants(first.output);
+  return judge(io, { report: final.report, status, reused, rerun: undetected.length });
 }
 
 // Not import.meta.main: Node versions without it would skip the gate and exit 0, a silent pass.

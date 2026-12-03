@@ -2,6 +2,7 @@ Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-MUT.
 The §6.4 patch: deletes the assertions from the proof-of-work tests. The unit tests still call
 every function, and the property tests still run their properties, but nothing checks a result.
 Coverage stays the same; only mutation testing sees that the tests no longer bite (P4).
+It runs on the pr profile, so its survivors are re-run fresh (ADR-0052) and must still fail.
 
 diff --git a/tests/property/chain/pow.property.test.ts b/tests/property/chain/pow.property.test.ts
 index 6963f23..7bd467d 100644

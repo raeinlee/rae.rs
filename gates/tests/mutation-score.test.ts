@@ -132,6 +132,11 @@ describe('scoreAreas', () => {
     expect(scores).toMatchObject([{ area: 'other', score: null }]);
   });
 
+  it('counts a mutant with a status it does not know in no column', () => {
+    const [score] = scoreAreas(ROOT, report({ 'src/lib/chain/pow.ts': [['Killed'], ['Pending']] }));
+    expect(score).toMatchObject({ files: 1, killed: 1, score: 100 });
+  });
+
   it('ignores mutated files outside src/lib/', () => {
     expect(scoreAreas(ROOT, report({ 'src/pages/a.ts': [['Survived']] }))).toEqual([]);
   });
@@ -229,6 +234,12 @@ describe('disableCommentsIn', () => {
   ])('reads %j', (comment, mutators) => {
     expect(disableCommentsIn('src/lib/a.ts', `const a = 1;\n${comment}\nconst b = 2;\n`)).toEqual([
       { file: 'src/lib/a.ts', line: 2, mutators },
+    ]);
+  });
+
+  it('reads a file of unknown kind as TypeScript', () => {
+    expect(disableCommentsIn('src/lib/a.txt', '// Stryker disable all\n')).toEqual([
+      { file: 'src/lib/a.txt', line: 1, mutators: ['all'] },
     ]);
   });
 
@@ -706,7 +717,7 @@ describe('mutation-score.ts, run as its manifest runs it', () => {
     "const mutant = { mutatorName: 'ArrayDeclaration', status, location: { start: { line: 20 } } };",
     "mkdirSync('reports/mutation', { recursive: true });",
     `writeFileSync('${REPORT_FILE}', JSON.stringify({ files: { 'src/lib/chain/pow.ts': { mutants: [mutant] } } }));`,
-    "const reused = fresh ? 0 : 1;",
+    'const reused = fresh ? 0 : 1;',
     "console.log(process.argv.slice(2).join(' ') + ': ' + reused + ' of 1 mutant result(s) are reused.');",
     '',
   ].join('\n');
@@ -720,7 +731,9 @@ describe('mutation-score.ts, run as its manifest runs it', () => {
       'node_modules/@stryker-mutator/core/package.json': '{ "type": "commonjs" }\n',
     });
     const result = join(root, 'result.json');
-    const env = { ...process.env, GATE_RESULT: withResult ? result : '', GAUNTLET_PROFILE: 'pr' };
+    // Without GAUNTLET_PROFILE, as in a run outside the gauntlet, the gate takes the pr profile.
+    const { GAUNTLET_PROFILE: _, ...rest } = process.env;
+    const env = { ...rest, GATE_RESULT: withResult ? result : '' };
     const out = spawnSync(process.execPath, [join(ROOT, 'gates/scripts/mutation-score.ts')], {
       cwd: root,
       env,
