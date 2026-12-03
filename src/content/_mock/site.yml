@@ -30,3 +30,8 @@ about:
     award: "mock award"
     oss: "mock open source"
     milestone: "mock milestone"
+posts:
+  listTitle: "Mock ledger — every placeholder block, newest first"
+  listHeading: "Blocks that were never really mined: 仮の記事の一覧"
+  dateLabel: "Mock-mined on"
+  tagsLabel: "Placeholder tags · 仮タグ"

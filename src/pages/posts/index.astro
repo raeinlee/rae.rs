@@ -1,0 +1,27 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter, not the template.
+// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
+// The posts list (R-CNT-02): every published post, newest first, with its title and date. The
+// block columns (height, fingerprint, hash prefix) arrive in S2.8. No client JS.
+import { getCollection } from 'astro:content';
+import Page from '../../components/Page.astro';
+import { isoDay } from '../../lib/content/dates.ts';
+import { publishedNewestFirst } from '../../lib/content/posts.ts';
+import { loadSite } from '../../lib/content/site.ts';
+import '../../styles/posts.css';
+
+const { posts: copy } = loadSite();
+const posts = publishedNewestFirst(await getCollection('posts'));
+---
+
+<Page title={copy.listTitle}>
+  <h1>{copy.listHeading}</h1>
+  <ol class="post-list">
+    {posts.map((post) => (
+      <li>
+        <a href={`/posts/${post.id}/`} lang={post.data.lang} dir="auto">{post.data.title}</a>
+        <time class="meta" datetime={isoDay(post.data.date)}>{isoDay(post.data.date)}</time>
+      </li>
+    ))}
+  </ol>
+</Page>
