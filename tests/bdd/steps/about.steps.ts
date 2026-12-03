@@ -50,14 +50,13 @@ const logItems = ({ page }: { page: import('@playwright/test').Page }) =>
   page.getByRole('region', { name: site.about.logHeading }).getByRole('listitem');
 
 Then('the log lists every log entry of the site, newest first', async ({ visitor }) => {
-  const days = await logItems(visitor)
-    .locator('time')
-    .evaluateAll((all) => all.map((t) => t.getAttribute('datetime')));
-  expect(days).toEqual(expectedLog().map((entry) => entry.day));
-  const titles = expectedLog().map((entry) => entry.title);
-  await expect(logItems(visitor)).toHaveCount(titles.length);
-  for (const [i, title] of titles.entries()) {
-    await expect(logItems(visitor).nth(i)).toContainText(title);
+  const log = expectedLog();
+  const items = logItems(visitor);
+  await expect(items).toHaveCount(log.length);
+  // One item at a time: in Firefox, evaluateAll on a role locator crashes the page.
+  for (const [i, entry] of log.entries()) {
+    await expect(items.nth(i).locator('time')).toHaveAttribute('datetime', entry.day);
+    await expect(items.nth(i)).toContainText(entry.title);
   }
 });
 
