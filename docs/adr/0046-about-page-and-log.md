@@ -24,8 +24,8 @@ written, what order entries of the same day take, or what the page shows with an
 3. **Dates are written `YYYY-MM-DD`**, the way the log records them, in a `<time>` element. It
    needs no words, so no copy, and reads the same in every language. When S1.3a's shared date
    helpers land, the log uses them and this choice is revisited there.
-4. **Newest first; entries of the same day in title order**, so the page never depends on the
-   order the files were read in (P6).
+4. **Newest first; entries of the same day in title order**, by English collation rather than
+   the machine's locale, so the page never depends on the order the files were read in (P6).
 5. **An empty log hides the log section** (R-CNT-11). Its scenario arrives with the other empty
    states in S1.3e.
 
