@@ -1,16 +1,25 @@
 // Math and code render at build time (R-CNT-07, ADR-0039): the Markdown pipeline the site builds
 // with turns TeX into MathML and code into highlighted HTML, and neither adds a script, a
 // stylesheet or a font, so pages stay within the two font families of R-NFR-03 and ship no JS.
+// Code has a few colours of its own, each readable on the page in both themes (R-NFR-04, R-NFR-10).
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { markdownConfigDefaults } from '@astrojs/markdown-remark';
 import { describe, expect, it } from 'vitest';
-import { codeColourProblems, readCodeColours } from '../../../src/lib/markdown/code-colours.ts';
+import { limit, readThresholds } from '../../../gates/scripts/thresholds.ts';
+import { contrastRatio } from '../../../src/lib/design/contrast.ts';
+import { readThemes, THEMES } from '../../../src/lib/design/tokens.ts';
+import {
+  codeColourProblems,
+  readCodeColours,
+  readCodePalette,
+} from '../../../src/lib/markdown/code-colours.ts';
 import { markdown } from '../../../src/lib/markdown/pipeline.ts';
 
 const MOCK_POSTS = 'src/content/_mock/posts';
 const CODE_CSS = 'src/styles/code.css';
+const TOKENS_CSS = 'src/styles/tokens.css';
 
 const render = async (source: string) => {
   const renderer = await markdown.processor.createRenderer({
@@ -76,12 +85,88 @@ describe('code', () => {
     expectNothingLoaded(html);
   });
 
-  it('defines every colour variable a code block uses with a site text token', async () => {
+  const css = readFileSync(CODE_CSS, 'utf8');
+  const palette = readCodePalette(css);
+  const codeTokens = Object.keys(palette.light);
+
+  it('defines every colour variable a code block uses with a site or code colour', async () => {
     const html = await render(SOURCE);
     const used = new Set([...html.matchAll(/var\((--astro-code-[a-z-]+)\)/g)].map((m) => m[1]));
-    const defined = readCodeColours(readFileSync(CODE_CSS, 'utf8'));
+    const defined = readCodeColours(css);
     for (const name of used) expect(defined, name).toHaveProperty(name ?? '');
-    expect(codeColourProblems(defined)).toEqual([]);
+    expect(codeColourProblems(defined, codeTokens)).toEqual([]);
+  });
+
+  it('shows code in more colours than body text and comments', async () => {
+    const html = await render(SOURCE);
+    const defined = readCodeColours(css);
+    const colours = new Set(
+      [...html.matchAll(/color:\s*var\((--astro-code-[a-z-]+)\)/g)].map((m) => defined[m[1] ?? '']),
+    );
+    expect(colours).toContain('var(--fg)');
+    expect(colours).toContain('var(--muted)');
+    expect([...colours].filter((c) => c?.startsWith('var(--code-')).length).toBeGreaterThanOrEqual(
+      2,
+    );
+  });
+
+  describe(CODE_CSS, () => {
+    const minimum = limit(readThresholds('.'), 'a11y.textContrast').value;
+    const site = readThemes(readFileSync(TOKENS_CSS, 'utf8'));
+
+    it('has code colours', () => expect(codeTokens.length).toBeGreaterThan(0));
+
+    for (const theme of THEMES) {
+      for (const token of codeTokens) {
+        it(`--code-${token} on --bg meets ${minimum}:1 in the ${theme} theme`, () => {
+          const colour = palette[theme][token] ?? '';
+          expect(contrastRatio(colour, site[theme].bg)).toBeGreaterThanOrEqual(minimum);
+        });
+
+        it(`--code-${token} is not the accent in the ${theme} theme (§5.2)`, () => {
+          expect(palette[theme][token]?.toLowerCase()).not.toBe(site[theme].accent.toLowerCase());
+        });
+      }
+    }
+  });
+});
+
+describe('readCodePalette', () => {
+  const both = (light: string, dark: string) =>
+    `:root {\n${light}\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n${dark}\n  }\n}\n`;
+
+  it('reads the --code-* colours of each theme', () => {
+    const css = both(
+      '  --code-keyword: #112233;\n  --code-string:#445566 ;\n  --astro-code-x: var(--fg);',
+      '    --code-keyword: #aabbcc;\n    --code-string: #DDEEFF;',
+    );
+    expect(readCodePalette(css)).toEqual({
+      light: { keyword: '#112233', string: '#445566' },
+      dark: { keyword: '#aabbcc', string: '#DDEEFF' },
+    });
+  });
+
+  it('refuses a colour that only one theme defines', () => {
+    const css = both(
+      '  --code-keyword: #112233;\n  --code-string: #445566;',
+      '    --code-keyword: #aabbcc;',
+    );
+    expect(() => readCodePalette(css)).toThrow(
+      '--code-string is in the light theme but not the dark one',
+    );
+    const reverse = both(
+      '  --code-keyword: #112233;',
+      '    --code-keyword: #aabbcc;\n    --code-string: #ddeeff;',
+    );
+    expect(() => readCodePalette(reverse)).toThrow(
+      '--code-string is in the dark theme but not the light one',
+    );
+  });
+
+  it('refuses a stylesheet without a dark theme', () => {
+    expect(() => readCodePalette(':root { --code-keyword: #112233; }')).toThrow(
+      'has no dark theme',
+    );
   });
 });
 
@@ -99,28 +184,37 @@ describe('readCodeColours and codeColourProblems', () => {
     });
   });
 
-  it('accepts the text tokens and the page background', () => {
+  it('accepts the text tokens, the code colours and the page background', () => {
     expect(
-      codeColourProblems({
-        '--astro-code-foreground': 'var(--fg)',
-        '--astro-code-token-comment': 'var(--muted)',
-        '--astro-code-background': 'var(--bg)',
-      }),
+      codeColourProblems(
+        {
+          '--astro-code-foreground': 'var(--fg)',
+          '--astro-code-token-comment': 'var(--muted)',
+          '--astro-code-token-keyword': 'var(--code-keyword)',
+          '--astro-code-background': 'var(--bg)',
+        },
+        ['keyword'],
+      ),
     ).toEqual([]);
   });
 
-  it('rejects fixed colours, the accent, the rule colour and text on anything but the page', () => {
+  it('rejects fixed colours, the accent, the rule colour, unknown code colours and text on anything but the page', () => {
     expect(
-      codeColourProblems({
-        '--astro-code-foreground': '#123456',
-        '--astro-code-token-keyword': 'var(--accent)',
-        '--astro-code-token-string': 'var(--rule)',
-        '--astro-code-background': 'var(--muted)',
-      }),
+      codeColourProblems(
+        {
+          '--astro-code-foreground': '#123456',
+          '--astro-code-token-keyword': 'var(--accent)',
+          '--astro-code-token-string': 'var(--rule)',
+          '--astro-code-token-constant': 'var(--code-unknown)',
+          '--astro-code-background': 'var(--muted)',
+        },
+        ['keyword'],
+      ),
     ).toEqual([
-      '--astro-code-foreground is #123456, not one of var(--fg), var(--muted)',
-      '--astro-code-token-keyword is var(--accent), not one of var(--fg), var(--muted)',
-      '--astro-code-token-string is var(--rule), not one of var(--fg), var(--muted)',
+      '--astro-code-foreground is #123456, not one of var(--fg), var(--muted), var(--code-keyword)',
+      '--astro-code-token-keyword is var(--accent), not one of var(--fg), var(--muted), var(--code-keyword)',
+      '--astro-code-token-string is var(--rule), not one of var(--fg), var(--muted), var(--code-keyword)',
+      '--astro-code-token-constant is var(--code-unknown), not one of var(--fg), var(--muted), var(--code-keyword)',
       '--astro-code-background is var(--muted), not var(--bg)',
     ]);
   });
