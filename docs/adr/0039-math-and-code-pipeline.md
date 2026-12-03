@@ -22,7 +22,7 @@ neither ships client JS. Three things the spec doesn't settle:
 3. **Code colors.** The plan asks for a light and a dark theme. No bundled Shiki theme meets
    4.5:1 (R-NFR-04) for every token color on the site's own background in both themes: the best
    light theme reaches 3.41:1. And every bundled theme brings a palette the design system (§5.2)
-   doesn't have.
+   doesn't have, including greens that would compete with `--accent`.
 
 ## Decision
 
@@ -34,23 +34,44 @@ neither ships client JS. Three things the spec doesn't settle:
    parser and a hand-written KaTeX plugin, against R-CNT-07's wording.
 2. **MathML only:** `rehype-katex` with `output: 'mathml'`. No KaTeX stylesheet, no KaTeX fonts.
    Chromium, Firefox and WebKit all render MathML Core.
-3. **Shiki's `css-variables` theme, colored by the site's tokens.** Shiki writes
-   `var(--astro-code-…)` on each token instead of a fixed color. `src/styles/code.css` sets every
-   one of those variables to a site token: comments and punctuation `--muted`, everything else
-   `--fg`, the background `--bg`. The tokens already switch with `prefers-color-scheme`, so code
-   gets its light and dark theme from them (R-NFR-10), and the existing token contrast test covers
-   it in both themes. Shiki's italic and bold still mark keywords and comments. `--accent` never
-   colors code (§5.2), and `--rule` draws lines only. Code sits on the page background between two
-   1 px rules (§5.3), with no box around it.
-   A unit test fails if any `--astro-code-*` variable in `code.css` is not `var(--fg)` or
-   `var(--muted)` (background: `var(--bg)`), or if a code block uses a variable `code.css` doesn't
-   define.
+3. **Shiki's `css-variables` theme, colored by the site's tokens and three code colors.** Shiki
+   writes `var(--astro-code-…)` on each token instead of a fixed color. `src/styles/code.css` sets
+   every one of those variables:
+   - keywords to `--code-keyword` (blue), strings to `--code-string` (amber), constants and
+     numbers to `--code-constant` (purple);
+   - comments and punctuation to `--muted`, everything else to `--fg`, the background to `--bg`.
+
+   The three code colors have a light and a dark value, so code follows `prefers-color-scheme`
+   (R-NFR-10). None is green, so `--accent` stays the only green on the page and keeps meaning
+   live cryptographic state only (§5.2). `--rule` draws lines only. Shiki's italic and bold still
+   mark keywords and comments. Code sits on the page background between two 1 px rules (§5.3),
+   with no box around it.
+
+   | Color | Light, on `#fbfbf9` | Dark, on `#131312` |
+   |---|---|---|
+   | `--code-keyword` | `#3a4db0`, 7.07:1 | `#9fb1f2`, 8.89:1 |
+   | `--code-string` | `#8a4f00`, 6.34:1 | `#deae6a`, 9.18:1 |
+   | `--code-constant` | `#8a3590`, 6.77:1 | `#d89ae0`, 8.52:1 |
+
+   Unit tests fail if:
+   - a code color is missing from either theme;
+   - a code color falls below the `a11y.textContrast` limit in `gates/thresholds.json`, on that
+     theme's `--bg`;
+   - a code color equals that theme's `--accent`;
+   - an `--astro-code-*` variable is anything but `--fg`, `--muted`, a defined code color, or (for
+     the background) `--bg`;
+   - a code block uses a variable `code.css` doesn't define;
+   - a highlighted block shows fewer than two code colors besides `--fg` and `--muted`.
+
+   The owner chose code colors over two-color highlighting on 2026-12-03, in review of PR #16.
 
 ## Consequences
 
-- Highlighting is quiet: two colors plus italic and bold, not a full palette. That fits §1.2
-  ("one loud object on a quiet page"). If the owner wants more colors, they need new tokens with
-  their own contrast checks in both themes. That is a design-system change, not a theme switch.
+- §5.2 lists five color tokens. The three `--code-*` colors extend that list for code only.
+  They live in `code.css`, not `tokens.css`, and their names say they are for code. §5.2 should
+  name them; that is a `spec-change` for the owner.
+- Adding a code color means adding it to both themes in `code.css`; the tests then check it like
+  the others.
 - `@astrojs/markdown-remark` brings the unified ecosystem (remark, rehype, `@mdx-js/mdx`) into
   the build. None of it reaches visitors, so G-DEPS reports its licenses and doesn't gate them.
 - If a future Astro removes `unified()`, this ADR is revisited. The tests run the same processor

@@ -1,19 +1,26 @@
 /* Highlighted code (R-CNT-07, ADR-0039). Shiki's css-variables theme colours each token with an
-   --astro-code-* variable; every one maps to a site colour token from tokens.css, so code follows
-   prefers-color-scheme (R-NFR-10) and meets the tokens' contrast in both themes (R-NFR-04),
-   which tests/unit/markdown checks. Code is quiet (§1.2): comments and punctuation recede in
-   --muted, everything else is --fg, and Shiki's italic and bold mark the rest. It sits on the
-   page background, with no box around it (§5.3). --accent never colours code (§5.2). */
+   --astro-code-* variable. Each one maps to a site token from tokens.css or to one of code's own
+   colours below, so code follows prefers-color-scheme (R-NFR-10) and every colour meets the text
+   contrast limit on --bg in both themes (R-NFR-04), which tests/unit/markdown checks.
+   Code has three colours of its own: keywords, strings, and constants and numbers. Comments and
+   punctuation recede in --muted, everything else is --fg, and Shiki's italic and bold mark the
+   rest. None of them is green, so --accent stays the only green on the page and only ever means
+   live cryptographic state (§5.2). Code sits on the page background, with no box around it
+   (§5.3). */
 
 :root {
+  --code-keyword: #3a4db0;
+  --code-string: #8a4f00;
+  --code-constant: #8a3590;
+
   --astro-code-foreground: var(--fg);
   --astro-code-background: var(--bg);
   --astro-code-token-comment: var(--muted);
   --astro-code-token-punctuation: var(--muted);
-  --astro-code-token-keyword: var(--fg);
-  --astro-code-token-constant: var(--fg);
-  --astro-code-token-string: var(--fg);
-  --astro-code-token-string-expression: var(--fg);
+  --astro-code-token-keyword: var(--code-keyword);
+  --astro-code-token-constant: var(--code-constant);
+  --astro-code-token-string: var(--code-string);
+  --astro-code-token-string-expression: var(--code-string);
   --astro-code-token-function: var(--fg);
   --astro-code-token-parameter: var(--fg);
   --astro-code-token-link: var(--fg);
@@ -36,6 +43,14 @@
   --astro-code-ansi-bright-magenta: var(--fg);
   --astro-code-ansi-bright-cyan: var(--fg);
   --astro-code-ansi-bright-white: var(--fg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --code-keyword: #9fb1f2;
+    --code-string: #deae6a;
+    --code-constant: #d89ae0;
+  }
 }
 
 pre.astro-code {
