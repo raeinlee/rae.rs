@@ -9,7 +9,6 @@ import { parse } from 'yaml';
 import {
   collectionSource,
   contentRootName,
-  EXTENSIONS,
   entryId,
 } from '../../../src/lib/content/collections.ts';
 import { isoDay } from '../../../src/lib/content/dates.ts';
@@ -17,56 +16,39 @@ import { loadSite } from '../../../src/lib/content/site.ts';
 import { Given, Then, When } from './fixtures.ts';
 import { copyDir, finishedBuild, useSampleSite, writeEntry } from './site-build.ts';
 
-interface SourcePost {
-  id: string;
-  title: string;
-  day: string;
-  tags: string[];
-  /** The first paragraph of the body that is plain text, with no Markdown syntax in it. */
-  plain: string | undefined;
-}
-
-const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/;
-/** Characters that Markdown, MDX or typographic quotes would change on the way to the page. */
+const squash = (text: string | null) => (text ?? '').replace(/\s+/g, ' ').trim();
+const href = (id: string) => `/posts/${encodeURIComponent(id)}/`;
+/** Text that Markdown, MDX or typographic quotes would change on the way to the page. */
 const SYNTAX = /[#*_`$<>|{}[\]\\!~='"]|--|\.\.\.|^\s*([-+]|\d+\.|import\b|export\b)/;
 
-const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
-
-function readPost(file: string): SourcePost & { draft: boolean } {
-  const match = FRONTMATTER.exec(readFileSync(file, 'utf8'));
-  if (!match) throw new Error(`${file} has no frontmatter.`);
-  const data = parse(match[1] as string) as Record<string, unknown>;
-  const paragraphs = (match[2] as string).split(/\n\s*\n/).map(squash);
+/** A post file: its address, title, day and tags, and its first paragraph of plain text. */
+function readPost(file: string) {
+  const [, head = '', body = ''] = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(
+    readFileSync(file, 'utf8'),
+  ) ?? [file];
+  const data = parse(head) as { title: string; date: string; tags?: string[]; draft?: boolean };
+  const plain = body.split(/\n\s*\n/).map(squash);
   return {
     id: entryId(file),
-    title: squash(String(data.title)),
-    day: isoDay(new Date(data.date as string)),
-    tags: (data.tags as string[] | undefined) ?? [],
+    title: squash(data.title),
+    day: isoDay(new Date(data.date)),
+    tags: data.tags ?? [],
     draft: data.draft === true,
-    plain: paragraphs.find((p) => p !== '' && !SYNTAX.test(p)),
+    plain: plain.find((p) => p !== '' && !SYNTAX.test(p)),
   };
 }
 
 /** Every published post the served site was built from. */
-function publishedPosts(): SourcePost[] {
+function publishedPosts() {
   const source = collectionSource('posts', process.env, process.cwd());
   const dir = join(contentRootName(process.env), source === 'mock' ? '_mock/posts' : 'posts');
   return readdirSync(dir, { recursive: true, encoding: 'utf8' })
-    .filter((name) => EXTENSIONS.posts.some((ext) => name.endsWith(`.${ext}`)))
+    .filter((name) => /\.mdx?$/.test(name))
     .map((name) => readPost(join(dir, name)))
     .filter((post) => !post.draft);
 }
 
-const href = (id: string) => `/posts/${encodeURIComponent(id)}/`;
-
-interface Listed {
-  href: string;
-  title: string;
-  datetime: string;
-  date: string;
-}
-
-let listed: Listed[] = [];
+let listed: { href: string; title: string; datetime: string; date: string }[] = [];
 
 When('I open the posts list', async ({ visitor }) => {
   const page = await visitor.open('/posts/');
@@ -74,15 +56,12 @@ When('I open the posts list', async ({ visitor }) => {
     .getByRole('main')
     .getByRole('listitem')
     .evaluateAll((items) =>
-      items.map((item) => {
-        const time = item.querySelector('time');
-        return {
-          href: item.querySelector('a')?.getAttribute('href') ?? '',
-          title: (item.querySelector('a')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
-          datetime: time?.getAttribute('datetime') ?? '',
-          date: (time?.textContent ?? '').trim(),
-        };
-      }),
+      items.map((item) => ({
+        href: item.querySelector('a')?.getAttribute('href') ?? '',
+        title: (item.querySelector('a')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+        datetime: item.querySelector('time')?.getAttribute('datetime') ?? '',
+        date: (item.querySelector('time')?.textContent ?? '').trim(),
+      })),
     );
 });
 
@@ -93,13 +72,12 @@ Then('the list holds every published post, each linked to its own page', () => {
 });
 
 Then('each post in the list shows its title and its date', () => {
-  const byHref = new Map(publishedPosts().map((p) => [href(p.id), p]));
-  const shown = listed.map((l) => ({ title: l.title, datetime: l.datetime, date: l.date }));
+  const posts = new Map(publishedPosts().map((p) => [href(p.id), p]));
   const wanted = listed.map((l) => {
-    const post = byHref.get(l.href);
-    return { title: post?.title, datetime: post?.day, date: post?.day };
+    const post = posts.get(l.href);
+    return { href: l.href, title: post?.title, datetime: post?.day, date: post?.day };
   });
-  expect(shown).toEqual(wanted);
+  expect(listed).toEqual(wanted);
 });
 
 Then('the posts are listed newest first', () => {
@@ -108,34 +86,21 @@ Then('the posts are listed newest first', () => {
   expect(days).toEqual([...days].sort().reverse());
 });
 
-interface Shown {
-  post: SourcePost;
-  heading: string;
-  times: { datetime: string; text: string }[];
-  items: string[];
-  text: string;
-}
-
-let pages: Shown[] = [];
+type Post = ReturnType<typeof readPost>;
+let pages: { post: Post; heading: string; times: string[]; items: string[]; text: string }[] = [];
 
 When('I open the page of every published post', async ({ visitor }) => {
   pages = [];
   for (const post of publishedPosts()) {
-    const page = await visitor.open(href(post.id));
-    const main = page.getByRole('main');
+    const main = (await visitor.open(href(post.id))).getByRole('main');
     pages.push({
       post,
-      heading: squash((await main.getByRole('heading', { level: 1 }).textContent()) ?? ''),
+      heading: squash(await main.getByRole('heading', { level: 1 }).textContent()),
       times: await main
         .locator('time')
-        .evaluateAll((all) =>
-          all.map((t) => ({
-            datetime: t.getAttribute('datetime') ?? '',
-            text: t.textContent ?? '',
-          })),
-        ),
+        .evaluateAll((all) => all.map((t) => `${t.getAttribute('datetime')} ${t.textContent}`)),
       items: (await main.getByRole('listitem').allTextContents()).map(squash),
-      text: squash(await main.innerText()),
+      text: squash(await main.textContent()),
     });
   }
   expect(pages.length).toBeGreaterThan(0);
@@ -148,7 +113,7 @@ Then("each page's main heading is the post's title", () => {
 Then("each page shows the post's date and every one of its tags", () => {
   const { posts } = loadSite();
   for (const { post, times, items, text } of pages) {
-    expect(times, post.id).toContainEqual({ datetime: post.day, text: post.day });
+    expect(times, post.id).toContain(`${post.day} ${post.day}`);
     expect(text, post.id).toContain(squash(posts.dateLabel));
     if (post.tags.length > 0) expect(text, post.id).toContain(squash(posts.tagsLabel));
     for (const tag of post.tags) expect(items, post.id).toContain(squash(tag));
@@ -162,38 +127,29 @@ Then("each page shows the post's body", () => {
   }
 });
 
-// --- Maths and code (R-CNT-07) ---
+// --- Maths and code (R-CNT-07): test data in a copy of the sample site, built for preview ---
 
 const SCENARIO_POST = 'scenario-maths-and-code';
+const SCENARIO_TEXT = `---
+title: "Scenario post with maths and code"
+summary: "Test data for the maths and code scenario."
+date: 2026-02-01
+---
+
+Inline maths: $a^2 + b^2 = c^2$.
+
+$$
+\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}
+$$
+
+\`\`\`ts
+export const answer: number = 42; // a comment
+\`\`\`
+`;
 
 Given('a copy of the sample site with a post that holds maths and code', () => {
   useSampleSite();
-  writeEntry(
-    'posts',
-    `${SCENARIO_POST}.md`,
-    [
-      '---',
-      'title: "Scenario post with maths and code"',
-      'summary: "Test data for the maths and code scenario."',
-      'date: 2026-02-01',
-      'tags: ["scenario"]',
-      '---',
-      '',
-      'Inline maths: $a^2 + b^2 = c^2$.',
-      '',
-      '$$',
-      '\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}',
-      '$$',
-      '',
-      '```ts',
-      'const answer: number = 42; // a comment',
-      'export function twice(text: string): string {',
-      '  return `${text}${text}`;',
-      '}',
-      '```',
-      '',
-    ].join('\n'),
-  );
+  writeEntry('posts', `${SCENARIO_POST}.md`, SCENARIO_TEXT);
 });
 
 When("I open that post's page in the build", async ({ visitor }) => {
@@ -207,7 +163,7 @@ Then('its inline and display maths show as MathML', async ({ visitor }) => {
   const main = visitor.page.getByRole('main');
   await expect(main.locator('math[display="block"]')).toHaveCount(1);
   await expect(main.locator('math:not([display="block"])')).toHaveCount(1);
-  expect(await main.innerText()).not.toContain('$');
+  expect(await main.textContent()).not.toContain('$');
 });
 
 Then('its code shows in more than one colour', async ({ visitor }) => {

@@ -36,6 +36,8 @@ export interface Copy {
     logHeading: string;
     kinds: Record<LogKind, string>;
   };
+  /** The posts list and each post page (R-CNT-02). */
+  posts: { listTitle: string; listHeading: string; dateLabel: string; tagsLabel: string };
 }
 
 export interface Site extends Copy {
@@ -60,6 +62,10 @@ export const REQUIRED = [
   'about.bio',
   'about.logHeading',
   ...LOG_KINDS.map((kind) => `about.kinds.${kind}`),
+  'posts.listTitle',
+  'posts.listHeading',
+  'posts.dateLabel',
+  'posts.tagsLabel',
 ];
 
 /** The groups of strings, by the first part of their path. A group falls back as a whole. */

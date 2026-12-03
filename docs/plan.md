@@ -72,8 +72,8 @@ At M1's close the owner appends `"M1"` to `trace.enforcedMilestones` (Owner acti
 | S1.2a Design system (`snapshot-update`) | `m1/s1.2a-design-system` | G-VIS, G-A11Y, G-LH | done (PR #10) |
 | S1.2b Design-system scenarios | `m1/s1.2b-design-scenarios` | G-BDD | done (PR #13) |
 | S1.5 Math and code at build time | `m1/s1.5-katex-shiki` | G-UNIT, G-DEPS | done (PR #16) |
-| S1.5b Shared page fixes | `m1/s1.5b-page-fixes` | G-HTML, G-LH, G-UNIT | in review (PR #19) |
-| S1.3a Posts: `/posts/` and `/posts/<slug>/` | `m1/s1.3a-posts` | G-BDD, G-VIS, G-A11Y | planned |
+| S1.5b Shared page fixes | `m1/s1.5b-page-fixes` | G-HTML, G-LH, G-UNIT | done (PR #19) |
+| S1.3a Posts: `/posts/` and `/posts/<slug>/` | `m1/s1.3a-posts` | G-BDD, G-VIS, G-A11Y | in progress |
 | S1.3b Work: `/work/` and `/work/<slug>/` | `m1/s1.3b-work` | G-BDD, G-VIS, G-A11Y | planned |
 | S1.3c About: `/about/` | `m1/s1.3c-about` | G-BDD, G-VIS, G-A11Y | done (PR #18) |
 | S1.5c Remove the per-post `math` flag | `m1/s1.5c-math-flag` | G-UNIT, G-BDD | planned |

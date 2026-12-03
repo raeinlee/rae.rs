@@ -29,3 +29,8 @@ about:
     award: "sample award"
     oss: "sample open source"
     milestone: "sample milestone"
+posts:
+  listTitle: "Sample site — every tide on record"
+  listHeading: "Sample site: the fictional keeper's tide notes"
+  dateLabel: "Sample date"
+  tagsLabel: "Sample tags"
