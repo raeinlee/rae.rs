@@ -30,6 +30,12 @@ const copy = (tag: string) => ({
     logHeading: `${tag} log heading`,
     kinds: Object.fromEntries(LOG_KINDS.map((kind) => [kind, `${tag} ${kind}`])),
   },
+  posts: {
+    listTitle: `${tag} posts title`,
+    listHeading: `${tag} posts heading`,
+    dateLabel: `${tag} date label`,
+    tagsLabel: `${tag} tags label`,
+  },
 });
 
 const REAL = 'root/site.yml';
@@ -65,8 +71,12 @@ describe('the strings the pages use', () => {
       'about.kinds.award',
       'about.kinds.oss',
       'about.kinds.milestone',
+      'posts.listTitle',
+      'posts.listHeading',
+      'posts.dateLabel',
+      'posts.tagsLabel',
     ]);
-    expect(GROUPS).toEqual(['lang', 'description', 'name', 'home', 'notFound', 'footer', 'about']);
+    expect(GROUPS).toEqual(['lang', 'description', 'name', 'home', 'notFound', 'footer', 'about', 'posts']);
   });
 
   it('names the two files', () => {
