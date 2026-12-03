@@ -29,7 +29,9 @@ function workEntries(): Entry[] {
   const env = process.env;
   const cwd = process.cwd();
   const source = collectionSource('work', env, cwd);
-  const dir = fileURLToPath(new URL(source === 'mock' ? '_mock/work/' : 'work/', contentRoot(env, cwd)));
+  const dir = fileURLToPath(
+    new URL(source === 'mock' ? '_mock/work/' : 'work/', contentRoot(env, cwd)),
+  );
   return readdirSync(dir, { recursive: true, encoding: 'utf8' })
     .filter((file) => EXTENSIONS.work.some((ext) => file.endsWith(`.${ext}`)))
     .map((file) => {
@@ -96,7 +98,7 @@ When('I open the page of every work entry', () => {
 });
 
 /** The value a page gives under the label `term`, in its main content's description list. */
-const valueOf = (main: Locator, term: string) =>
+const fieldValue = (main: Locator, term: string) =>
   main
     .getByRole('term')
     .filter({ hasText: new RegExp(`^\\s*${RegExp.escape(term)}\\s*$`) })
@@ -114,17 +116,17 @@ Then(
   async ({ visitor }) => {
     for (const { id, data } of workEntries()) {
       const main = (await visitor.open(address(id))).getByRole('main');
-      await expect(valueOf(main, labels.role), id).toHaveText(data.role);
+      await expect(fieldValue(main, labels.role), id).toHaveText(data.role);
       const org = data.orgVisibility === 'named' ? data.org : data.orgDescriptor;
-      await expect(valueOf(main, labels.org), id).toHaveText(org ?? '');
-      const period = valueOf(main, labels.period);
+      await expect(fieldValue(main, labels.org), id).toHaveText(org ?? '');
+      const period = fieldValue(main, labels.period);
       await expect(period, id).toContainText(data.period.start);
       await expect(period, id).toContainText(data.period.end ?? labels.ongoing);
       if (data.stack.length === 0) {
-        await expect(valueOf(main, labels.stack), id).toHaveCount(0);
+        await expect(fieldValue(main, labels.stack), id).toHaveCount(0);
       }
       for (const item of data.stack) {
-        await expect(valueOf(main, labels.stack), id).toContainText(item);
+        await expect(fieldValue(main, labels.stack), id).toContainText(item);
       }
     }
   },

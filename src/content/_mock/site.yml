@@ -35,3 +35,13 @@ posts:
   listHeading: "Blocks that were never really mined: 仮の記事の一覧"
   dateLabel: "Mock-mined on"
   tagsLabel: "Placeholder tags · 仮タグ"
+work:
+  title: "Mock ledger — work blocks that were never mined, listed with a title long enough to wrap"
+  heading: "Placeholder work: 仮の仕事, newest imaginary period first"
+  role: "Mock role label"
+  org: "Mock organisation label"
+  period: "Mock period, 期間"
+  ongoing: "still pretending"
+  stack: "Mock stack Σ"
+  outcomes: "Mock outcomes — none of them happened"
+  links: "Mock links to example addresses"

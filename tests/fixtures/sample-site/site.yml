@@ -34,3 +34,13 @@ posts:
   listHeading: "Sample site: the fictional keeper's tide notes"
   dateLabel: "Sample date"
   tagsLabel: "Sample tags"
+work:
+  title: "Sample site — the keeper's work"
+  heading: "Sample site: work at the fictional lighthouse"
+  role: "Sample role"
+  org: "Sample organisation"
+  period: "Sample period"
+  ongoing: "sample ongoing"
+  stack: "Sample stack"
+  outcomes: "Sample outcomes"
+  links: "Sample links"
