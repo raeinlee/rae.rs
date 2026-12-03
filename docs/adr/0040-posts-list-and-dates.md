@@ -15,12 +15,14 @@ their scenarios (R-CNT-04, S1.7), or which strings the pages need from `site.yml
 1. **A date is written as its day, `YYYY-MM-DD`, read in UTC**, in monospace like other metadata
    (§5.1), inside `<time datetime>`. No locale, time zone or build clock is involved, so builds
    stay identical (P6, R-NFR-08). `src/lib/content/dates.ts` is the site's one date formatter.
+   The about page's log (ADR-0046) uses it too, in place of its own copy (owner, 2026-12-04).
 2. **Newest first; posts of the same day by their address**, so the order never depends on the
    order files are read. S2.8 replaces the tie-break with block height.
 3. **Published means `draft` is not true.** Drafts get no page and no row. S1.7 adds R-CNT-04's
    scenarios.
 4. **A `posts` group in `site.yml`:** `listTitle`, `listHeading`, `dateLabel`, `tagsLabel`. A post
-   page's browser title is the post's title, its description the post's summary.
+   page's browser title is the post's title (cut to 70 characters, ADR-0050), its description the
+   post's summary.
 5. Titles carry the post's `lang` and `dir="auto"`, so right-to-left titles lay out correctly.
 
 ## Consequences

@@ -2,7 +2,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { LOG_KINDS } from '../../../src/lib/content/collections.ts';
-import { isoDay, type LogKind, timeline } from '../../../src/lib/content/log.ts';
+import { isoDay } from '../../../src/lib/content/dates.ts';
+import { type LogKind, timeline } from '../../../src/lib/content/log.ts';
 
 const kinds = Object.fromEntries(LOG_KINDS.map((kind) => [kind, `label for ${kind}`])) as Record<
   LogKind,
