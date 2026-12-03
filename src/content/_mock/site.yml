@@ -17,3 +17,16 @@ notFound:
 
 footer:
   mockMarker: "Mock content: these words are placeholders, not the owner's."
+
+about:
+  title: "Mock ledger — about a placeholder who has never existed"
+  heading: "About nobody in particular: a stand-in heading for a page that will one day be real"
+  bio: "This is a mock biography, written so the layout has something to wrap. The placeholder person it describes has mined zero blocks, given zero talks, and owns a teapot shaped like a Merkle tree. 这个人并不存在。 Their favourite equation is e^{iπ} + 1 = 0, and their longest word is Donaudampfschifffahrtsgesellschaftskapitänsmütze. None of it is true, and all of it will be replaced."
+  logHeading: "Mock log — events that never happened"
+  kinds:
+    talk: "mock talk"
+    release: "mock release"
+    publication: "mock publication"
+    award: "mock award"
+    oss: "mock open source"
+    milestone: "mock milestone"

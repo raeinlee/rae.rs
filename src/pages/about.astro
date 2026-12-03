@@ -1,0 +1,75 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter, not the template.
+// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
+// The about page (R-CNT-02): the bio, then the log, newest first, each kind worded from site.yml
+// (ADR-0046). With no log entries the log section is left out (R-CNT-11). The globe arrives in
+// M3 (S3.9).
+import { getCollection } from 'astro:content';
+import Page from '../components/Page.astro';
+import { timeline } from '../lib/content/log.ts';
+import { loadSite } from '../lib/content/site.ts';
+
+const { about } = loadSite();
+const log = timeline(
+  (await getCollection('log')).map((entry) => entry.data),
+  about.kinds,
+);
+---
+
+<Page title={about.title}>
+  <h1>{about.heading}</h1>
+  <p>{about.bio}</p>
+  {log.length > 0 && (
+    <section aria-labelledby="log">
+      <h2 id="log">{about.logHeading}</h2>
+      <ol>
+        {log.map((entry) => (
+          <li>
+            <p class="meta">
+              <time datetime={entry.date}>{entry.date}</time>
+              <span>{entry.kind}</span>
+            </p>
+            <p>{entry.url ? <a href={entry.url}>{entry.title}</a> : entry.title}</p>
+            {entry.note && <p class="note">{entry.note}</p>}
+          </li>
+        ))}
+      </ol>
+    </section>
+  )}
+</Page>
+
+<style>
+  section {
+    margin-top: calc(var(--space) * 2);
+    padding-top: calc(var(--space) * 2);
+    border-top: 1px solid var(--rule);
+  }
+
+  ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  li + li {
+    margin-top: var(--space);
+  }
+
+  li p {
+    margin: 0;
+  }
+
+  .meta {
+    font-family: var(--font-mono);
+    font-size: var(--size-small);
+    color: var(--muted);
+  }
+
+  .meta span {
+    margin-left: 1ch;
+  }
+
+  .note {
+    color: var(--muted);
+  }
+</style>

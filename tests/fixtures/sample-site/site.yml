@@ -16,3 +16,16 @@ notFound:
 
 footer:
   mockMarker: "Sample site marker: shown only if mock copy leaks into a build."
+
+about:
+  title: "Sample site — about the fictional keeper"
+  heading: "Sample site: about the fictional lighthouse keeper"
+  bio: "The fictional keeper writes down every tide, and none of it is real."
+  logHeading: "Sample site: the keeper's log"
+  kinds:
+    talk: "sample talk"
+    release: "sample release"
+    publication: "sample publication"
+    award: "sample award"
+    oss: "sample open source"
+    milestone: "sample milestone"

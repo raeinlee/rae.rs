@@ -12,6 +12,7 @@ import {
   contentRoot,
   contentRootName,
   isProduction,
+  LOG_KINDS,
 } from './collections.ts';
 import type { LogKind } from './log.ts';
 
@@ -54,6 +55,11 @@ export const REQUIRED = [
   'notFound.heading',
   'notFound.body',
   'footer.mockMarker',
+  'about.title',
+  'about.heading',
+  'about.bio',
+  'about.logHeading',
+  ...LOG_KINDS.map((kind) => `about.kinds.${kind}`),
 ];
 
 /** The groups of strings, by the first part of their path. A group falls back as a whole. */
