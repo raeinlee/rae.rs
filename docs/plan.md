@@ -71,10 +71,12 @@ At M1's close the owner appends `"M1"` to `trace.enforcedMilestones` (Owner acti
 | S1.1c G-MOCK | `m1/s1.1c-g-mock` | G-MOCK (new) | done (PR #9) |
 | S1.2a Design system (`snapshot-update`) | `m1/s1.2a-design-system` | G-VIS, G-A11Y, G-LH | done (PR #10) |
 | S1.2b Design-system scenarios | `m1/s1.2b-design-scenarios` | G-BDD | done (PR #13) |
-| S1.5 Math and code at build time | `m1/s1.5-katex-shiki` | G-UNIT, G-DEPS | in review (PR #16) |
+| S1.5 Math and code at build time | `m1/s1.5-katex-shiki` | G-UNIT, G-DEPS | done (PR #16) |
+| S1.5b Shared page fixes | `m1/s1.5b-page-fixes` | G-HTML, G-LH, G-UNIT | in progress |
 | S1.3a Posts: `/posts/` and `/posts/<slug>/` | `m1/s1.3a-posts` | G-BDD, G-VIS, G-A11Y | planned |
 | S1.3b Work: `/work/` and `/work/<slug>/` | `m1/s1.3b-work` | G-BDD, G-VIS, G-A11Y | planned |
-| S1.3c About: `/about/` | `m1/s1.3c-about` | G-BDD, G-VIS, G-A11Y | in review (PR #18) |
+| S1.3c About: `/about/` | `m1/s1.3c-about` | G-BDD, G-VIS, G-A11Y | done (PR #18) |
+| S1.5c Remove the per-post `math` flag | `m1/s1.5c-math-flag` | G-UNIT, G-BDD | planned |
 | S1.3d Home and navigation (`snapshot-update`) | `m1/s1.3d-home-nav` | G-VIS, G-LINK | planned |
 | S1.3e Home, navigation and empty-state scenarios | `m1/s1.3e-home-scenarios` | G-BDD | planned |
 | S1.4a Feed, sitemap and robots | `m1/s1.4a-feeds` | G-BDD, G-LINK, G-HTML | planned |
@@ -85,7 +87,8 @@ At M1's close the owner appends `"M1"` to `trace.enforcedMilestones` (Owner acti
 | S1.9 M1 QA run | `m1/s1.9-qa` | none | planned |
 
 Slices run in this order. S1.5 runs before S1.3a so that post pages get their baselines once,
-with math and code already rendered. Sizes are estimates against P7's 400 lines (content, font
+with math and code already rendered. S1.5b runs before S1.3a and S1.3b (owner, 2026-12-04): it
+fixes in shared code the G-HTML and G-LH failures both slices hit, so neither carries the fix. Sizes are estimates against P7's 400 lines (content, font
 files, baselines and lockfiles excluded); a slice that grows past it is split before its PR opens.
 
 ### M1 exit criteria (§8) and where they are met
@@ -114,6 +117,13 @@ its ADR in the named slice.
 | Q3 | The home page lists "the latest 5 blocks", but blocks arrive in M2. | M1 lists the latest 5 posts by date; S2.8 adds height, fingerprint and hash | S1.3d |
 | Q4 | Canonical URLs, the feed and the sitemap need the site's address before the domain is chosen (D-2, M7). | The production `workers.dev` address, set in one place so S7.3 changes one line | S1.4a |
 | Q5 | Where the font files come from (D-3: IBM Plex Mono and IBM Plex Sans). | Subset WOFF2 files committed under `public/fonts/`, taken from IBM's OFL release, with the license file beside them; no font package at build time | S1.2a |
+
+**Decided 2026-12-04:**
+
+| # | Question | Decision |
+|---|---|---|
+| Q6 | S1.3a and S1.3b fail G-HTML (inline styles on code, `<title>` over 70 characters) and G-LH (CLS 0.03 on `/work/`) only because of shared code. Fix it in each slice, or in a slice of its own first? | **Approved:** a new slice, S1.5b "Shared page fixes" (`m1/s1.5b-page-fixes`), before S1.3a and S1.3b |
+| Q7 | S1.3a (about 430 changed lines) and S1.3b (about 456) exceed P7's 400-line target. Split them? | **Accepted as P7 exceptions; don't split.** Each slice's list and detail page share scenarios and helpers, so splitting would add overhead. Each PR states the exception and the reason under "Decisions you're locking in" |
 
 ## Slices
 
@@ -193,6 +203,28 @@ its ADR in the named slice.
   with a light and a dark theme through CSS variables. Unit tests over the Markdown pipeline: math
   becomes MathML, code becomes highlighted HTML, and neither adds a `<script>` or a font.
 - **Exit criteria:** G-DEPS passes; no existing baseline changes.
+
+### S1.5b Shared page fixes
+
+- **R-IDs:** R-CNT-07, R-NFR-01, R-NFR-03. **Gates:** G-HTML, G-LH, G-UNIT.
+- **Why:** S1.3a and S1.3b fail local gates only because of code every page shares (Q6).
+- **Adds:** highlighted code carries classes with matching rules in `code.css`, not inline styles
+  (G-HTML `no-inline-style`, ADR-0049); the browser `<title>` is cut to 70 characters with "…",
+  the visible heading stays whole (G-HTML `long-title`, ADR-0050); the page shell preloads Sans
+  SemiBold, the heading face, so it no longer swaps in and shifts `/work/` (CLS 0.03 to 0,
+  ADR-0051). Red commit: unit and property tests of the three.
+- **Exit criteria:** no gate changed; no existing baseline changes; S1.3a's pages pass G-HTML and
+  S1.3b's `/work/` measures CLS ≤ 0.01 with this change applied.
+
+### S1.5c Remove the per-post `math` flag
+
+- **R-IDs:** R-CNT-01, R-CNT-07. **Gates:** G-UNIT, G-BDD.
+- **Why:** spec 0.8.1 renders math as MathML on every post with no per-post flag, but `postSchema`
+  still accepts `math` and `src/content/_mock/posts/math-sampler.md` sets it (Spec conflicts).
+- **Adds:** `math` removed from `postSchema` and from the mock post in one change (the schema is
+  strict, so a post that keeps it then fails the build, naming the field). Red commit: a unit test
+  that a post with `math` is refused. Runs after S1.3b, so it doesn't collide with the mock posts
+  S1.3a adds.
 
 ### S1.3a Posts: `/posts/` and `/posts/<slug>/`
 
@@ -1191,7 +1223,12 @@ The fixtures ledger stays for tests after S7.2 (§4.2), so the S2.5 patch keeps 
 
 ## Spec conflicts
 
-None open. Whitepaper v0.6 and `requirements.yml` (commit `f80c992`) resolved all 17 conflicts
+- **Per-post `math` flag** (open, found 2026-12-04). Spec 0.8.1 (R-CNT-01, R-CNT-07, ADR-0039)
+  renders math on every post with no flag, but `postSchema` in `src/lib/content/collections.ts`
+  still has `math: boolean` and `src/content/_mock/posts/math-sampler.md` sets `math: true`. The
+  whitepaper wins; S1.5c removes the flag.
+
+Earlier conflicts: none open. Whitepaper v0.6 and `requirements.yml` (commit `f80c992`) resolved all 17 conflicts
 from the M0 plan audit. The v0.6 changelog summarizes them.
 
 ## Spec changes applied in v0.6
