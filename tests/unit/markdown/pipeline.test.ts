@@ -61,7 +61,7 @@ describe('code', () => {
     '// a comment',
     'const answer: number = 42;',
     'export function greet(name: string) {',
-    '  return `hi ${name}`;',
+    "  return 'hi ' + name;",
     '}',
     '```',
   ].join('\n');

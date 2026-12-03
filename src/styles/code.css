@@ -1,0 +1,46 @@
+/* Highlighted code (R-CNT-07, ADR-0039). Shiki's css-variables theme colours each token with an
+   --astro-code-* variable; every one maps to a site colour token from tokens.css, so code follows
+   prefers-color-scheme (R-NFR-10) and meets the tokens' contrast in both themes (R-NFR-04),
+   which tests/unit/markdown checks. Code is quiet (§1.2): comments and punctuation recede in
+   --muted, everything else is --fg, and Shiki's italic and bold mark the rest. It sits on the
+   page background, with no box around it (§5.3). --accent never colours code (§5.2). */
+
+:root {
+  --astro-code-foreground: var(--fg);
+  --astro-code-background: var(--bg);
+  --astro-code-token-comment: var(--muted);
+  --astro-code-token-punctuation: var(--muted);
+  --astro-code-token-keyword: var(--fg);
+  --astro-code-token-constant: var(--fg);
+  --astro-code-token-string: var(--fg);
+  --astro-code-token-string-expression: var(--fg);
+  --astro-code-token-function: var(--fg);
+  --astro-code-token-parameter: var(--fg);
+  --astro-code-token-link: var(--fg);
+  --astro-code-token-inserted: var(--fg);
+  --astro-code-token-deleted: var(--fg);
+  --astro-code-token-changed: var(--fg);
+  --astro-code-ansi-black: var(--fg);
+  --astro-code-ansi-red: var(--fg);
+  --astro-code-ansi-green: var(--fg);
+  --astro-code-ansi-yellow: var(--fg);
+  --astro-code-ansi-blue: var(--fg);
+  --astro-code-ansi-magenta: var(--fg);
+  --astro-code-ansi-cyan: var(--fg);
+  --astro-code-ansi-white: var(--fg);
+  --astro-code-ansi-bright-black: var(--muted);
+  --astro-code-ansi-bright-red: var(--fg);
+  --astro-code-ansi-bright-green: var(--fg);
+  --astro-code-ansi-bright-yellow: var(--fg);
+  --astro-code-ansi-bright-blue: var(--fg);
+  --astro-code-ansi-bright-magenta: var(--fg);
+  --astro-code-ansi-bright-cyan: var(--fg);
+  --astro-code-ansi-bright-white: var(--fg);
+}
+
+pre.astro-code {
+  margin: 0 0 var(--space);
+  padding: var(--space) 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
