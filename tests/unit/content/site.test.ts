@@ -76,7 +76,16 @@ describe('the strings the pages use', () => {
       'posts.dateLabel',
       'posts.tagsLabel',
     ]);
-    expect(GROUPS).toEqual(['lang', 'description', 'name', 'home', 'notFound', 'footer', 'about', 'posts']);
+    expect(GROUPS).toEqual([
+      'lang',
+      'description',
+      'name',
+      'home',
+      'notFound',
+      'footer',
+      'about',
+      'posts',
+    ]);
   });
 
   it('names the two files', () => {
