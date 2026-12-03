@@ -25,3 +25,6 @@ G-COV passed, and G-SELF reported the patch missed (found on the `gate/mut-fresh
 - G-SELF proves again that G-COV fails on untested code in `src/lib/`.
 - If `src/lib/` grows past that margin, G-SELF reports this patch missed again, the same way. The
   next fix is the same: more untested code in the patch.
+- Same PR: `G-VIS--text-color.patch` no longer applied after S1.5b changed the page head
+  (`b17b038`), so G-SELF reported it broken in CI. It is re-made against the current
+  `Page.astro`, adding the same light-theme text colour after `<title>`.
