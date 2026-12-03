@@ -13,6 +13,7 @@ import {
   contentRootName,
   isProduction,
 } from './collections.ts';
+import type { LogKind } from './log.ts';
 
 export const SITE_FILE = 'site.yml';
 export const MOCK_SITE_FILE = '_mock/site.yml';
@@ -26,6 +27,14 @@ export interface Copy {
   home: { title: string; heading: string; intro: string };
   notFound: { title: string; heading: string; body: string };
   footer: { mockMarker: string };
+  /** The about page: its title and heading, the bio, the log's heading, and each log kind's word. */
+  about: {
+    title: string;
+    heading: string;
+    bio: string;
+    logHeading: string;
+    kinds: Record<LogKind, string>;
+  };
 }
 
 export interface Site extends Copy {
