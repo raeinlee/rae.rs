@@ -22,6 +22,17 @@ describe('publishedNewestFirst', () => {
     expect(publishedNewestFirst(reversed).map((p) => p.id)).toEqual(['a', 'b', 'c']);
   });
 
+  it('treats two entries of the same day and address as equal, keeping their given order', () => {
+    const first = post('same', '2026-01-01');
+    const second = post('same', '2026-01-01');
+    expect(publishedNewestFirst([first, second])).toEqual([first, second]);
+    expect(publishedNewestFirst([first, second])[0]).toBe(first);
+    expect(publishedNewestFirst([second, first])[0]).toBe(second);
+    const others = [post('b', '2026-01-01'), second, post('a', '2026-01-01'), first];
+    expect(publishedNewestFirst(others).map((p) => p.id)).toEqual(['a', 'b', 'same', 'same']);
+    expect(publishedNewestFirst(others).filter((p) => p.id === 'same')[0]).toBe(second);
+  });
+
   it('leaves drafts out', () => {
     const posts = [post('a', '2025-01-01'), post('draft', '2026-01-01', true)];
     expect(publishedNewestFirst(posts).map((p) => p.id)).toEqual(['a']);
