@@ -91,6 +91,14 @@ describe('readCodeColours and codeColourProblems', () => {
     expect(readCodeColours(css)).toEqual({ '--astro-code-foreground': 'var(--fg)' });
   });
 
+  it('reads declarations however they are spaced, without the spaces', () => {
+    const css = '--astro-code-a:var(--fg);\n--astro-code-b :  var(--muted) ;';
+    expect(readCodeColours(css)).toEqual({
+      '--astro-code-a': 'var(--fg)',
+      '--astro-code-b': 'var(--muted)',
+    });
+  });
+
   it('accepts the text tokens and the page background', () => {
     expect(
       codeColourProblems({
