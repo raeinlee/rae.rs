@@ -35,6 +35,12 @@ describe('styleToClasses', () => {
     expect(styleToClasses('user-select: none;')).toEqual(['no-select']);
   });
 
+  it("maps the terminal colours of Shiki's ansi language", () => {
+    expect(
+      styleToClasses('color:var(--astro-code-ansi-red);color:var(--astro-code-ansi-bright-white)'),
+    ).toEqual(['c-ansi-red', 'c-ansi-bright-white']);
+  });
+
   it('gives no class for an empty style', () => {
     expect(styleToClasses('')).toEqual([]);
     expect(styleToClasses(' ; ;')).toEqual([]);
@@ -105,11 +111,16 @@ describe('readClassRules', () => {
     const css = [
       '.astro-code.c-fg,\n.astro-code .c-fg { color: var(--fg); }',
       '.astro-code.i, .astro-code .i{font-style:italic}',
+      '.astro-code.u,.astro-code .u { text-decoration : underline ; color: red }',
       '.astro-code .only-tokens { color: red; }',
       '.astro-code.a, .astro-code .b { color: red; }',
       '.other .x { color: red; }',
     ].join('\n');
-    expect(readClassRules(css)).toEqual({ 'c-fg': 'color:var(--fg)', i: 'font-style:italic' });
+    expect(readClassRules(css)).toEqual({
+      'c-fg': 'color:var(--fg)',
+      i: 'font-style:italic',
+      u: 'text-decoration:underline;color:red',
+    });
   });
 });
 

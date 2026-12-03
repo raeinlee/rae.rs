@@ -34,25 +34,27 @@ export const CODE_CLASSES: Readonly<Record<string, string>> = {
   'user-select:none': 'no-select',
 };
 
-const normalise = (declaration: string) =>
-  declaration
-    .split(':')
-    .map((part) => part.trim())
-    .join(':');
+/** The declarations of a style or a rule body, each without spaces around its parts. */
+const declarations = (text: string) =>
+  text
+    .split(';')
+    .map((declaration) =>
+      declaration
+        .split(':')
+        .map((part) => part.trim())
+        .join(':'),
+    )
+    .filter((declaration) => declaration !== '');
 
 /** The classes for an inline style, in its order. Throws on a declaration with no class. */
 export function styleToClasses(style: string): string[] {
-  return style
-    .split(';')
-    .map(normalise)
-    .filter((declaration) => declaration !== '')
-    .map((declaration) => {
-      const name = CODE_CLASSES[declaration];
-      if (name === undefined) {
-        throw new Error(`highlighted code has a style with no class: ${declaration}`);
-      }
-      return name;
-    });
+  return declarations(style).map((declaration) => {
+    const name = CODE_CLASSES[declaration];
+    if (name === undefined) {
+      throw new Error(`highlighted code has a style with no class: ${declaration}`);
+    }
+    return name;
+  });
 }
 
 const classList = (value: unknown): string[] => {
@@ -72,7 +74,6 @@ function replaceStyles(node: CodeNode): void {
 
 /** The Shiki transformer: after every other hook, each style in the tree becomes classes. */
 export const classesNotStyles = {
-  name: 'classes-not-styles',
   root(tree: CodeNode): void {
     replaceStyles(tree);
   },
@@ -82,13 +83,10 @@ const RULE = /\.astro-code\.([a-z][a-z-]*),\s*\.astro-code \.\1\s*\{([^}]*)\}/g;
 
 /**
  * Each `.astro-code.name, .astro-code .name { declaration }` rule of a stylesheet (the <pre> and
- * the tokens in it), by name, with its declaration normalised.
+ * the tokens in it), by name, with its declarations normalised and joined by `;`.
  */
 export function readClassRules(css: string): Record<string, string> {
   return Object.fromEntries(
-    [...css.matchAll(RULE)].map(([, name, body = '']) => [
-      name,
-      normalise(body.replace(/;\s*$/, '')).replace(/\s+/g, ' '),
-    ]),
+    [...css.matchAll(RULE)].map(([, name, body]) => [name, declarations(String(body)).join(';')]),
   );
 }
