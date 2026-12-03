@@ -1,6 +1,5 @@
-/* The posts list and post pages (R-CNT-02). Metadata is monospace and muted (§5.1); 1 px rules
-   separate the list's rows (§5.3). Wide code and display maths scroll inside their own box
-   instead of widening the page (R-NFR-04). */
+/* The posts list and post pages (R-CNT-02): monospace, muted metadata (§5.1), 1 px rules between
+   list rows (§5.3). Wide code and display maths scroll in place, not the page (R-NFR-04). */
 
 .meta {
   font-family: var(--font-mono);
@@ -8,18 +7,24 @@
   color: var(--muted);
 }
 
-.post-list {
+.post-list,
+.tags {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.post-list li {
+.post-list li,
+.post-meta div,
+.tags {
   display: flex;
   flex-wrap: wrap;
+  gap: 0 2ch;
+}
+
+.post-list li {
   justify-content: space-between;
   align-items: baseline;
-  gap: 0 var(--space);
   padding: calc(var(--space) / 2) 0;
   border-top: 1px solid var(--rule);
 }
@@ -28,23 +33,8 @@
   margin: 0 0 calc(var(--space) * 2);
 }
 
-.post-meta div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 1ch;
-}
-
 .post-meta dd {
   margin: 0;
-}
-
-.tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 2ch;
-  list-style: none;
-  margin: 0;
-  padding: 0;
 }
 
 .post-body pre,
