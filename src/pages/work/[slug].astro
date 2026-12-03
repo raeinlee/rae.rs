@@ -1,0 +1,79 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter, not the template.
+// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
+// A work entry's page (R-CNT-02): its role, its organisation or only its descriptor (R-CNT-08),
+// its period and stack, its outcomes and links, then its body. Labels come from site.yml.
+import { getCollection, render } from 'astro:content';
+import Page from '../../components/Page.astro';
+import Period from '../../components/Period.astro';
+import { loadSite } from '../../lib/content/site.ts';
+import { shownOrg } from '../../lib/content/work.ts';
+
+export async function getStaticPaths() {
+  const entries = await getCollection('work');
+  return entries.map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
+}
+
+const { entry } = Astro.props;
+const { data } = entry;
+const { work } = loadSite();
+const { Content } = await render(entry);
+---
+
+<Page title={data.title}>
+  <article>
+    <h1>{data.title}</h1>
+    <dl>
+      <dt>{work.role}</dt>
+      <dd>{data.role}</dd>
+      <dt>{work.org}</dt>
+      <dd>{shownOrg(data)}</dd>
+      <dt>{work.period}</dt>
+      <dd><Period period={data.period} /></dd>
+      {data.stack.length > 0 && (
+        <>
+          <dt>{work.stack}</dt>
+          <dd class="stack">{data.stack.join(', ')}</dd>
+        </>
+      )}
+    </dl>
+    {data.outcomes.length > 0 && (
+      <section aria-labelledby="outcomes">
+        <h2 id="outcomes">{work.outcomes}</h2>
+        <ul>{data.outcomes.map((outcome) => <li>{outcome}</li>)}</ul>
+      </section>
+    )}
+    {data.links.length > 0 && (
+      <section aria-labelledby="links">
+        <h2 id="links">{work.links}</h2>
+        <ul>{data.links.map((link) => <li><a href={link.url}>{link.label}</a></li>)}</ul>
+      </section>
+    )}
+    <Content />
+  </article>
+</Page>
+
+<style>
+  dl {
+    margin: 0 0 calc(var(--space) * 2);
+  }
+
+  dt {
+    font-family: var(--font-mono);
+    font-size: var(--size-small);
+    color: var(--muted);
+  }
+
+  dd {
+    margin: 0 0 var(--space);
+  }
+
+  .stack {
+    font-family: var(--font-mono);
+    font-size: var(--size-small);
+  }
+
+  section {
+    margin: 0 0 calc(var(--space) * 2);
+  }
+</style>

@@ -1,0 +1,45 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter, not the template.
+// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
+// The work list (R-CNT-02): every work entry, featured first, then the newest period first
+// (ADR-0043), each with its role, its organisation or descriptor (R-CNT-08) and its period.
+import { getCollection } from 'astro:content';
+import Page from '../../components/Page.astro';
+import Period from '../../components/Period.astro';
+import { loadSite } from '../../lib/content/site.ts';
+import { shownOrg, sortWork } from '../../lib/content/work.ts';
+
+const { work } = loadSite();
+const entries = sortWork(await getCollection('work'));
+---
+
+<Page title={work.title}>
+  <h1>{work.heading}</h1>
+  <ul class="work">
+    {entries.map(({ id, data }) => (
+      <li>
+        <h2><a href={`/work/${id}/`}>{data.title}</a></h2>
+        <p>{data.role}</p>
+        <p class="meta">{shownOrg(data)}<br /><Period period={data.period} /></p>
+      </li>
+    ))}
+  </ul>
+</Page>
+
+<style>
+  .work {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .work li {
+    padding: var(--space) 0;
+    border-top: 1px solid var(--rule);
+  }
+
+  .meta {
+    color: var(--muted);
+    margin: 0;
+  }
+</style>

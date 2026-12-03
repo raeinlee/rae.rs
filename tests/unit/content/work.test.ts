@@ -58,9 +58,7 @@ describe('shownOrg', () => {
   });
 
   it('gives only the descriptor of a redacted organisation (R-CNT-08)', () => {
-    expect(shownOrg({ org: 'Org', orgVisibility: 'redacted', orgDescriptor: 'Desc' })).toBe(
-      'Desc',
-    );
+    expect(shownOrg({ org: 'Org', orgVisibility: 'redacted', orgDescriptor: 'Desc' })).toBe('Desc');
   });
 
   it('refuses a redacted organisation without a descriptor rather than name it', () => {

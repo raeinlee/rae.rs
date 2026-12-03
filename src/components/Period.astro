@@ -1,0 +1,24 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter, not the template.
+// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
+// A work entry's period, start to end, in months as the entry writes them (YYYY-MM). A period
+// with no end ends in the word site.yml gives for it (R-CNT-02).
+import { loadSite } from '../lib/content/site.ts';
+
+interface Props {
+  period: { start: string; end?: string | undefined };
+}
+
+const { period } = Astro.props;
+const { work } = loadSite();
+---
+
+<span class="period"><time datetime={period.start}>{period.start}</time> –
+  {period.end ? <time datetime={period.end}>{period.end}</time> : work.ongoing}</span>
+
+<style>
+  .period {
+    font-family: var(--font-mono);
+    font-size: var(--size-small);
+  }
+</style>

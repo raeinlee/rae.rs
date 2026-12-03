@@ -38,6 +38,18 @@ export interface Copy {
   };
   /** The posts list and each post page (R-CNT-02). */
   posts: { listTitle: string; listHeading: string; dateLabel: string; tagsLabel: string };
+  /** The work list and work pages: titles, field labels, and the end of a running period. */
+  work: {
+    title: string;
+    heading: string;
+    role: string;
+    org: string;
+    period: string;
+    ongoing: string;
+    stack: string;
+    outcomes: string;
+    links: string;
+  };
 }
 
 export interface Site extends Copy {
@@ -66,6 +78,15 @@ export const REQUIRED = [
   'posts.listHeading',
   'posts.dateLabel',
   'posts.tagsLabel',
+  'work.title',
+  'work.heading',
+  'work.role',
+  'work.org',
+  'work.period',
+  'work.ongoing',
+  'work.stack',
+  'work.outcomes',
+  'work.links',
 ];
 
 /** The groups of strings, by the first part of their path. A group falls back as a whole. */
