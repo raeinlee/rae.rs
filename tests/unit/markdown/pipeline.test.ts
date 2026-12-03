@@ -163,6 +163,23 @@ describe('readCodePalette', () => {
     );
   });
 
+  it('reads minified CSS and a space before the colon', () => {
+    const css =
+      ':root{--code-keyword :#112233;}@media(prefers-color-scheme:dark){:root{--code-keyword:#aabbcc;}}';
+    expect(readCodePalette(css)).toEqual({
+      light: { keyword: '#112233' },
+      dark: { keyword: '#aabbcc' },
+    });
+  });
+
+  it('names every colour missing from a theme, in one message', () => {
+    const css = both('  --code-string: #445566;', '    --code-constant: #ddeeff;');
+    expect(() => readCodePalette(css)).toThrow(
+      '--code-string is in the light theme but not the dark one; ' +
+        '--code-constant is in the dark theme but not the light one',
+    );
+  });
+
   it('refuses a stylesheet without a dark theme', () => {
     expect(() => readCodePalette(':root { --code-keyword: #112233; }')).toThrow(
       'has no dark theme',
