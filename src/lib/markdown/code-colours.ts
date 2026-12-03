@@ -11,7 +11,7 @@ const DECLARATION = /(--astro-code-[a-z-]+)\s*:\s*([^;]+);/g;
 /** Every `--astro-code-*` declaration in a stylesheet, by name. */
 export function readCodeColours(css: string): Record<string, string> {
   return Object.fromEntries(
-    [...css.matchAll(DECLARATION)].map(([, name, value]) => [name, value?.trim()]),
+    [...css.matchAll(DECLARATION)].map(([, name, value]) => [name, String(value).trim()]),
   );
 }
 
