@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { LOG_KINDS } from '../../../src/lib/content/collections.ts';
 import {
   chooseCopy,
   GROUPS,
@@ -22,6 +23,13 @@ const copy = (tag: string) => ({
   home: { title: `${tag} home title`, heading: `${tag} home heading`, intro: `${tag} intro` },
   notFound: { title: `${tag} nf title`, heading: `${tag} nf heading`, body: `${tag} nf body` },
   footer: { mockMarker: `${tag} marker` },
+  about: {
+    title: `${tag} about title`,
+    heading: `${tag} about heading`,
+    bio: `${tag} bio`,
+    logHeading: `${tag} log heading`,
+    kinds: Object.fromEntries(LOG_KINDS.map((kind) => [kind, `${tag} ${kind}`])),
+  },
 });
 
 const REAL = 'root/site.yml';
@@ -47,8 +55,18 @@ describe('the strings the pages use', () => {
       'notFound.heading',
       'notFound.body',
       'footer.mockMarker',
+      'about.title',
+      'about.heading',
+      'about.bio',
+      'about.logHeading',
+      'about.kinds.talk',
+      'about.kinds.release',
+      'about.kinds.publication',
+      'about.kinds.award',
+      'about.kinds.oss',
+      'about.kinds.milestone',
     ]);
-    expect(GROUPS).toEqual(['lang', 'description', 'name', 'home', 'notFound', 'footer']);
+    expect(GROUPS).toEqual(['lang', 'description', 'name', 'home', 'notFound', 'footer', 'about']);
   });
 
   it('names the two files', () => {
