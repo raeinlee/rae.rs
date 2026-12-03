@@ -36,6 +36,17 @@ const copy = (tag: string) => ({
     dateLabel: `${tag} date label`,
     tagsLabel: `${tag} tags label`,
   },
+  work: {
+    title: `${tag} work title`,
+    heading: `${tag} work heading`,
+    role: `${tag} role`,
+    org: `${tag} org`,
+    period: `${tag} period`,
+    ongoing: `${tag} ongoing`,
+    stack: `${tag} stack`,
+    outcomes: `${tag} outcomes`,
+    links: `${tag} links`,
+  },
 });
 
 const REAL = 'root/site.yml';
@@ -75,6 +86,15 @@ describe('the strings the pages use', () => {
       'posts.listHeading',
       'posts.dateLabel',
       'posts.tagsLabel',
+      'work.title',
+      'work.heading',
+      'work.role',
+      'work.org',
+      'work.period',
+      'work.ongoing',
+      'work.stack',
+      'work.outcomes',
+      'work.links',
     ]);
     expect(GROUPS).toEqual([
       'lang',
@@ -85,6 +105,7 @@ describe('the strings the pages use', () => {
       'footer',
       'about',
       'posts',
+      'work',
     ]);
   });
 
