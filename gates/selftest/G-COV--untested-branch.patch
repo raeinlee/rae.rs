@@ -1,27 +1,38 @@
 Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-COV.
-Stand-in (docs/plan.md): an untested branch in src/lib/. The new function is tested, but only
-with an even number, so its odd branch never runs and src/lib/ coverage falls below 98%.
+Stand-in (docs/plan.md): untested branches in src/lib/. The new function is tested with one score
+only, so 19 of its 20 branches and 10 of its 11 statements never run. G-COV judges src/lib/ as a
+whole, so the untested code must be large enough to pull it below 98% (ADR-0053): at the 2026-12-04
+size (258 statements, 115 branches) it falls to 95.72% lines and 85.92% branches.
 
 diff --git a/src/lib/selftest/untested-branch.ts b/src/lib/selftest/untested-branch.ts
 new file mode 100644
-index 0000000..c5a3e2d
+index 0000000..6754a11
 --- /dev/null
 +++ b/src/lib/selftest/untested-branch.ts
-@@ -0,0 +1,5 @@
-+// Self-test (gates/selftest): its test never reaches the odd branch, so src/lib/ coverage drops.
-+export function parity(n: number): 'even' | 'odd' {
-+  if (n % 2 === 0) return 'even';
-+  return 'odd';
+@@ -0,0 +1,14 @@
++// Self-test (gates/selftest): its test only reaches the first branch, so src/lib/ coverage drops.
++export function grade(score: number): string {
++  if (score >= 95) return 'A+';
++  if (score >= 90) return 'A';
++  if (score >= 85) return 'B+';
++  if (score >= 80) return 'B';
++  if (score >= 75) return 'C+';
++  if (score >= 70) return 'C';
++  if (score >= 65) return 'D+';
++  if (score >= 60) return 'D';
++  if (score >= 50) return 'E';
++  if (score >= 0) return 'F';
++  return 'invalid';
 +}
 diff --git a/tests/unit/selftest/untested-branch.test.ts b/tests/unit/selftest/untested-branch.test.ts
 new file mode 100644
-index 0000000..354e20c
+index 0000000..f46de1b
 --- /dev/null
 +++ b/tests/unit/selftest/untested-branch.test.ts
 @@ -0,0 +1,6 @@
 +import { expect, it } from 'vitest';
-+import { parity } from '../../../src/lib/selftest/untested-branch.ts';
++import { grade } from '../../../src/lib/selftest/untested-branch.ts';
 +
-+it('calls 2 even', () => {
-+  expect(parity(2)).toBe('even');
++it('grades 99 as A+', () => {
++  expect(grade(99)).toBe('A+');
 +});
