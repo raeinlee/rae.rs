@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.8 |
-| Date | 2026-12-02 |
+| Version | 0.8.1 |
+| Date | 2026-12-03 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.8.1: Brought the spec in line with S1.5 (ADR-0039). Math renders as MathML only, with no KaTeX stylesheet or fonts (R-CNT-07, R-NFR-03). Math is on in every Markdown file: posts lose the `math` field, a literal dollar sign is written `\$`, and the build fails on inline math followed directly by a digit, which is almost always two prices read as a formula (R-CNT-01, R-CNT-07). The `@astrojs/markdown-remark` version was checked on 2026-12-03 (§0.7, §4.1). The math plugins run through `unified()` from `@astrojs/markdown-remark`, because Astro 7's default processor doesn't take remark or rehype plugins, and Shiki uses the css-variables theme, colored by the design tokens (§4.1). Code has three colors of its own, `--code-keyword`, `--code-string` and `--code-constant`, never green, so `--accent` stays reserved for live cryptographic state (§5.2).
 - 0.8: The whitepaper is stateless. It specifies the site and its process and never tracks progress, which lives only in `docs/plan.md`; other documents refer to it (§0.6, §0.8). Removed the Status row, the "until OD-7 is resolved" wording (now a standing rule for whenever GitHub can't enforce branch protection: §2.4, §6.3, §6.7), the note that `test:fast` was still to be enabled (§6.7), "seeded at genesis" (§6.7, Appendix A) and the removed `SETUP.md` (§6.3). Added the owner decisions previously recorded only in the plan and ADRs: the R-NFR-06 headers cover the not-found page, except on previews for requests that aren't browser navigations, and production is checked after every deploy (OD-4, OD-9, ADR-0026; R-NFR-06, G-HEADERS); no address serves the not-found page with status 200 (OD-10, ADR-0028; R-CNT-02).
 - 0.7.2: Until OD-7 is resolved, nothing on GitHub enforces branch protection or CODEOWNERS; the owner merges only PRs with a green `gauntlet` check (§2.4, §6.3, §6.7).
 - 0.7.1: G-DEPS gates licenses only for code that reaches visitors, against the allowlist in `gates/licenses.json`. Licenses of build and test tools are reported, not gated (§6.1).
@@ -80,7 +81,7 @@ Every `R-*` ID MUST be covered by at least one Gherkin scenario tagged with it b
 1. `docs/requirements.yml`: every `R-*` ID from §3 with a one-line summary. This is the source for G-TRACE. It is owner-controlled and locks once merged to `master` (§2.4). Each requirement records the milestone by whose close at least one scenario MUST be tagged with it. The verifier checks parts delivered later at each milestone (§6.6), and G-TRACE only enforces milestones listed in `trace.enforcedMilestones`, which the owner extends as each milestone closes (ADR-0003).
 2. `docs/plan.md`: slices for the current milestone and the state of the work. Each slice lists its R-IDs, the feature files it will add, its exit criteria and its status. Progress (what is done, in review, or waiting on the owner) is recorded there and only there.
 
-**0.7 Versions.** Tool versions in §4.1 were checked on npm on 2026-11-27. Verify APIs against current official documentation instead of relying on memory of older versions. This applies especially to Astro's content collections configuration.
+**0.7 Versions.** Tool versions in §4.1 were checked on npm on 2026-11-27, and `@astrojs/markdown-remark` on 2026-12-03. Verify APIs against current official documentation instead of relying on memory of older versions. This applies especially to Astro's content collections configuration.
 
 **0.8 Order of authority.** When sources disagree:
 1. Approved feature files and gates. They are executable, so they win.
@@ -187,7 +188,7 @@ Proposals to change a gate go in a separate PR labeled `gate-change`, with an AD
 
 | Collection | Fields |
 |---|---|
-| `posts` | `title`, `summary` (≤ 160 chars), `date`, `tags` (string[]), `draft` (bool), `lang` (default `"en"`), `math` (bool, enables KaTeX) |
+| `posts` | `title`, `summary` (≤ 160 chars), `date`, `tags` (string[]), `draft` (bool), `lang` (default `"en"`) |
 | `work` | `title`, `role`, `org`, `orgVisibility` (`"named"` or `"redacted"`), `orgDescriptor` (required when redacted, for example "European mobile games studio"), `period` `{ start: "YYYY-MM", end?: "YYYY-MM" }`, `stack` (string[]), `outcomes` (string[], at most 5), `links` (`{ label, url }[]`), `featured` (bool), `order` (int) |
 | `log` | `date`, `kind` (`"talk"`, `"release"`, `"publication"`, `"award"`, `"oss"`, `"milestone"`), `title`, `url?`, `note?` |
 
@@ -226,7 +227,7 @@ curl -s https://<domain>/posts/<slug>.md | sha256sum
 
 **R-CNT-06 OG images.** Each post gets a 1200×630 image generated at build time, showing its fingerprint, title and block height. The tool is chosen by ADR.
 
-**R-CNT-07 Build-time rendering only.** Math uses KaTeX via `remark-math` and `rehype-katex`. Code uses Shiki. Neither ships client JS.
+**R-CNT-07 Build-time rendering only.** Math uses KaTeX via `remark-math` and `rehype-katex`, and renders as MathML only, with no KaTeX stylesheet or fonts (R-NFR-03). Math is on in every Markdown file, with no per-post flag: `$…$` and `$$…$$` are math, and a literal dollar sign is written `\$`. The build fails, naming the file and line, when inline math is followed directly by a digit, as in `$5 and then $10`. Code uses Shiki. Neither ships client JS.
 
 **R-CNT-08 Redaction.** When `orgVisibility` is `"redacted"`, the org name MUST NOT appear anywhere in build output: HTML, JSON, feeds, OG images or source maps. Gate G-REDACT searches `dist/` for it.
 
@@ -373,7 +374,7 @@ The k indices come from double hashing (Kirsch–Mitzenmacher) over the SHA-256 
 
 ### 4.1 Stack
 
-Versions checked on npm on 2026-11-27. Pin exact versions in the lockfile.
+Versions checked on npm on 2026-11-27, and `@astrojs/markdown-remark` on 2026-12-03. Pin exact versions in the lockfile.
 
 | Concern | Choice | Version |
 |---|---|---|
@@ -382,8 +383,8 @@ Versions checked on npm on 2026-11-27. Pin exact versions in the lockfile.
 | Feeds | `@astrojs/rss`, `@astrojs/sitemap` | 4.x, 3.x |
 | Islands | Vanilla TypeScript. A UI framework needs an ADR showing it fits the budget. | n/a |
 | Hashing and signatures | `@noble/hashes`, `@noble/curves` | 2.x |
-| Math | `remark-math`, `rehype-katex`, `katex` | 6.x, 7.x, 0.19.x |
-| Code highlighting | Shiki (built into Astro) | bundled |
+| Math | `remark-math`, `rehype-katex`, `katex`, run through `unified()` from `@astrojs/markdown-remark`, because Astro 7's default processor (Sätteri) doesn't take remark or rehype plugins | 6.x, 7.x, 0.19.x, 7.x |
+| Code highlighting | Shiki (built into Astro), css-variables theme, colored by the design tokens (§5.2) | bundled |
 | Timestamps | `opentimestamps` (scripts only) | 0.4.x |
 | Language | TypeScript, strict | current |
 | Package manager | pnpm, Node LTS | current |
@@ -561,7 +562,7 @@ Islands exist only where R-CNT-02 lists them. Hero, globe and 404 load with `cli
 
 **5.1 Typography.** Two families: a monospace for structure (navigation, metadata, hashes, captions, code, ASCII) and a text face for prose (D-3). Four sizes: 13, 16, 20 and 28 px. ASCII art has its own size. Prose is at most 68 characters wide, with a 1.6 line height.
 
-**5.2 Color.** Tokens: `--bg`, `--fg`, `--muted`, `--rule`, `--accent`, each with light and dark values. The accent is reserved for live cryptographic state: the current point in the field walk, flipped bits, a passing verification. Nothing else uses it.
+**5.2 Color.** Tokens: `--bg`, `--fg`, `--muted`, `--rule`, `--accent`, each with light and dark values. The accent is reserved for live cryptographic state: the current point in the field walk, flipped bits, a passing verification. Nothing else uses it. Code has three colors of its own: `--code-keyword`, `--code-string` and `--code-constant`. Each has light and dark values, meets the text contrast limit on `--bg` in both themes, is used only inside code blocks, and is never green, so `--accent` stays reserved for live cryptographic state.
 
 **5.3 Layout.** Single column. No cards, shadows, gradients, rounded containers, icons or stock images. 1 px rules in `--rule` separate sections. Generous vertical whitespace.
 
