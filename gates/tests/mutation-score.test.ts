@@ -1,4 +1,5 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -568,5 +569,182 @@ describe('survivors, without a replacement', () => {
         status: 'Survived',
       },
     ]);
+  });
+});
+
+describe('mutationGate, undetected results re-run fresh (ADR-0052)', () => {
+  const KILLED = (n: number) => times(n, ['Killed'] as [string]);
+
+  /** A gate whose fake Stryker writes `runs[i]` on its i-th call (null: no report). */
+  function setup(
+    runs: { report: MutationReport | null; status?: number; log?: string }[],
+    profile = 'pr',
+  ) {
+    const root = gitRepo({
+      'gates/thresholds.json': THRESHOLDS,
+      'gates/equivalent-mutants.md': EQUIVALENT,
+      'src/lib/chain/pow.ts': 'export {};\n',
+    });
+    const calls: string[][] = [];
+    let output = '';
+    const status = mutationGate({
+      root,
+      profile,
+      resultFile: join(root, 'result.json'),
+      write: (text) => {
+        output += text;
+      },
+      stryker: (_root, args) => {
+        const run = runs[calls.length] ?? { report: null };
+        calls.push(args);
+        if (run.report) {
+          mkdirSync(dirname(join(root, REPORT_FILE)), { recursive: true });
+          writeFileSync(join(root, REPORT_FILE), JSON.stringify(run.report));
+        }
+        return { status: run.status ?? 0, output: run.log ?? '' };
+      },
+    });
+    const result = () => JSON.parse(readFileSync(join(root, 'result.json'), 'utf8'));
+    return { root, status, calls, output, result };
+  }
+
+  it('re-runs the files with undetected mutants fresh and scores the merged result', () => {
+    const s = setup([
+      {
+        report: report({
+          'src/lib/chain/pow.ts': [['Killed'], ['Survived'], ['NoCoverage']],
+          'src/lib/util.ts': KILLED(4),
+        }),
+        log: '7 of 7 mutant result(s) are reused.',
+      },
+      {
+        report: report({ 'src/lib/chain/pow.ts': KILLED(3), 'src/lib/util.ts': KILLED(4) }),
+        log: '0 of 3 mutant result(s) are reused.',
+      },
+    ]);
+    expect(s.status).toBe(0);
+    expect(s.calls).toEqual([
+      ['run', STRYKER_CONFIG],
+      ['run', STRYKER_CONFIG, '--force', '--mutate', 'src/lib/chain/pow.ts'],
+    ]);
+    expect(s.output).toContain(
+      'mutation: PASS. chain 100, other 100; 7 mutants, 7 reused; 2 undetected results re-run fresh.',
+    );
+    expect(s.result()).toMatchObject({ rerun: 2, reused: 7, survivors: [], problems: [] });
+  });
+
+  it('names each file with an undetected mutant once, in order, and leaves the others alone', () => {
+    const s = setup([
+      {
+        report: report({
+          'src/lib/util.ts': [['Survived'], ['NoCoverage']],
+          'src/lib/chain/pow.ts': [['Killed']],
+          'src/lib/ascii/frame.ts': [['Survived']],
+        }),
+      },
+      {
+        report: report({
+          'src/lib/util.ts': KILLED(2),
+          'src/lib/chain/pow.ts': [['Killed']],
+          'src/lib/ascii/frame.ts': [['Killed']],
+        }),
+      },
+    ]);
+    expect(s.calls[1]).toEqual([
+      'run',
+      STRYKER_CONFIG,
+      '--force',
+      '--mutate',
+      'src/lib/ascii/frame.ts,src/lib/util.ts',
+    ]);
+    expect(s.result().rerun).toBe(3);
+  });
+
+  it('still fails on a mutant that survives the fresh run, and lists it', () => {
+    const undetected = report({ 'src/lib/chain/pow.ts': [['Killed'], ['Survived']] });
+    const s = setup([{ report: undetected }, { report: undetected }]);
+    expect(s.status).toBe(1);
+    expect(s.calls).toHaveLength(2);
+    expect(s.output).toContain('src/lib/chain/: mutation score 50 is below 90 (mutation.chain).');
+    expect(s.output).toContain('src/lib/chain/pow.ts:2 EqualityOperator → <= (Survived)');
+    expect(s.result()).toMatchObject({ rerun: 1, survivors: [{ line: 2, status: 'Survived' }] });
+  });
+
+  it('fails when the fresh run writes no report, and when it exits non-zero', () => {
+    const undetected = report({ 'src/lib/chain/pow.ts': [['Survived']] });
+    const none = setup([{ report: undetected }, { report: null, status: 1 }]);
+    expect(none.status).toBe(1);
+    expect(none.output).toContain(`Stryker wrote no ${REPORT_FILE} (exit code 1).`);
+    const crashed = setup([
+      { report: undetected },
+      { report: report({ 'src/lib/chain/pow.ts': [['Killed']] }), status: 2 },
+    ]);
+    expect(crashed.status).toBe(1);
+    expect(crashed.output).toContain('Stryker exited with code 2.');
+  });
+
+  it('runs once when nothing is undetected, and once on the nightly profile, which reuses nothing', () => {
+    const clean = setup([{ report: report({ 'src/lib/chain/pow.ts': KILLED(2) }) }]);
+    expect(clean.calls).toHaveLength(1);
+    expect(clean.result().rerun).toBe(0);
+    expect(clean.output).not.toContain('re-run fresh');
+    const nightly = setup(
+      [{ report: report({ 'src/lib/chain/pow.ts': [['Survived']] }) }],
+      'nightly',
+    );
+    expect(nightly.calls).toEqual([['run', STRYKER_CONFIG, '--force']]);
+    expect(nightly.status).toBe(1);
+  });
+});
+
+describe('mutation-score.ts, run as its manifest runs it', () => {
+  // A fake Stryker: the first run leaves a reused survivor, the fresh (--force) run kills it.
+  const FAKE_STRYKER = [
+    "const { mkdirSync, writeFileSync } = require('node:fs');",
+    "const fresh = process.argv.includes('--force');",
+    "const status = fresh ? 'Killed' : 'Survived';",
+    "const mutant = { mutatorName: 'ArrayDeclaration', status, location: { start: { line: 20 } } };",
+    "mkdirSync('reports/mutation', { recursive: true });",
+    `writeFileSync('${REPORT_FILE}', JSON.stringify({ files: { 'src/lib/chain/pow.ts': { mutants: [mutant] } } }));`,
+    "const reused = fresh ? 0 : 1;",
+    "console.log(process.argv.slice(2).join(' ') + ': ' + reused + ' of 1 mutant result(s) are reused.');",
+    '',
+  ].join('\n');
+
+  function cli(withResult: boolean) {
+    const root = gitRepo({
+      'gates/thresholds.json': THRESHOLDS,
+      'gates/equivalent-mutants.md': EQUIVALENT,
+      'src/lib/chain/pow.ts': 'export {};\n',
+      'node_modules/@stryker-mutator/core/bin/stryker.js': FAKE_STRYKER,
+      'node_modules/@stryker-mutator/core/package.json': '{ "type": "commonjs" }\n',
+    });
+    const result = join(root, 'result.json');
+    const env = { ...process.env, GATE_RESULT: withResult ? result : '', GAUNTLET_PROFILE: 'pr' };
+    const out = spawnSync(process.execPath, [join(ROOT, 'gates/scripts/mutation-score.ts')], {
+      cwd: root,
+      env,
+      encoding: 'utf8',
+    });
+    return { status: out.status, stdout: out.stdout, result, written: existsSync(result) };
+  }
+
+  it('re-runs the reused survivor fresh, passes, and writes its result', () => {
+    const run = cli(true);
+    expect(run.stdout).toContain(`run ${STRYKER_CONFIG}: 1 of 1 mutant result(s) are reused.`);
+    expect(run.stdout).toContain(
+      `run ${STRYKER_CONFIG} --force --mutate src/lib/chain/pow.ts: 0 of 1 mutant result(s) are reused.`,
+    );
+    expect(run.stdout).toContain(
+      'mutation: PASS. chain 100; 1 mutants, 1 reused; 1 undetected results re-run fresh.',
+    );
+    expect(run.status).toBe(0);
+    expect(JSON.parse(readFileSync(run.result, 'utf8'))).toMatchObject({ rerun: 1, problems: [] });
+  });
+
+  it('runs without a result file', () => {
+    const run = cli(false);
+    expect(run.status).toBe(0);
+    expect(run.written).toBe(false);
   });
 });
