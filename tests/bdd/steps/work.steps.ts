@@ -16,7 +16,7 @@ const { work: labels } = loadSite();
 const address = (id: string) => `/work/${id}/`;
 
 /** The served build's work entries: the owner's, or the mock ones when there are none. */
-function workEntries(): { id: string; data: Work }[] {
+export function workEntries(): { id: string; data: Work }[] {
   const [env, cwd] = [process.env, process.cwd()];
   const folder = content.collectionSource('work', env, cwd) === 'mock' ? '_mock/work/' : 'work/';
   const dir = fileURLToPath(new URL(folder, content.contentRoot(env, cwd)));
