@@ -28,6 +28,14 @@ behavior and evidence, not implementation.
 - Spec silent or ambiguous: choose the simplest option consistent with whitepaper §1 and §5,
   write an ADR in `docs/adr/`, list it under "Assumptions", and keep going.
 - Open decisions (whitepaper §9): use the stated default.
+- One commit per logical change. When a later commit only continues or corrects an earlier one
+  on the same branch (the same file or topic edited again, a follow-up fix, a "Done" mark),
+  fold it into that commit before review, and say so in the PR. Not yet pushed: `git commit--amend`.
+  Already pushed: `git reset --soft <commit it extends>~` (or `<commit it extends>` when
+  it is the last kept one), commit again, check that the tree is unchanged (`git rev-parseHEAD^{tree}` before and after), then `git push --force-with-lease=<branch>:<old head>`.
+  Only on your own PR branch, never on `master`. Keep separate what is separate on purpose: each step
+  a brief asks for in its own commit, a test before its implementation, and unrelated changes
+  that happen to touch the same file.
 
 ## Engineering Principles
 
