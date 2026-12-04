@@ -19,7 +19,8 @@ does, how a period is written, or whether empty fields are shown.
    home page's featured entries (S1.3d) reuse it.
 2. **Periods** show the months as written, `YYYY-MM`, in `<time>` elements, start – end. A
    running period ends in `work.ongoing` from `site.yml`. No month names, so no locale formatting.
-   S1.3a's `dates.ts` may take this over later.
+   The schema already checks the `YYYY-MM` form, so a month is shown as written and needs no
+   formatter; days elsewhere use the site's one date helper, `dates.ts` (ADR-0040).
 3. **Organisation.** A page names the org only when `orgVisibility` is `"named"`; otherwise only
    `orgDescriptor`, under the same label (R-CNT-08). Without a descriptor the build stops rather
    than name the org.
