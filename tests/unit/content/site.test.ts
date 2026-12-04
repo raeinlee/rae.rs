@@ -8,6 +8,7 @@ import { LOG_KINDS } from '../../../src/lib/content/collections.ts';
 import {
   chooseCopy,
   GROUPS,
+  LINK_LISTS,
   loadSite,
   MOCK_SITE_FILE,
   parseYaml,
@@ -35,6 +36,7 @@ const copy = (tag: string) => ({
     listHeading: `${tag} posts heading`,
     dateLabel: `${tag} date label`,
     tagsLabel: `${tag} tags label`,
+    empty: `${tag} no posts`,
   },
   work: {
     title: `${tag} work title`,
@@ -46,6 +48,18 @@ const copy = (tag: string) => ({
     stack: `${tag} stack`,
     outcomes: `${tag} outcomes`,
     links: `${tag} links`,
+  },
+  homeSections: {
+    postsHeading: `${tag} latest heading`,
+    workHeading: `${tag} featured heading`,
+    contactHeading: `${tag} contact heading`,
+    contactLinks: [{ label: `${tag} contact`, url: `https://${tag}.example/` }],
+  },
+  nav: {
+    label: `${tag} nav label`,
+    posts: `${tag} nav posts`,
+    work: `${tag} nav work`,
+    about: `${tag} nav about`,
   },
 });
 
@@ -86,6 +100,7 @@ describe('the strings the pages use', () => {
       'posts.listHeading',
       'posts.dateLabel',
       'posts.tagsLabel',
+      'posts.empty',
       'work.title',
       'work.heading',
       'work.role',
@@ -95,6 +110,14 @@ describe('the strings the pages use', () => {
       'work.stack',
       'work.outcomes',
       'work.links',
+      'homeSections.postsHeading',
+      'homeSections.workHeading',
+      'homeSections.contactHeading',
+      'homeSections.contactLinks',
+      'nav.label',
+      'nav.posts',
+      'nav.work',
+      'nav.about',
     ]);
     expect(GROUPS).toEqual([
       'lang',
@@ -106,7 +129,10 @@ describe('the strings the pages use', () => {
       'about',
       'posts',
       'work',
+      'homeSections',
+      'nav',
     ]);
+    expect(LINK_LISTS).toEqual(['homeSections.contactLinks']);
   });
 
   it('names the two files', () => {
@@ -174,6 +200,34 @@ describe('chooseCopy in dev and preview builds', () => {
   it('treats a string written as another type as missing', () => {
     const chosen = chooseCopy(real({ ...copy('real'), lang: 12 }), mockFile(), false);
     expect(chosen.copy.lang).toBe('mock-lang');
+  });
+
+  it('treats a list of links as missing unless every link has a label and an address', () => {
+    const withLinks = (contactLinks: unknown) => ({
+      ...copy('real'),
+      homeSections: { ...copy('real').homeSections, contactLinks },
+    });
+    const two = [
+      { label: 'a', url: 'https://a.example/' },
+      { label: 'b', url: 'mailto:b@b.example' },
+    ];
+    expect(chooseCopy(real(withLinks(two)), neverRead, true).copy.homeSections.contactLinks).toBe(
+      two,
+    );
+    for (const broken of [
+      [],
+      'https://a.example/',
+      [{ label: 'a', url: 'https://a.example/' }, { label: 'b' }],
+      [{ url: 'https://a.example/' }],
+      [{ label: ' ', url: 'https://a.example/' }],
+      [null],
+    ]) {
+      expect(() => chooseCopy(real(withLinks(broken)), neverRead, true)).toThrow(
+        new Error(`${REAL} is missing these strings: homeSections.contactLinks`),
+      );
+      const chosen = chooseCopy(real(withLinks(broken)), mockFile(), false).copy;
+      expect(chosen.homeSections).toEqual(copy('mock').homeSections);
+    }
   });
 
   it('rejects "mock" written as anything but true or false', () => {
