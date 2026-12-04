@@ -3,7 +3,7 @@
   "title": "HTML validity",
   "order": 160,
   "blocking": true,
-  "profiles": ["pr"],
+  "profiles": ["pr", "quick"],
   "needs": ["build"],
   "run": ["pnpm exec node gates/scripts/html.ts"]
 }

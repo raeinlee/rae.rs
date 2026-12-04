@@ -3,6 +3,6 @@
   "title": "Dependencies",
   "order": 250,
   "blocking": true,
-  "profiles": ["pr"],
+  "profiles": ["pr", "quick"],
   "run": ["pnpm exec node gates/scripts/deps.ts"]
 }

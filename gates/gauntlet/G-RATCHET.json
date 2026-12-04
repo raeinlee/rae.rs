@@ -3,7 +3,7 @@
   "title": "Ratchet and label rules",
   "order": 280,
   "blocking": true,
-  "profiles": ["pr"],
+  "profiles": ["pr", "quick"],
   "after": ["G-COV", "G-MUT"],
   "run": [
     "pnpm exec node gates/scripts/ratchet.ts thresholds",

@@ -3,7 +3,7 @@
   "title": "Unit and property tests",
   "order": 50,
   "blocking": true,
-  "profiles": ["pr"],
+  "profiles": ["pr", "quick"],
   "needs": ["vitest"],
   "run": ["pnpm exec node gates/scripts/vitest-gate.ts unit --shared"]
 }

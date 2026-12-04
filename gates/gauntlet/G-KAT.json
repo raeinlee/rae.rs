@@ -3,7 +3,7 @@
   "title": "Known-answer tests",
   "order": 60,
   "blocking": true,
-  "profiles": ["pr"],
+  "profiles": ["pr", "quick"],
   "uses": ["vitest"],
   "run": ["pnpm exec node gates/scripts/vitest-gate.ts kat"]
 }

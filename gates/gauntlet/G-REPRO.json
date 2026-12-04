@@ -3,6 +3,6 @@
   "title": "Reproducible build",
   "order": 230,
   "blocking": true,
-  "profiles": ["pr"],
+  "profiles": ["pr", "quick"],
   "run": ["pnpm exec node gates/scripts/repro.ts"]
 }

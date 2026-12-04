@@ -3,7 +3,7 @@
   "title": "JS budgets",
   "order": 150,
   "blocking": true,
-  "profiles": ["pr"],
+  "profiles": ["pr", "quick"],
   "needs": ["build"],
   "run": ["pnpm exec node gates/scripts/js-budget.ts"]
 }

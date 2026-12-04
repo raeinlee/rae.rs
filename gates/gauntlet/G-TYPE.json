@@ -3,7 +3,7 @@
   "title": "Types",
   "order": 10,
   "blocking": true,
-  "profiles": ["pr"],
+  "profiles": ["pr", "quick"],
   "uses": ["astro"],
   "run": [
     "pnpm exec astro check",
