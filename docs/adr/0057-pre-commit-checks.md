@@ -59,6 +59,11 @@ merges safer, because CI decides what merges (§6.7, "Authority").
     `spec-change` and unlabelled PRs that must merge together is worse than one PR the owner
     reviews whole, so `gate-change` now allows these too (owner's decision on PR #26). Other
     feature files and steps, and `docs/requirements.yml`, stay `spec-change` only.
+11. **P3's evidence is the failing run, not a red commit.** P3 asked PRs to keep a commit whose
+    new tests fail. The pre-commit hook rejects that commit, and bypassing it is forbidden, so the
+    PR shows the failing run in its evidence instead: whitepaper P3 and Appendix B,
+    `.claude/rules/testing.md` and the standing rules in `docs/plan.md`. The order is unchanged:
+    the test is written and seen failing before the code.
 
 ## Consequences
 
