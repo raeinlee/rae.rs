@@ -3,12 +3,12 @@ Stand-in (docs/plan.md): package.json gains a development dependency, picocolors
 names (P9). To run it in CI, commit it with the lockfile pnpm install writes.
 
 diff --git a/package.json b/package.json
-index b318ec6..e207e7d 100644
+index 2702d52..c532e97 100644
 --- a/package.json
 +++ b/package.json
-@@ -43,6 +43,7 @@
-     "fast-check": "4.11.0",
+@@ -53,6 +53,7 @@
      "html-validate": "11.23.0",
+     "lefthook": "2.2.4",
      "linkinator": "8.1.0",
 +    "picocolors": "1.1.1",
      "playwright-bdd": "9.2.1",
