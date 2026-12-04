@@ -3,15 +3,36 @@ Stand-in (docs/plan.md): the home page renders an empty main. The page still bui
 title and a footer, and passes every unit test.
 
 diff --git a/src/pages/index.astro b/src/pages/index.astro
-index f90b0c7..99ddb16 100644
+index 7c988fd..3b7b8c5 100644
 --- a/src/pages/index.astro
 +++ b/src/pages/index.astro
-@@ -8,7 +8,4 @@ import { loadSite } from '../lib/content/site.ts';
- const { home } = loadSite();
+@@ -15,28 +15,7 @@ const { home, homeSections } = loadSite();
+ const { latest, featured } = homeLists(await getCollection('posts'), await getCollection('work'));
  ---
  
 -<Page title={home.title}>
 -  <h1>{home.heading}</h1>
 -  <p>{home.intro}</p>
+-  <section aria-labelledby="latest">
+-    <h2 id="latest">{homeSections.postsHeading}</h2>
+-    <PostList posts={latest} />
+-  </section>
+-  {featured.length > 0 && (
+-    <section aria-labelledby="featured">
+-      <h2 id="featured">{homeSections.workHeading}</h2>
+-      <WorkList entries={featured} level={3} />
+-    </section>
+-  )}
+-  <section aria-labelledby="contact">
+-    <h2 id="contact">{homeSections.contactHeading}</h2>
+-    <ul class="contact">
+-      {homeSections.contactLinks.map((link) => (
+-        <li><a href={link.url}>{link.label}</a></li>
+-      ))}
+-    </ul>
+-  </section>
 -</Page>
 +<Page title={home.title} />
+ 
+ <style>
+   section {

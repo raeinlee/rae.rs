@@ -1,17 +1,35 @@
 Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-NOJS.
 Stand-in (docs/plan.md): the home content is rendered only by client JS. With JavaScript on,
-the page looks the same; with it off, main holds only the script.
+the page shows its heading and intro; with it off, main holds only the script.
 
 diff --git a/src/pages/index.astro b/src/pages/index.astro
-index f90b0c7..247e3a3 100644
+index 7c988fd..5ae518e 100644
 --- a/src/pages/index.astro
 +++ b/src/pages/index.astro
-@@ -9,6 +9,11 @@ const { home } = loadSite();
+@@ -16,26 +16,13 @@ const { latest, featured } = homeLists(await getCollection('posts'), await getCo
  ---
  
  <Page title={home.title}>
 -  <h1>{home.heading}</h1>
 -  <p>{home.intro}</p>
+-  <section aria-labelledby="latest">
+-    <h2 id="latest">{homeSections.postsHeading}</h2>
+-    <PostList posts={latest} />
+-  </section>
+-  {featured.length > 0 && (
+-    <section aria-labelledby="featured">
+-      <h2 id="featured">{homeSections.workHeading}</h2>
+-      <WorkList entries={featured} level={3} />
+-    </section>
+-  )}
+-  <section aria-labelledby="contact">
+-    <h2 id="contact">{homeSections.contactHeading}</h2>
+-    <ul class="contact">
+-      {homeSections.contactLinks.map((link) => (
+-        <li><a href={link.url}>{link.label}</a></li>
+-      ))}
+-    </ul>
+-  </section>
 +  <script is:inline define:vars={{ heading: home.heading, intro: home.intro }}>
 +    const h1 = document.createElement('h1');
 +    h1.textContent = heading;
@@ -20,3 +38,5 @@ index f90b0c7..247e3a3 100644
 +    document.currentScript.after(h1, p);
 +  </script>
  </Page>
+ 
+ <style>
