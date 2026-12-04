@@ -62,6 +62,14 @@ describe('labelProblems', () => {
     'docs/adr/0013-ratchet.md',
     'package.json',
     'pnpm-lock.yaml',
+    // The pre-commit hook and what a harness change needs with it (ADR-0057).
+    'lefthook.yml',
+    'pnpm-workspace.yaml',
+    '.gitignore',
+    'features/harness/pre-commit-hook.feature',
+    'tests/bdd/steps/stop-hook.steps.ts',
+    'docs/whitepaper.md',
+    'docs/plan.md',
   ])('gate-change allows %s', (path) => {
     expect(labelProblems(['gate-change'], [path])).toEqual([]);
   });
@@ -69,8 +77,11 @@ describe('labelProblems', () => {
   it.each([
     'src/lib/a.ts',
     'features/home.feature',
-    'docs/whitepaper.md',
-    'docs/plan.md',
+    'features/site/home.feature',
+    'features/harnessx/a.feature',
+    'tests/bdd/steps/home.steps.ts',
+    'docs/requirements.yml',
+    'sub/lefthook.yml',
     'tests/unit/a.test.ts',
     'sub/package.json',
     'gatesx/a.ts',

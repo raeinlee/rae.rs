@@ -46,6 +46,19 @@ merges safer, because CI decides what merges (§6.7, "Authority").
    `stop-hook.feature` to `pre-commit-hook.feature`, which adds one for a fixable formatting
    problem. The scenario for the `.gate-pass` cache is replaced by one that a turn on a branch with
    no locked change ends.
+9. **`lefthook.yml` is owner-controlled.** It holds the checks every commit runs, so an agent
+   that could edit it could switch them off. It joins the locked paths everywhere they are listed:
+   whitepaper §2.4 and §6.3, CLAUDE.md, `CODEOWNERS`, `LOCKED_RE` in `.claude/hooks/lib.sh` and
+   `OWNER_CONTROLLED` in `gates/scripts/labels.ts`. It locks once it is on `master`.
+10. **A `gate-change` PR may change what a harness change needs.** The label rule (§6.3) limited
+    `gate-change` to `gates/`, `.github/`, `CODEOWNERS`, `CLAUDE.md`, `.claude/`, `docs/adr/`,
+    `package.json` and the lockfile. A harness change also needs `lefthook.yml`, the install
+    settings (`pnpm-workspace.yaml`, `.gitignore`), the harness scenarios (`features/harness/`) and
+    their steps (`tests/bdd/steps/stop-hook.steps.ts`), and the spec text that describes the harness
+    (`docs/whitepaper.md`, `docs/plan.md`). Splitting one harness change across `gate-change`,
+    `spec-change` and unlabelled PRs that must merge together is worse than one PR the owner
+    reviews whole, so `gate-change` now allows these too (owner's decision on PR #26). Other
+    feature files and steps, and `docs/requirements.yml`, stay `spec-change` only.
 
 ## Consequences
 
@@ -53,5 +66,7 @@ merges safer, because CI decides what merges (§6.7, "Authority").
   The red code can't be committed, so it can't be pushed or merged.
 - **Mitigations:** the no-bypass rule; a task is done only after a commit has passed the hook
   (CLAUDE.md); CI still runs every gate on every PR and decides what merges.
-- `lefthook.yml` sits at the repository root, outside the owner-controlled paths, so the PreToolUse
-  guard doesn't lock it. Weakening it would show in the PR diff, and CI does not rely on it.
+- After this merges, agents can't edit `lefthook.yml`: the PreToolUse guard and the Stop hook
+  block it, and CODEOWNERS will require the owner's review once it is enforced (OD-7).
+- A `gate-change` PR can now change the whitepaper and the plan. The owner reviews every
+  `gate-change` PR in full, so that wider scope is still read by the owner.

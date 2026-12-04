@@ -63,7 +63,7 @@ If no human attention is needed byeond reviewing and merging, indicate: "none".
 ## Owner-controlled files
 
 `gates/`, `.github/`, `CODEOWNERS`, `CLAUDE.md`, `.claude/`, `docs/whitepaper.md`,
-`docs/requirements.yml`, `ledger/key.json`, and `features/`.
+`docs/requirements.yml`, `ledger/key.json`, `features/`, and `lefthook.yml`.
 
 You may create these on a branch (M0 builds the gates this way). Once a file is on `master`,
 it is locked: a hook blocks edits, and the owner reviews every merge (CODEOWNERS will enforce it once the repository is public, OD-7). Don't try another route
