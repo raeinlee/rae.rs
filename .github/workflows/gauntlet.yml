@@ -2,6 +2,13 @@
 # Owner-controlled, and complete for all of M0: later slices add gates as new manifests in
 # gates/gauntlet/, and install their own tools from their gate commands, so this file never
 # needs to change for them.
+#
+# The gates run in three jobs side by side (ADR-0059): G-LH alone, because it measures time; the
+# browser gates, which share Playwright's port; and every other gate of the pr profile, G-SELF
+# included, so a new gate lands there. Each job uploads its reports. The final job, `gauntlet`,
+# is the one required check: it merges the reports into `gauntlet-reports`, which the gate report
+# and the ratchet read, fails a gate that no job or two jobs ran, and fails unless every job
+# succeeded.
 name: gauntlet
 
 on:
@@ -24,10 +31,21 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  gauntlet:
-    name: gauntlet
+  gates:
+    name: gates (${{ matrix.group }})
     runs-on: ubuntu-26.04
     timeout-minutes: 60
+    strategy:
+      # Every job finishes, so the report shows every gate even when one job fails.
+      fail-fast: false
+      matrix:
+        include:
+          - group: lighthouse
+            select: --only G-LH
+          - group: browser
+            select: --only G-BDD,G-A11Y,G-VIS,G-NOJS
+          - group: rest
+            select: --except G-LH,G-BDD,G-A11Y,G-VIS,G-NOJS
     env:
       ASTRO_TELEMETRY_DISABLED: '1'
     steps:
@@ -46,8 +64,10 @@ jobs:
           node-version-file: package.json
           cache: pnpm
 
-      # .cache/tools: downloads such as browsers and binaries, keyed by the lockfile and gates/.
+      # .cache/tools: downloads such as browsers and binaries, keyed by the job, the lockfile and
+      # gates/; a new key starts from the job's last cache, or any job's.
       # .cache/state: incremental state such as Stryker's, restored from this branch, then master.
+      # Only the rest job runs G-MUT, so only it keeps the state.
       - name: Create the cache directories
         run: mkdir -p .cache/tools .cache/state
 
@@ -56,11 +76,14 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/tools
-          key: gauntlet-tools-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'gates/**') }}
-          restore-keys: gauntlet-tools-${{ runner.os }}-
+          key: gauntlet-tools-${{ runner.os }}-${{ matrix.group }}-${{ hashFiles('pnpm-lock.yaml', 'gates/**') }}
+          restore-keys: |
+            gauntlet-tools-${{ runner.os }}-${{ matrix.group }}-
+            gauntlet-tools-${{ runner.os }}-
 
       - name: Restore incremental state
         id: state
+        if: matrix.group == 'rest'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/state
@@ -83,11 +106,11 @@ jobs:
 
       # The runner is called directly, not through a package.json script, because
       # package.json is not owner-controlled (ADR-0002).
-      - name: Run the gauntlet
+      - name: Run this job's gates
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ github.token }}
-        run: node gates/run.mjs
+        run: node gates/run.mjs ${{ matrix.select }}
 
       - name: Save tool downloads
         if: always() && steps.tools.outputs.cache-hit != 'true'
@@ -97,13 +120,63 @@ jobs:
           key: ${{ steps.tools.outputs.cache-primary-key }}
 
       - name: Save incremental state
-        if: always()
+        if: always() && matrix.group == 'rest'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/state
           key: ${{ steps.state.outputs.cache-primary-key }}
 
-      - name: Upload the gate reports
+      - name: Upload this job's reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gauntlet-reports-${{ matrix.group }}
+          path: reports/
+          if-no-files-found: error
+          retention-days: 90
+          overwrite: true
+
+  # The one required check. It runs even when a job failed or was cancelled, so the merged report
+  # is always uploaded, and it fails unless every job succeeded and every gate passed or skipped.
+  gauntlet:
+    name: gauntlet
+    needs: gates
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the gate scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node (version from "devEngines.runtime" in package.json)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: package.json
+
+      # Uses only Node's built-in modules and the gh CLI, so nothing is installed. A job whose
+      # reports are missing leaves its gates unreported, which the merge fails.
+      - name: Download every job's reports
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "${{ github.run_id }}" --repo "${{ github.repository }}" \
+            --pattern 'gauntlet-reports-*' --dir job-reports || echo "::warning::Some job reports could not be downloaded."
+
+      - name: Merge the reports, and fail on any failed or unreported gate
+        run: node gates/scripts/merge-reports.ts job-reports reports
+
+      - name: Fail unless every job succeeded
+        if: always()
+        run: |
+          result="${{ needs.gates.result }}"
+          if [ "$result" != "success" ]; then
+            echo "::error::The gate jobs ended with \"$result\", not \"success\"."
+            exit 1
+          fi
+
+      - name: Upload the merged gate reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

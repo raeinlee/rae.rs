@@ -43,6 +43,7 @@ async function run(
   options: {
     profile?: string;
     only?: string[];
+    except?: string[];
     jobs?: number;
     platform?: string;
     env?: Record<string, string>;
@@ -144,6 +145,38 @@ describe('runGauntlet', () => {
     await expect(run(ws, { only: ['G-NOPE'] })).rejects.toThrow(GauntletError);
     await expect(run(ws, { only: ['G-NOPE'] })).rejects.toThrow('G-NOPE');
     expect(existsSync(join(ws.reportsDir, 'gates', 'G-A.json'))).toBe(false);
+  });
+
+  it('runs every gate of the profile except those named in except', async () => {
+    const ws = workspace([
+      gate('G-A', ['echo gate-a'], { order: 10 }),
+      gate('G-B', ['echo gate-b'], { order: 20 }),
+      gate('G-NIGHT', ['echo nightly-gate'], { profiles: ['nightly'] }),
+    ]);
+    const { out } = await run(ws, { except: ['G-A'] });
+    expect(out).toContain('gate-b');
+    expect(out).not.toContain('gate-a');
+    expect(out).not.toContain('nightly-gate');
+    const summary = JSON.parse(readFileSync(join(ws.reportsDir, 'gauntlet.json'), 'utf8'));
+    expect(summary.gates.map((g: { id: string }) => g.id)).toEqual(['G-B']);
+  });
+
+  it('rejects an unknown gate in except, and except with only, before running anything', async () => {
+    const ws = workspace([gate('G-A', ['echo gate-a'])]);
+    await expect(run(ws, { except: ['G-NOPE'] })).rejects.toThrow('unknown gate(s): G-NOPE');
+    await expect(run(ws, { only: ['G-A'], except: ['G-A'] })).rejects.toThrow(
+      '--only and --except cannot be used together',
+    );
+    expect(existsSync(join(ws.reportsDir, 'gates', 'G-A.json'))).toBe(false);
+  });
+
+  it('keeps old gate reports when except leaves gates out', async () => {
+    const ws = workspace([gate('G-A', ['true']), gate('G-B', ['true'], { order: 20 })]);
+    const old = join(ws.reportsDir, 'gates', 'G-OLD.json');
+    mkdirSync(join(ws.reportsDir, 'gates'), { recursive: true });
+    writeFileSync(old, '{}');
+    await run(ws, { except: ['G-B'] });
+    expect(existsSync(old)).toBe(true);
   });
 
   it('gives gate commands the profile, the gate id and a result file', async () => {
@@ -619,6 +652,14 @@ describe('the command line', () => {
     const { status, stderr } = cli(['--only', 'G-NOPE']);
     expect(status).toBe(2);
     expect(stderr).toContain('G-NOPE');
+  });
+
+  it('exits with 2 and names the gate when except names an unknown gate', () => {
+    const { status, stderr } = cli(['--except', 'G-NOPE']);
+    expect(status).toBe(2);
+    expect(stderr).toContain('G-NOPE');
+    expect(cli(['--except', 'G-LINT,']).status).toBe(2);
+    expect(cli(['--except', 'G-LINT', '--only', 'G-TYPE']).status).toBe(2);
   });
 
   it('exits with 2 on an unknown option', () => {
