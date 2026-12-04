@@ -1,0 +1,3 @@
+{
+  "yaml.disableSchemaDetection": ["src/content/**/*.yml", "src/content/**/*.yaml"]
+}
