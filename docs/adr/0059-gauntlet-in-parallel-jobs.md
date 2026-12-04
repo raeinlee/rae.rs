@@ -59,6 +59,37 @@ field, so there is nothing else to keep in step. `gates/tests/gauntlet-workflow.
 that the three selections cover every `pr` gate exactly once, and the merge checks it again on
 every CI run.
 
+### 3. Scenarios that open no browser run in Chromium only
+
+G-BDD ran all 43 scenarios in Chromium, Firefox and WebKit: 129 tests. Fifteen of them never
+load a page. They drive the harness in a temporary repository (the 9 `@harness` pickles), or
+build the site and read the build's exit code, output and files (3 in `collections.feature`, 2
+production builds that fail in `mock-content.feature`, and `reproducible-build.feature`). In
+Firefox and WebKit they ran the same Node code a second and a third time, and the builds are the
+slowest scenarios in the suite.
+
+`gates/scripts/playwright-gate.ts` now runs Playwright twice: every scenario in `bdd-chromium`,
+then `bdd-firefox` and `bdd-webkit` with `--grep-invert` for those scenarios. Which ones open no
+browser is decided in the gate, not in `playwright.config.ts` or `features/`:
+
+- every scenario tagged `@harness`;
+- the scenarios named, by feature file, feature and name, in `ONE_ENGINE_SCENARIOS`.
+
+The gate still judges results, not settings. Chromium must run every scenario, and Firefox and
+WebKit every scenario except those, each passed, counted per engine. A filter that left out one
+scenario too many, or one too few, fails the gate. The filter matches a whole feature and
+scenario name followed by the end or a tag, so a scenario whose name only starts the same way
+still runs everywhere. A listed scenario that is renamed or removed stops matching and runs in
+all three engines again: the list can only fall back to more checking, never to less. A test
+checks that every listed scenario exists.
+
+"A production build of the sample site succeeds without the marker" builds, then renders the
+built pages with `page.setContent`, so it opens a browser and stays in all three engines. So do
+the empty-state and preview-build scenarios, which load pages.
+
+The PR lists the tests before and after: 129 and 99. The 30 that went are those 15 scenarios in
+Firefox and WebKit. Every scenario still runs and passes in Chromium.
+
 ### What stays exactly the same
 
 - Every gate runs on every PR and every push to `master`, with the same manifest, command,
@@ -78,3 +109,9 @@ every CI run.
   own, and the merge job starts a fourth runner: about 3 to 4 extra runner-minutes per run. On a
   private repository on the free plan, they count against the monthly allowance.
 - A job that fails no longer delays the others, and each job's log is shorter to read.
+- **Fewer engines for 15 scenarios.** A step that later starts to load a page in one of them is
+  checked in Chromium only until a `gate-change` PR takes it off the list. Steps that open a
+  browser ask for the `visitor` or `page` fixture, which is easy to see in review.
+- Whitepaper §6.1 says G-BDD runs 100% of scenarios in all three engines, and
+  `.claude/rules/testing.md` says every scenario runs in every engine. The owner directed this
+  change; the PR lists both texts under "Spec conflicts" for a later spec change.

@@ -8,7 +8,9 @@
 // playwright.config.ts is not owner-controlled, so the gates judge results, not settings. They
 // fail unless every engine in ENGINES ran and passed:
 // - G-BDD: every scenario in features/ (each Gherkin pickle), with no tag that makes
-//   playwright-bdd skip, focus or expect a failure;
+//   playwright-bdd skip, focus or expect a failure. A scenario that opens no browser (tagged
+//   @harness, or listed in ONE_ENGINE_SCENARIOS) runs in Chromium only (ADR-0059): Playwright
+//   runs every scenario in Chromium, then the others in Firefox and WebKit;
 // - G-NOJS: tests/e2e/nojs.spec.ts once for every page in dist/, each test named by its address.
 
 import { spawnSync } from 'node:child_process';
@@ -29,6 +31,50 @@ import { pageRoutes } from './routes.ts';
 export const ENGINES = ['chromium', 'firefox', 'webkit'] as const;
 export const BROWSERS_DIR = '.cache/tools/ms-playwright';
 export const NOJS_SPEC = 'tests/e2e/nojs.spec.ts';
+
+/**
+ * Where scenarios that open no browser run (ADR-0059). Running them in another engine runs the
+ * same Node code again: they build the site or run the harness, and never load a page.
+ */
+export const ONE_ENGINE = 'chromium';
+/** Every scenario with this tag drives the harness in a temporary repository, never a browser. */
+export const ONE_ENGINE_TAG = '@harness';
+/**
+ * Scenarios whose steps only build the site, and read the build's exit code, output and files.
+ * A listed scenario that no longer exists simply runs in every engine again.
+ */
+export const ONE_ENGINE_SCENARIOS: { file: string; feature: string; name: string }[] = [
+  {
+    file: 'features/content/collections.feature',
+    feature: 'Content collections',
+    name: 'A post summary longer than 160 characters fails the build',
+  },
+  {
+    file: 'features/content/collections.feature',
+    feature: 'Content collections',
+    name: 'A redacted work entry without a descriptor fails the build',
+  },
+  {
+    file: 'features/content/collections.feature',
+    feature: 'Content collections',
+    name: 'The mock content builds',
+  },
+  {
+    file: 'features/content/mock-content.feature',
+    feature: 'Mock content',
+    name: 'A production build without site.yml fails, naming it',
+  },
+  {
+    file: 'features/content/mock-content.feature',
+    feature: 'Mock content',
+    name: 'A production build with a mock post fails, naming it',
+  },
+  {
+    file: 'features/site/reproducible-build.feature',
+    feature: 'Reproducible build',
+    name: 'Two clean builds of the same commit are byte-identical',
+  },
+];
 
 /** playwright-bdd tags that skip a scenario, run it alone, or expect it to fail (ADR-0004). */
 const FORBIDDEN_TAGS = ['@skip', '@fixme', '@only', '@fail'];
@@ -68,6 +114,8 @@ export function testRuns(report: PlaywrightReport): TestRun[] {
 
 export interface Scenario {
   file: string;
+  /** The name of the feature the scenario belongs to. */
+  feature: string;
   name: string;
   tags: string[];
 }
@@ -88,8 +136,10 @@ export function scenariosIn(root: string): { scenarios: Scenario[]; problems: st
     try {
       const parser = new Parser(new AstBuilder(newId), new GherkinClassicTokenMatcher());
       const doc = parser.parse(readFileSync(join(root, file), 'utf8'));
+      const feature = doc.feature?.name ?? '';
       return compile(doc, file, newId).map((p) => ({
         file,
+        feature,
         name: p.name,
         tags: p.tags.map((t) => t.name),
       }));
@@ -115,7 +165,28 @@ export function forbiddenTags(scenarios: Scenario[]): string[] {
   );
 }
 
-const listEngines = () => ENGINES.join(', ');
+const listEngines = (engines: readonly string[] = ENGINES) => engines.join(', ');
+
+/** Whether a scenario opens no browser, so it runs in ONE_ENGINE only. */
+export const opensNoBrowser = (s: Scenario) =>
+  s.tags.includes(ONE_ENGINE_TAG) ||
+  ONE_ENGINE_SCENARIOS.some(
+    (l) => l.file === s.file && l.feature === s.feature && l.name === s.name,
+  );
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * A pattern for Playwright's --grep-invert that matches exactly these scenarios. Playwright
+ * matches it against the test's title path, joined by spaces, then its tags: so a listed scenario
+ * is its feature and its name, followed by the end or a tag.
+ */
+export function oneEngineGrep(scenarios: Scenario[]): string {
+  const named = scenarios
+    .filter((s) => !s.tags.includes(ONE_ENGINE_TAG))
+    .map((s) => `(?:^| )${escapeRegExp(`${s.feature} ${s.name}`)}(?:$| @)`);
+  return [`(?:^| )${ONE_ENGINE_TAG}(?:$| )`, ...named].join('|');
+}
 
 /**
  * What each engine's project must have run: these test titles exactly, or this many tests. Scenario
@@ -136,8 +207,15 @@ function mismatch(project: string, titles: string[], expected: Expected): string
   ];
 }
 
-/** Each engine's project must hold exactly the expected tests, every one passed. */
-export function engineProblems(prefix: string, runs: TestRun[], expected: Expected): string[] {
+/**
+ * Each engine's project must hold exactly the expected tests, every one passed. `expected` may
+ * differ by engine.
+ */
+export function engineProblems(
+  prefix: string,
+  runs: TestRun[],
+  expected: Expected | ((engine: string) => Expected),
+): string[] {
   return ENGINES.flatMap((engine) => {
     const project = `${prefix}-${engine}`;
     const mine = runs.filter((run) => run.project === project);
@@ -152,7 +230,7 @@ export function engineProblems(prefix: string, runs: TestRun[], expected: Expect
       ...mismatch(
         project,
         mine.map((run) => run.title),
-        expected,
+        typeof expected === 'function' ? expected(engine) : expected,
       ),
     ];
   });
@@ -223,22 +301,28 @@ function runPlaywright(io: PlaywrightIo, gate: string, args: string[]) {
   return { status, report };
 }
 
-const projectArgs = (prefix: string) => ENGINES.map((engine) => `--project=${prefix}-${engine}`);
+const projectArgs = (prefix: string, engines: readonly string[] = ENGINES) =>
+  engines.map((engine) => `--project=${prefix}-${engine}`);
 
+type PlaywrightRun = { status: number; report: PlaywrightReport | null };
+
+/** Judges one or more Playwright runs of a gate together, as if they were one run. */
 function judge(
   prefix: string,
-  status: number,
-  report: PlaywrightReport | null,
-  expected: Expected,
+  results: PlaywrightRun[],
+  expected: Expected | ((engine: string) => Expected),
 ) {
-  if (!report) return [`Playwright wrote no JSON report (exit code ${status}).`];
-  const runs = testRuns(report);
-  const problems = [
-    ...reportProblems(prefix, report, runs),
-    ...engineProblems(prefix, runs, expected),
-  ];
-  if (status !== 0 && problems.length === 0)
-    problems.push(`Playwright exited with code ${status}.`);
+  const problems = results.flatMap(({ status, report }) =>
+    report
+      ? reportProblems(prefix, report, testRuns(report))
+      : [`Playwright wrote no JSON report (exit code ${status}).`],
+  );
+  const runs = results.flatMap(({ report }) => (report ? testRuns(report) : []));
+  if (results.every((r) => r.report !== null))
+    problems.push(...engineProblems(prefix, runs, expected));
+  const failed = results.find((r) => r.status !== 0);
+  if (failed && problems.length === 0)
+    problems.push(`Playwright exited with code ${failed.status}.`);
   return problems;
 }
 
@@ -247,16 +331,29 @@ function bdd(io: PlaywrightIo): { value: string; problems: string[]; metrics: ob
   if (scenarios.length === 0) problems.push('features/ holds no scenario.');
   problems.push(...forbiddenTags(scenarios));
   if (io.run(io.root, BDDGEN, [], {}) !== 0) problems.push('bddgen could not generate the tests.');
-  const { status, report } = runPlaywright(io, 'bdd', projectArgs('bdd'));
-  problems.push(...judge('bdd', status, report, { count: scenarios.length }));
-  const value = `${scenarios.length} scenario(s) in ${listEngines()}`;
-  return { value, problems, metrics: { scenarios: scenarios.length, engines: ENGINES.length } };
+  const single = scenarios.filter(opensNoBrowser);
+  const others = ENGINES.filter((engine) => engine !== ONE_ENGINE);
+  const filter = single.length > 0 ? ['--grep-invert', oneEngineGrep(single)] : [];
+  const first = runPlaywright(io, `bdd-${ONE_ENGINE}`, projectArgs('bdd', [ONE_ENGINE]));
+  const rest = runPlaywright(io, 'bdd-other-engines', [...projectArgs('bdd', others), ...filter]);
+  const count = (engine: string) => ({
+    count: scenarios.length - (engine === ONE_ENGINE ? 0 : single.length),
+  });
+  problems.push(...judge('bdd', [first, rest], count));
+  const value = `${scenarios.length} scenario(s) in ${ONE_ENGINE}; ${scenarios.length - single.length} of them in ${listEngines(others)} too, and ${single.length} that open no browser in ${ONE_ENGINE} only`;
+  const metrics = {
+    scenarios: scenarios.length,
+    engines: ENGINES.length,
+    chromiumOnly: single.length,
+  };
+  return { value, problems, metrics };
 }
 
 function nojs(io: PlaywrightIo): { value: string; problems: string[]; metrics: object } {
   const routes = pageRoutes(join(io.root, 'dist')).map((route) => route.url);
-  const { status, report } = runPlaywright(io, 'nojs', [NOJS_SPEC, ...projectArgs('e2e')]);
-  const problems = judge('e2e', status, report, { titles: routes });
+  const problems = judge('e2e', [runPlaywright(io, 'nojs', [NOJS_SPEC, ...projectArgs('e2e')])], {
+    titles: routes,
+  });
   const value = `${routes.length} page(s) without JavaScript in ${listEngines()}`;
   return { value, problems, metrics: { pages: routes.length, engines: ENGINES.length, routes } };
 }
