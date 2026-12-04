@@ -7,6 +7,9 @@ import {
   engineProblems,
   forbiddenTags,
   NOJS_SPEC,
+  ONE_ENGINE,
+  ONE_ENGINE_SCENARIOS,
+  oneEngineGrep,
   type PlaywrightReport,
   playwrightGate,
   reportProblems,
@@ -56,6 +59,41 @@ type Row = [string, string, string?];
 const everywhere = (prefix: string, titles: string[]): Row[] =>
   ENGINES.flatMap((engine) => titles.map((t): Row => [t, `${prefix}-${engine}`]));
 
+/** The report a run limited to these projects writes: only their tests. */
+function onlyProjects(full: PlaywrightReport, projects: string[]): PlaywrightReport {
+  const keep = (suite: Suite): Suite => ({
+    specs: (suite.specs ?? [])
+      .map((spec) => ({
+        ...spec,
+        tests: spec.tests.filter((t) => projects.includes(t.projectName)),
+      }))
+      .filter((spec) => spec.tests.length > 0),
+    suites: (suite.suites ?? []).map(keep),
+  });
+  return { ...full, suites: (full.suites ?? []).map(keep) };
+}
+type Suite = NonNullable<PlaywrightReport['suites']>[number];
+
+/** A feature file holding one listed build-only scenario, one harness scenario and two others. */
+const [LISTED] = ONE_ENGINE_SCENARIOS ?? [];
+const MIXED = {
+  'features/f.feature': FEATURE,
+  [LISTED?.file ?? '']: [
+    `Feature: ${LISTED?.feature}`,
+    `  Scenario: ${LISTED?.name}`,
+    '    Given a step',
+    '',
+  ].join('\n'),
+  'features/harness/h.feature': [
+    'Feature: Hook',
+    '  @harness',
+    '  Scenario: A hook runs',
+    '    Given a step',
+    '',
+  ].join('\n'),
+};
+const ONE_ENGINE_TITLES = [LISTED?.name ?? '', 'A hook runs'];
+
 describe('testRuns', () => {
   it('reads every test from nested suites', () => {
     expect(
@@ -81,9 +119,9 @@ describe('scenariosIn', () => {
     const root = gitRepo({ 'features/a/f.feature': FEATURE });
     expect(scenariosIn(root)).toEqual({
       scenarios: [
-        { file: 'features/a/f.feature', name: 'One', tags: ['@R-CNT-02'] },
-        { file: 'features/a/f.feature', name: 'Two 1', tags: [] },
-        { file: 'features/a/f.feature', name: 'Two 2', tags: [] },
+        { file: 'features/a/f.feature', feature: 'F', name: 'One', tags: ['@R-CNT-02'] },
+        { file: 'features/a/f.feature', feature: 'F', name: 'Two 1', tags: [] },
+        { file: 'features/a/f.feature', feature: 'F', name: 'Two 2', tags: [] },
       ],
       problems: [],
     });
@@ -104,7 +142,9 @@ describe('scenariosIn', () => {
 describe('forbiddenTags', () => {
   it.each(['@skip', '@fixme', '@only', '@fail', '@SKIP'])('fails a scenario tagged %s', (tag) => {
     expect(
-      forbiddenTags([{ file: 'features/f.feature', name: 'S', tags: ['@R-CNT-02', tag] }]),
+      forbiddenTags([
+        { file: 'features/f.feature', feature: 'F', name: 'S', tags: ['@R-CNT-02', tag] },
+      ]),
     ).toEqual([
       `features/f.feature: "S" is tagged ${tag}. Every scenario must run and pass (ADR-0008).`,
     ]);
@@ -112,7 +152,9 @@ describe('forbiddenTags', () => {
 
   it('allows other tags', () => {
     expect(
-      forbiddenTags([{ file: 'f', name: 'S', tags: ['@harness', '@slow', '@skipped-later'] }]),
+      forbiddenTags([
+        { file: 'f', feature: 'F', name: 'S', tags: ['@harness', '@slow', '@skipped-later'] },
+      ]),
     ).toEqual([]);
   });
 });
@@ -218,8 +260,9 @@ describe('playwrightGate, in process', () => {
         if (script.includes('playwright-bdd')) return options.bddgen ?? 0;
         const json = env.PLAYWRIGHT_JSON_OUTPUT_FILE;
         if (json && options.playwright !== null && args[0] === 'test') {
+          const projects = args.filter((a) => a.startsWith('--project=')).map((a) => a.slice(10));
           mkdirSync(dirname(json), { recursive: true });
-          writeFileSync(json, JSON.stringify(options.playwright ?? {}));
+          writeFileSync(json, JSON.stringify(onlyProjects(options.playwright ?? {}, projects)));
         }
         return options.status ?? 0;
       },
@@ -257,11 +300,13 @@ describe('playwrightGate, in process', () => {
     expect(s.output()).toContain('usage: node gates/scripts/playwright-gate.ts <install|bdd|nojs>');
   });
 
-  it('G-BDD: generates the tests, runs the three bdd projects, and passes when every scenario passed', () => {
-    const s = setup(
-      { 'features/f.feature': FEATURE },
-      { playwright: report(everywhere('bdd', ['One', 'Ex 1', 'Ex 2'])) },
-    );
+  it('G-BDD: generates the tests, runs every scenario in Chromium, and the rest in Firefox and WebKit', () => {
+    const s = setup(MIXED, {
+      playwright: report([
+        ...everywhere('bdd', ['One', 'Ex 1', 'Ex 2']),
+        ...ONE_ENGINE_TITLES.map((t): Row => [t, `bdd-${ONE_ENGINE}`]),
+      ]),
+    });
     expect(playwrightGate('bdd', s.io)).toBe(0);
     expect(s.calls.map((c) => [c.script, ...c.args])).toEqual([
       ['node_modules/playwright-bdd/dist/cli/index.js'],
@@ -269,21 +314,87 @@ describe('playwrightGate, in process', () => {
         'node_modules/@playwright/test/cli.js',
         'test',
         '--project=bdd-chromium',
+        '--reporter=list,json',
+      ],
+      [
+        'node_modules/@playwright/test/cli.js',
+        'test',
         '--project=bdd-firefox',
         '--project=bdd-webkit',
+        '--grep-invert',
+        oneEngineGrep([
+          {
+            file: LISTED?.file ?? '',
+            feature: LISTED?.feature ?? '',
+            name: LISTED?.name ?? '',
+            tags: [],
+          },
+          {
+            file: 'features/harness/h.feature',
+            feature: 'Hook',
+            name: 'A hook runs',
+            tags: ['@harness'],
+          },
+        ]),
         '--reporter=list,json',
       ],
     ]);
     expect(s.calls[1]?.env).toEqual({
       PLAYWRIGHT_BROWSERS_PATH: join(s.root, BROWSERS_DIR),
-      PLAYWRIGHT_JSON_OUTPUT_FILE: join(s.root, 'reports', 'playwright', 'bdd.json'),
+      PLAYWRIGHT_JSON_OUTPUT_FILE: join(s.root, 'reports', 'playwright', 'bdd-chromium.json'),
     });
-    expect(s.output()).toContain('bdd: PASS. 3 scenario(s) in chromium, firefox, webkit.');
+    expect(s.calls[2]?.env.PLAYWRIGHT_JSON_OUTPUT_FILE).toBe(
+      join(s.root, 'reports', 'playwright', 'bdd-other-engines.json'),
+    );
+    const value =
+      '5 scenario(s) in chromium; 3 of them in firefox, webkit too, and 2 that open no browser in chromium only';
+    expect(s.output()).toContain(`bdd: PASS. ${value}.`);
     expect(s.result()).toEqual({
-      value: '3 scenario(s) in chromium, firefox, webkit',
-      metrics: { scenarios: 3, engines: 3 },
+      value,
+      metrics: { scenarios: 5, engines: 3, chromiumOnly: 2 },
       problems: [],
     });
+  });
+
+  it('G-BDD: fails when Firefox or WebKit runs a one-engine scenario, or Chromium misses one', () => {
+    const s = setup(MIXED, {
+      playwright: report([
+        ...everywhere('bdd', ['One', 'Ex 1', 'Ex 2', 'A hook runs']),
+        [LISTED?.name ?? '', 'bdd-firefox'],
+      ]),
+    });
+    expect(playwrightGate('bdd', s.io)).toBe(1);
+    expect(s.result().problems).toEqual([
+      'bdd-chromium: ran 4 test(s), expected 5.',
+      'bdd-firefox: ran 5 test(s), expected 3.',
+      'bdd-webkit: ran 4 test(s), expected 3.',
+    ]);
+  });
+
+  it('G-BDD: runs Firefox and WebKit without a filter when every scenario needs a browser', () => {
+    const s = setup(
+      { 'features/f.feature': FEATURE },
+      { playwright: report(everywhere('bdd', ['One', 'Ex 1', 'Ex 2'])) },
+    );
+    expect(playwrightGate('bdd', s.io)).toBe(0);
+    expect(s.calls[2]?.args).toEqual([
+      'test',
+      '--project=bdd-firefox',
+      '--project=bdd-webkit',
+      '--reporter=list,json',
+    ]);
+    expect(s.result().value).toBe(
+      '3 scenario(s) in chromium; 3 of them in firefox, webkit too, and 0 that open no browser in chromium only',
+    );
+  });
+
+  it('G-BDD: fails when either run writes no report', () => {
+    const s = setup({ 'features/f.feature': FEATURE }, { playwright: null, status: 1 });
+    expect(playwrightGate('bdd', s.io)).toBe(1);
+    expect(s.result().problems.slice(0, 2)).toEqual([
+      'Playwright wrote no JSON report (exit code 1).',
+      'Playwright wrote no JSON report (exit code 1).',
+    ]);
   });
 
   it('G-BDD: fails on a missing scenario, a forbidden tag, a failed bddgen, and no scenarios', () => {
@@ -348,6 +459,41 @@ describe('playwrightGate, in process', () => {
     s.io.resultFile = undefined;
     expect(playwrightGate('nojs', s.io)).toBe(1);
     expect(s.output()).toMatch(/nojs: FAIL\. could not run\.\n {2}- dist\/ is missing/);
+  });
+});
+
+describe('oneEngineGrep', () => {
+  const at = (feature: string, name: string, tags: string[] = []) =>
+    `bdd-firefox features/x.feature.spec.js ${feature} ${name}${tags.map((t) => ` ${t}`).join('')}`;
+  const grep = new RegExp(
+    oneEngineGrep([
+      { file: 'f', feature: 'Builds (v2)', name: 'A build fails? Yes.', tags: [] },
+      { file: 'h', feature: 'Hook', name: 'Anything', tags: ['@harness'] },
+    ]),
+  );
+
+  it('matches a listed scenario by its feature and name, special characters and all', () => {
+    expect(grep.test(at('Builds (v2)', 'A build fails? Yes.'))).toBe(true);
+    expect(grep.test(at('Builds (v2)', 'A build fails? Yes.', ['@R-CNT-01']))).toBe(true);
+  });
+
+  it('matches every scenario tagged @harness', () => {
+    expect(grep.test(at('Other', 'Any title', ['@harness']))).toBe(true);
+    expect(grep.test(at('Other', 'Any title', ['@R-X', '@harness']))).toBe(true);
+  });
+
+  it('matches no other scenario, even one whose name starts the same way', () => {
+    expect(grep.test(at('Builds (v2)', 'A build fails? Yes. And more'))).toBe(false);
+    expect(grep.test(at('Builds (v2)', 'A build fails'))).toBe(false);
+    expect(grep.test(at('Builds (v3)', 'A build fails? Yes.'))).toBe(false);
+    expect(grep.test(at('Other', 'Any title', ['@harness-like']))).toBe(false);
+  });
+
+  it('lists only scenarios that exist, in the feature files they name', () => {
+    const { scenarios } = scenariosIn(join(import.meta.dirname, '..', '..'));
+    for (const listed of ONE_ENGINE_SCENARIOS) {
+      expect(scenarios).toContainEqual(expect.objectContaining(listed));
+    }
   });
 });
 
