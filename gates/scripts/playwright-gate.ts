@@ -22,6 +22,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AstBuilder, compile, GherkinClassicTokenMatcher, Parser } from '@cucumber/gherkin';
@@ -74,6 +75,16 @@ export const ONE_ENGINE_SCENARIOS: { file: string; feature: string; name: string
     feature: 'Reproducible build',
     name: 'Two clean builds of the same commit are byte-identical',
   },
+];
+
+/**
+ * How Playwright spreads a gate's tests (ADR-0060): one worker per CPU of the machine it runs on,
+ * and every test, not only every file, free to run on any worker. Set here, not in
+ * playwright.config.ts, so it is locked with the gates. It changes when tests run, never which.
+ */
+export const parallelArgs = (): string[] => [
+  `--workers=${availableParallelism()}`,
+  '--fully-parallel',
 ];
 
 /** playwright-bdd tags that skip a scenario, run it alone, or expect it to fail (ADR-0004). */
@@ -294,7 +305,12 @@ function runPlaywright(io: PlaywrightIo, gate: string, args: string[]) {
   const json = join(io.root, 'reports', 'playwright', `${gate}.json`);
   rmSync(json, { force: true });
   const env = { ...browsersEnv(io.root), PLAYWRIGHT_JSON_OUTPUT_FILE: json };
-  const status = io.run(io.root, PLAYWRIGHT, ['test', ...args, '--reporter=list,json'], env);
+  const status = io.run(
+    io.root,
+    PLAYWRIGHT,
+    ['test', ...args, ...parallelArgs(), '--reporter=list,json'],
+    env,
+  );
   const report: PlaywrightReport | null = existsSync(json)
     ? JSON.parse(readFileSync(json, 'utf8'))
     : null;

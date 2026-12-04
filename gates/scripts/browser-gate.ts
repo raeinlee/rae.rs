@@ -25,6 +25,7 @@ import {
   ENGINES,
   engineProblems,
   type PlaywrightReport,
+  parallelArgs,
   reportProblems,
   runCli,
   testRuns,
@@ -197,7 +198,7 @@ function runSpec(io: BrowserIo, gate: string, spec: string, extra: string[]) {
   const status = io.run(
     io.root,
     PLAYWRIGHT,
-    ['test', spec, ...projects, ...extra, '--reporter=list,json'],
+    ['test', spec, ...projects, ...extra, ...parallelArgs(), '--reporter=list,json'],
     env,
   );
   const report: PlaywrightReport | null = existsSync(json)
