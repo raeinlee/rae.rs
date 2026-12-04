@@ -17,6 +17,7 @@ behavior and evidence, not implementation.
   2. `docs/whitepaper.md`: intent and specification.
   3. `docs/plan.md`: current state.
      Don't silently pick one. Follow the higher one and list the conflict under "Spec conflicts" in the PR.
+- Version of the whitepaper bumps by incrementing the patch version (e.g., 1.0.0 → 1.0.1) for minor edits, maintenance, spec synchronization and clarifications. Increment minor version (e.g., 1.0.0 → 1.1.0) for new features or significant changes. Do not increment the major version unless there are breaking changes and you have a permission to do so.
 
 ## How to work
 
