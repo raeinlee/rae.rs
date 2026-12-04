@@ -31,13 +31,18 @@ merges safer, because CI decides what merges (§6.7, "Authority").
    installing changed no file still passes. Every install here has a `.git`: CI checkouts,
    G-SELF's worktrees and Cloudflare's Git integration. An install without one (a tarball) would
    fail; none exists today, and failing loudly beats skipping the hook silently.
-5. **The Stop hook keeps only the locked-file check**, with its `CLAUDE_HARNESS_UNLOCK` bypass.
+5. **Git's hook environment.** git hands a pre-commit hook variables such as `GIT_INDEX_FILE` that
+   point at the repository being committed. Tests that build repositories of their own
+   (`gates/tests/selftest.test.ts`) then wrote to the wrong index and failed. The `test:fast` job
+   clears them first (`unset $(git rev-parse --local-env-vars)`), the standard way to give a
+   child process a clean git environment.
+6. **The Stop hook keeps only the locked-file check**, with its `CLAUDE_HARNESS_UNLOCK` bypass.
    It is cheap, and it catches edits made through Bash that the PreToolUse guard cannot see,
    whether or not they are committed. The `.gate-pass` cache and the unused `lib.sh` helpers
    (`pm`, `has_script`, `tree_fingerprint`, `tree_is_clean`) are removed.
-6. **No bypass.** Agents MUST NOT bypass git hooks: `--no-verify`, `-n`, `core.hooksPath`,
+7. **No bypass.** Agents MUST NOT bypass git hooks: `--no-verify`, `-n`, `core.hooksPath`,
    `LEFTHOOK=0` or similar (§2.4, CLAUDE.md "Never").
-7. **The harness scenarios follow the checks.** The type-error and lint-warning scenarios move from
+8. **The harness scenarios follow the checks.** The type-error and lint-warning scenarios move from
    `stop-hook.feature` to `pre-commit-hook.feature`, which adds one for a fixable formatting
    problem. The scenario for the `.gate-pass` cache is replaced by one that a turn on a branch with
    no locked change ends.
