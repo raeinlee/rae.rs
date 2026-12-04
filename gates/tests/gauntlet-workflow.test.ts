@@ -50,12 +50,13 @@ describe('the gauntlet workflow', () => {
     expect(workflow.name).toBe('gauntlet');
   });
 
-  it('runs G-LH alone, G-BDD alone, the page checks together, and everything else in a fourth job', () => {
+  it('runs G-LH, G-BDD and G-SELF each alone, the page checks together, and everything else in a fifth job', () => {
     const byGroup = Object.fromEntries(groups.map((g) => [g.group, gatesOf(g.select).sort()]));
     expect(byGroup.lighthouse).toEqual(['G-LH']);
     expect(byGroup.bdd).toEqual(['G-BDD']);
     expect(byGroup.pages).toEqual(['G-A11Y', 'G-NOJS', 'G-VIS']);
-    expect(Object.keys(byGroup).sort()).toEqual(['bdd', 'lighthouse', 'pages', 'rest']);
+    expect(byGroup.selftest).toEqual(['G-SELF']);
+    expect(Object.keys(byGroup).sort()).toEqual(['bdd', 'lighthouse', 'pages', 'rest', 'selftest']);
   });
 
   it('runs every pr gate in exactly one job, G-SELF included', () => {
@@ -64,10 +65,11 @@ describe('the gauntlet workflow', () => {
     expect(prGates).toContain('G-SELF');
   });
 
-  it('has a quick local profile: every pr gate but G-LH and the browser gates, the rest job', () => {
+  it('has a quick local profile: every pr gate but G-LH, the browser gates and G-SELF, the rest job', () => {
     const quick = manifests.filter((m) => m.profiles.includes('quick')).map((m) => m.id);
     const rest = groups.find((g) => g.group === 'rest');
     expect(quick.sort()).toEqual(gatesOf(rest?.select ?? '').sort());
+    expect(quick).not.toContain('G-SELF');
     const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
     expect(pkg.scripts['gauntlet:quick']).toBe('node gates/run.mjs --profile quick');
   });
@@ -77,6 +79,14 @@ describe('the gauntlet workflow', () => {
     expect(gates.strategy?.['fail-fast']).toBe(false);
     expect(gates.name).not.toBe('gauntlet');
     expect(gates.steps.map((s) => s.run)).toContain(`node gates/run.mjs ${expr('matrix.select')}`);
+  });
+
+  it('gives G-SELF the incremental state its G-MUT patches need, which only the rest job saves', () => {
+    const steps = (workflow.jobs.gates as Job).steps;
+    const restore = steps.find((s) => s.name === 'Restore incremental state');
+    const save = steps.find((s) => s.name === 'Save incremental state');
+    expect(restore?.if).toBe("matrix.group == 'rest' || matrix.group == 'selftest'");
+    expect(save?.if).toBe("always() && matrix.group == 'rest'");
   });
 
   it('has one required check, gauntlet, that waits for every job and fails unless all succeeded', () => {
