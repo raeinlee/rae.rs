@@ -31,16 +31,6 @@ json_field() {
   ' "$1"
 }
 
-# Package manager: pnpm when the repo uses it, npm otherwise.
-pm() {
-  if [ -f pnpm-lock.yaml ] && command -v pnpm >/dev/null 2>&1; then echo pnpm; else echo npm; fi
-}
-
-# True when package.json defines the given script.
-has_script() {
-  node -e 'const s = (require("./package.json").scripts) || {}; process.exit(s[process.argv[1]] ? 0 : 1)' "$1" 2>/dev/null
-}
-
 # The production branch. Set HARNESS_BASE_BRANCH to override; otherwise use origin's
 # default branch, then the first of master or main that exists locally.
 base_branch() {
@@ -73,16 +63,3 @@ changed_locked_paths() {
   done
 }
 
-# Fingerprint of the current tree: HEAD, uncommitted changes and untracked files.
-tree_fingerprint() {
-  {
-    git rev-parse HEAD 2>/dev/null
-    git diff HEAD 2>/dev/null
-    git ls-files --others --exclude-standard -z -- . ':(exclude).claude/.gate-pass' 2>/dev/null |
-      while IFS= read -r -d '' f; do printf '%s\n' "$f"; cat "$f" 2>/dev/null; done
-  } | git hash-object --stdin
-}
-
-tree_is_clean() {
-  [ -z "$(git status --porcelain -- . ':(exclude).claude/.gate-pass' 2>/dev/null)" ]
-}

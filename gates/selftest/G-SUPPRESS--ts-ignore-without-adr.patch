@@ -1,7 +1,7 @@
 Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-SUPPRESS.
 Adds a source file whose type error is silenced by @ts-ignore with no ADR reference on the line.
-G-LINT fails on it too (Biome's noTsIgnore). That rule's fix is safe, so the Stop hook's
-`pnpm fix` rewrites it to @ts-expect-error: see G-SUPPRESS--ts-expect-error-without-adr.patch.
+G-LINT fails on it too (Biome's noTsIgnore). That rule's fix is safe, so the pre-commit
+hook's `pnpm fix` rewrites it to @ts-expect-error: see G-SUPPRESS--ts-expect-error-without-adr.patch.
 
 diff --git a/src/selftest/ts-ignore.ts b/src/selftest/ts-ignore.ts
 new file mode 100644

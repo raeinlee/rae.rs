@@ -12,6 +12,7 @@
     }
   },
   "scripts": {
+    "prepare": "lefthook install",
     "dev": "astro dev",
     "build": "astro build",
     "fix": "biome check --write .",
@@ -50,6 +51,7 @@
     "@vitest/coverage-v8": "5.1.2",
     "fast-check": "4.11.0",
     "html-validate": "11.23.0",
+    "lefthook": "2.2.4",
     "linkinator": "8.1.0",
     "playwright-bdd": "9.2.1",
     "size-limit": "14.3.0",

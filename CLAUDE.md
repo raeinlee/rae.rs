@@ -39,14 +39,16 @@ behavior and evidence, not implementation.
 
 Never run G-SELF unless the owner asks; it runs nightly and on gate-change PRs (OD-8). This makes the rule apply to any agent, not just my sessions.
 
-A Stop hook runs before you can finish (whitepaper §6.7). It:
+Two hooks guard your work (whitepaper §6.7):
 
-1. refuses if any owner-controlled file that exists on `master` was changed on this branch;
-2. runs `fix` (format and safe lint fixes), then `lint` (zero warnings), then `typecheck`.
+1. The Stop hook runs before you can finish. It only refuses if any owner-controlled file
+   that exists on `master` was changed on this branch.
+2. The git pre-commit hook runs on every commit: `fix` (format and safe lint fixes, re-staged),
+   then `lint` (zero warnings), then `typecheck`, then `test:fast`.
 
-If it blocks you, fix the cause. Never weaken a rule, add a suppression without an ADR,
-or work around the hook. Only say a task is done after the hook passes and you have run
-the tests relevant to your change. Before opening a PR, run the full `gauntlet` script.
+If either hook blocks you, fix the cause. Never weaken a rule, add a suppression without an ADR,
+or work around the hook. Only say a task is done after a commit has passed the pre-commit hook
+and you have run the tests relevant to your change. Before opening a PR, run the full `gauntlet` script.
 
 ### How to structure the final output
 
@@ -89,12 +91,13 @@ Every word a visitor reads as the owner's is written by the owner: posts, work e
 - Change the ledger except through the `chain:*` scripts.
 - Hand-roll production cryptography. Use `@noble/*`.
 - Change Claude Code settings or hooks, or disable hooks.
+- Bypass git hooks (`--no-verify`, `-n`, `core.hooksPath`, `LEFTHOOK=0` or similar).
 - Interact with the .human folder (e.g., create, edit, or delete files within it)
 
 ## Commands
 
-Scripts appear as their slices land. `fix`, `lint` and `typecheck` are required by the
-Stop hook and are part of S0.1.
+Scripts appear as their slices land. `fix`, `lint`, `typecheck` and `test:fast` are run by the
+pre-commit hook, which `pnpm install` installs.
 
 ```sh
 pnpm install
