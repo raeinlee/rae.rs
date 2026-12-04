@@ -3,7 +3,7 @@
   "title": "Mutation testing",
   "order": 80,
   "blocking": true,
-  "profiles": ["pr", "nightly"],
+  "profiles": ["pr", "nightly", "quick"],
   "exclusive": true,
   "run": ["pnpm exec node gates/scripts/mutation-score.ts"]
 }

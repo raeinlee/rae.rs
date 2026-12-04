@@ -3,6 +3,6 @@
   "title": "No mock in production",
   "order": 240,
   "blocking": true,
-  "profiles": ["pr"],
+  "profiles": ["pr", "quick"],
   "run": ["pnpm exec node gates/scripts/mock.ts"]
 }

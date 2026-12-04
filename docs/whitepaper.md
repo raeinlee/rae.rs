@@ -701,6 +701,8 @@ Instructions in Markdown guide an agent, but Claude Code treats them as context,
 | `Stop` and `SubagentStop` | `stop-gate.sh` | The agent cannot end its turn after changing a locked file on the branch, committed or not (this also catches edits made through Bash). On failure, the error output becomes the agent's next instruction. |
 | git `pre-commit` (lefthook, `lefthook.yml`) | `pnpm fix`, `lint`, `typecheck`, `test:fast` | Every commit, by an agent or the owner, runs in order and stops at the first failure: `fix` (rewritten files are re-staged), `lint` with zero warnings, `typecheck`, `test:fast`. A failure rejects the commit. `pnpm install` installs the hook (`prepare` script), in worktrees too. An uncommitted tree can be red when a turn ends; CI runs every gate regardless (ADR-0057). |
 
+**Before a PR.** Agents run `pnpm gauntlet:quick`, the `quick` profile: every gate of the `pr` profile except G-LH and the browser gates (G-BDD, G-A11Y, G-VIS, G-NOJS). CI runs every gate on the PR, and its `gauntlet` check decides (ADR-0059).
+
 Claude Code caps consecutive stop-hook continuations (8 by default) and resets the count whenever the agent calls a tool. So an agent that is actively fixing errors keeps going, and one that is stuck stops instead of looping forever.
 
 **Script contract.** `package.json` MUST define these scripts from S0.1 onward. The pre-commit hook calls the scripts, never tools directly, so tools can change without touching the hooks.

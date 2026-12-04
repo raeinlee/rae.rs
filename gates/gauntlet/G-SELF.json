@@ -3,7 +3,7 @@
   "title": "Gate self-test",
   "order": 290,
   "blocking": true,
-  "profiles": ["pr", "nightly"],
+  "profiles": ["pr", "nightly", "quick"],
   "exclusive": true,
   "run": ["pnpm exec node gates/scripts/selftest.ts"]
 }

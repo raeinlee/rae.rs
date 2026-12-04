@@ -24,6 +24,7 @@
     "test:bdd": "pnpm build && bddgen && PLAYWRIGHT_BROWSERS_PATH=.cache/tools/ms-playwright playwright test --project=\"bdd-*\"",
     "test:deployed": "test -n \"$SITE_URL\" && bddgen && PLAYWRIGHT_BROWSERS_PATH=.cache/tools/ms-playwright playwright test --project=\"bdd-*\" features/site/security-headers.feature features/site/baseline.feature",
     "gauntlet": "node gates/run.mjs",
+    "gauntlet:quick": "node gates/run.mjs --profile quick",
     "gauntlet:nightly": "node gates/run.mjs --profile nightly",
     "gauntlet:selftest": "node gates/run.mjs --profile nightly --only G-SELF"
   },

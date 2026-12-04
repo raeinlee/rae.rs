@@ -90,6 +90,19 @@ the empty-state and preview-build scenarios, which load pages.
 The PR lists the tests before and after: 129 and 99. The 30 that went are those 15 scenarios in
 Firefox and WebKit. Every scenario still runs and passes in Chromium.
 
+### 4. A quick local profile
+
+A new profile, `quick`, holds every `pr` gate except G-LH, G-BDD, G-A11Y, G-VIS and G-NOJS: the
+same gates as the `rest` job. Each of those manifests lists `"quick"` in `profiles`, the
+mechanism ADR-0002 §1 already has for "when a gate runs", so the profile is locked with the gates.
+A test checks that `quick` and the `rest` job hold the same gates. `pnpm gauntlet:quick` runs
+`node gates/run.mjs --profile quick`.
+
+Agents run `pnpm gauntlet:quick` before opening a PR, instead of the full gauntlet. CI runs
+every gate on the PR. CLAUDE.md ("Finishing a turn"), whitepaper §6.7 and `docs/plan.md` ("How
+each slice is built") say so. `pnpm gauntlet` still runs everything locally, for whoever wants
+it.
+
 ### What stays exactly the same
 
 - Every gate runs on every PR and every push to `master`, with the same manifest, command,
@@ -109,6 +122,10 @@ Firefox and WebKit. Every scenario still runs and passes in Chromium.
   own, and the merge job starts a fourth runner: about 3 to 4 extra runner-minutes per run. On a
   private repository on the free plan, they count against the monthly allowance.
 - A job that fails no longer delays the others, and each job's log is shorter to read.
+- **Failures found in CI rather than locally.** A slice that breaks a browser gate or G-LH learns
+  it from the PR's check, not from the local run, and pays for a CI round trip to fix it. Slices
+  that touch pages still run the tests relevant to their change, `--only G-BDD` for example,
+  as CLAUDE.md already asks.
 - **Fewer engines for 15 scenarios.** A step that later starts to load a page in one of them is
   checked in Chromium only until a `gate-change` PR takes it off the list. Steps that open a
   browser ask for the `visitor` or `page` fixture, which is easy to see in review.

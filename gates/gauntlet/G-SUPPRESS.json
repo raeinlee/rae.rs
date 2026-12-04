@@ -3,6 +3,6 @@
   "title": "No silent suppressions",
   "order": 40,
   "blocking": true,
-  "profiles": ["pr"],
+  "profiles": ["pr", "quick"],
   "run": ["pnpm exec node gates/scripts/suppress.ts"]
 }

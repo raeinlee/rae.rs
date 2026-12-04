@@ -63,6 +63,14 @@ describe('the gauntlet workflow', () => {
     expect(prGates).toContain('G-SELF');
   });
 
+  it('has a quick local profile: every pr gate but G-LH and the browser gates, the rest job', () => {
+    const quick = manifests.filter((m) => m.profiles.includes('quick')).map((m) => m.id);
+    const rest = groups.find((g) => g.group === 'rest');
+    expect(quick.sort()).toEqual(gatesOf(rest?.select ?? '').sort());
+    const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+    expect(pkg.scripts['gauntlet:quick']).toBe('node gates/run.mjs --profile quick');
+  });
+
   it('lets every job finish when another fails, and runs the runner with the job selection', () => {
     const gates = workflow.jobs.gates as Job;
     expect(gates.strategy?.['fail-fast']).toBe(false);

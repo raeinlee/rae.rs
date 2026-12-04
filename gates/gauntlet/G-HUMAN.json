@@ -3,6 +3,6 @@
   "title": "Human-owned content",
   "order": 210,
   "blocking": true,
-  "profiles": ["pr"],
+  "profiles": ["pr", "quick"],
   "run": ["pnpm exec node gates/scripts/human.ts"]
 }

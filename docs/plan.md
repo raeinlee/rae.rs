@@ -508,13 +508,14 @@ on 2026-11-30.
   nightly and on `gate-change` PRs (OD-8). Once it lands, a slice only adds its patch and the one
   red `--only` result.
   Agents never run G-SELF locally unless the owner asks.
-- **Inner loop:** only the tests the change touches, plus the pre-commit hook. One full
-  `pnpm gauntlet` per slice, at the end, in the main checkout.
+- **Inner loop:** only the tests the change touches, plus the pre-commit hook. One
+  `pnpm gauntlet:quick` per slice, at the end, in the main checkout: every gate but G-LH and the
+  browser gates. CI runs every gate on the PR (ADR-0059).
 - **Evidence:** each exit criterion goes in a table in the PR, with its result and proof: the red
-  `--only` run for a self-test patch, the final local gauntlet for the rest. Never wait on, poll
+  `--only` run for a self-test patch, the final local `gauntlet:quick` for the rest. Never wait on, poll
   or watch GitHub CI: push, open the PR and move on. The owner reads CI at review.
-- **Targets, reported in every PR:** agent time on the slice (aim under 1 hour) and full
-  gauntlet time (aim under 1 minute once `gate/gauntlet-speed` merges). If a slice runs over
+- **Targets, reported in every PR:** agent time on the slice (aim under 1 hour) and
+  `gauntlet:quick` time (aim under 1 minute). If a slice runs over
   either, the PR says why.
 - **Spec silent or ambiguous:** choose the simplest option, write an ADR and list it under
   Assumptions. Sources disagree: follow the higher one and list it under Spec conflicts.
@@ -523,7 +524,7 @@ on 2026-11-30.
   real user.
 - **Status table:** the slice's own row says "in review (PR #n)"; also mark any slice merged
   since the last update "done".
-- **Done** when a commit passes the pre-commit hook and `pnpm gauntlet` is green: push, fill in the PR
+- **Done** when a commit passes the pre-commit hook and `pnpm gauntlet:quick` is green: push, fill in the PR
   description and mark it ready.
 
 ## Slices
