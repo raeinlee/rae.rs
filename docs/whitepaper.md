@@ -1019,7 +1019,7 @@ A slice is done when:
 - [ ] Its feature files are tagged with R-IDs (or `@harness` for harness behavior) and approved by the owner.
 - [ ] Tests were written first. The PR shows them failing before the implementation.
 - [ ] The final commit passed the pre-commit hook, and the Stop hook passed at the end of the agent's final turn.
-- [ ] `pnpm gauntlet` passes locally and CI is green.
+- [ ] `pnpm gauntlet:quick` passes locally and CI is green.
 - [ ] No threshold changed, and the ratchet is level or improved.
 - [ ] The gate report and preview link are on the PR.
 - [ ] Every assumption has an ADR.
