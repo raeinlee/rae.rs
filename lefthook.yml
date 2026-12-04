@@ -1,0 +1,16 @@
+# Pre-commit checks (whitepaper §6.7, ADR-0057). `pnpm install` installs the hook ("prepare").
+# Runs in order and stops at the first failure. Never bypass it (CLAUDE.md, whitepaper §2.4).
+pre-commit:
+  piped: true
+  jobs:
+    - name: fix
+      run: pnpm fix
+      stage_fixed: true
+    - name: lint
+      run: pnpm lint
+    - name: typecheck
+      run: pnpm typecheck
+    # git hands hooks variables such as GIT_INDEX_FILE that point at this repository. Tests that
+    # build repositories of their own (gates/tests/selftest.test.ts) must not inherit them.
+    - name: test:fast
+      run: unset $(git rev-parse --local-env-vars) && pnpm test:fast

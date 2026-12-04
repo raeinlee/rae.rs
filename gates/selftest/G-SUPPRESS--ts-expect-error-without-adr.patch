@@ -1,5 +1,5 @@
 Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-SUPPRESS.
-Stand-in (ADR-0005): the §6.4 @ts-ignore patch after the Stop hook's `pnpm fix`. Biome's
+Stand-in (ADR-0005): the §6.4 @ts-ignore patch after the pre-commit hook's `pnpm fix`. Biome's
 noTsIgnore fix rewrites @ts-ignore to @ts-expect-error, which passes G-TYPE and G-LINT, so
 G-SUPPRESS is the only gate that can catch it.
 

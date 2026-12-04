@@ -12,9 +12,8 @@ test-results/
 .env
 .env.*
 
-# Claude Code: personal settings and the stop gate's pass cache
+# Claude Code: personal settings
 .claude/settings.local.json
-.claude/.gate-pass
 
 .DS_Store
 

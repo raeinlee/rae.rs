@@ -508,7 +508,7 @@ on 2026-11-30.
   nightly and on `gate-change` PRs (OD-8). Once it lands, a slice only adds its patch and the one
   red `--only` result.
   Agents never run G-SELF locally unless the owner asks.
-- **Inner loop:** only the tests the change touches, plus the Stop hook. One full
+- **Inner loop:** only the tests the change touches, plus the pre-commit hook. One full
   `pnpm gauntlet` per slice, at the end, in the main checkout.
 - **Evidence:** each exit criterion goes in a table in the PR, with its result and proof: the red
   `--only` run for a self-test patch, the final local gauntlet for the rest. Never wait on, poll
@@ -523,7 +523,7 @@ on 2026-11-30.
   real user.
 - **Status table:** the slice's own row says "in review (PR #n)"; also mark any slice merged
   since the last update "done".
-- **Done** when the Stop hook passes and `pnpm gauntlet` is green: push, fill in the PR
+- **Done** when a commit passes the pre-commit hook and `pnpm gauntlet` is green: push, fill in the PR
   description and mark it ready.
 
 ## Slices
@@ -615,7 +615,7 @@ on 2026-11-30.
   - Manifests for both gates.
 - **Feature files:** none.
 - **Self-test patches:** G-SUPPRESS: add `@ts-ignore` without an ADR reference (§6.4), and the
-  `@ts-expect-error` form the Stop hook's `pnpm fix` turns it into (stand-in, ADR-0005).
+  `@ts-expect-error` form the pre-commit hook's `pnpm fix` turns it into (stand-in, ADR-0005).
   G-CODESIZE: add a 41-line function under `src/lib/` (stand-in).
 - **Exit criteria:**
   - G-CODESIZE reads its limits from `thresholds.json`: a test that lowers a limit in a copy of
@@ -1199,7 +1199,7 @@ has none: it is what runs the patches.
 
 G-SUPPRESS also has a stand-in, although §6.4 tests it: `@ts-expect-error` without an ADR
 reference (S0.2b). Biome already fails G-LINT on the §6.4 `@ts-ignore` patch, but its safe fix,
-which the Stop hook's `pnpm fix` applies, rewrites it into this form, which only G-SUPPRESS
+which the pre-commit hook's `pnpm fix` applies, rewrites it into this form, which only G-SUPPRESS
 catches (ADR-0005).
 
 M0 patches in total: 27 (the 8 §6.4 patches, the 18 stand-ins in the table, and G-SUPPRESS's

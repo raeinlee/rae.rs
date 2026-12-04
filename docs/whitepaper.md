@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.8.1 |
-| Date | 2026-12-03 |
+| Version | 0.8.2 |
+| Date | 2026-12-04 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.8.2: `fix`, `lint`, `typecheck` and `test:fast` moved from the Stop hook to a git pre-commit hook (lefthook); the Stop hook keeps only the locked-file check, and its `.claude/.gate-pass` cache is gone. Agents MUST NOT bypass git hooks (§2.4, §6.7, ADR-0057).
 - 0.8.1: Brought the spec in line with S1.5 (ADR-0039). Math renders as MathML only, with no KaTeX stylesheet or fonts (R-CNT-07, R-NFR-03). Math is on in every Markdown file: posts lose the `math` field, a literal dollar sign is written `\$`, and the build fails on inline math followed directly by a digit, which is almost always two prices read as a formula (R-CNT-01, R-CNT-07). The `@astrojs/markdown-remark` version was checked on 2026-12-03 (§0.7, §4.1). The math plugins run through `unified()` from `@astrojs/markdown-remark`, because Astro 7's default processor doesn't take remark or rehype plugins, and Shiki uses the css-variables theme, colored by the design tokens (§4.1). Code has three colors of its own, `--code-keyword`, `--code-string` and `--code-constant`, never green, so `--accent` stays reserved for live cryptographic state (§5.2).
 - 0.8: The whitepaper is stateless. It specifies the site and its process and never tracks progress, which lives only in `docs/plan.md`; other documents refer to it (§0.6, §0.8). Removed the Status row, the "until OD-7 is resolved" wording (now a standing rule for whenever GitHub can't enforce branch protection: §2.4, §6.3, §6.7), the note that `test:fast` was still to be enabled (§6.7), "seeded at genesis" (§6.7, Appendix A) and the removed `SETUP.md` (§6.3). Added the owner decisions previously recorded only in the plan and ADRs: the R-NFR-06 headers cover the not-found page, except on previews for requests that aren't browser navigations, and production is checked after every deploy (OD-4, OD-9, ADR-0026; R-NFR-06, G-HEADERS); no address serves the not-found page with status 200 (OD-10, ADR-0028; R-CNT-02).
 - 0.7.2: Until OD-7 is resolved, nothing on GitHub enforces branch protection or CODEOWNERS; the owner merges only PRs with a green `gauntlet` check (§2.4, §6.3, §6.7).
@@ -168,6 +169,7 @@ An agent MUST NOT:
 
 - Change or delete a locked owner-controlled file, by any route: edit tools, Bash, scripts, renames, or deleting and recreating.
 - Change Claude Code settings or hooks, or disable hooks, in the repo or in the user's home directory.
+- Bypass git hooks (`--no-verify`, `-n`, `core.hooksPath`, `LEFTHOOK=0` or similar).
 - Lower any threshold, or widen any coverage or mutation exclude.
 - Add `.skip`, `.only` or `.todo` to tests, or delete or weaken an existing test or scenario.
 - Update visual or golden snapshots without the `snapshot-update` label and a one-line reason per snapshot.
@@ -696,11 +698,12 @@ Instructions in Markdown guide an agent, but Claude Code treats them as context,
 | Event | Script | Behavior |
 |---|---|---|
 | `PreToolUse` on `Edit`, `Write`, `MultiEdit`, `NotebookEdit` | `guard-protected.sh` | Blocks any edit to human-owned content on every branch (§2.3, except `src/content/_mock/`), edits to locked owner-controlled files (§2.4), to Claude Code settings and hooks anywhere (including the home directory), and direct edits to `ledger/` |
-| `Stop` and `SubagentStop` | `stop-gate.sh` | The agent cannot end its turn until: no locked file was changed on the branch (this also catches edits made through Bash); `fix` ran; `lint` passed with zero warnings; `typecheck` passed; `test:fast` passed. On failure, the error output becomes the agent's next instruction. A tree that already passed is cached in `.claude/.gate-pass`, so turns without changes cost nothing. |
+| `Stop` and `SubagentStop` | `stop-gate.sh` | The agent cannot end its turn after changing a locked file on the branch, committed or not (this also catches edits made through Bash). On failure, the error output becomes the agent's next instruction. |
+| git `pre-commit` (lefthook, `lefthook.yml`) | `pnpm fix`, `lint`, `typecheck`, `test:fast` | Every commit, by an agent or the owner, runs in order and stops at the first failure: `fix` (rewritten files are re-staged), `lint` with zero warnings, `typecheck`, `test:fast`. A failure rejects the commit. `pnpm install` installs the hook (`prepare` script), in worktrees too. An uncommitted tree can be red when a turn ends; CI runs every gate regardless (ADR-0057). |
 
 Claude Code caps consecutive stop-hook continuations (8 by default) and resets the count whenever the agent calls a tool. So an agent that is actively fixing errors keeps going, and one that is stuck stops instead of looping forever.
 
-**Script contract.** `package.json` MUST define these scripts from S0.1 onward. Hooks call the scripts, never tools directly, so tools can change without touching the hooks.
+**Script contract.** `package.json` MUST define these scripts from S0.1 onward. The pre-commit hook calls the scripts, never tools directly, so tools can change without touching the hooks.
 
 | Script | Does | Writes files |
 |---|---|---|
@@ -833,7 +836,7 @@ Each milestone ends with the verifier's QA report and an owner review of the pre
 
 ### M0: The gauntlet (constraints before code)
 
-- S0.1 Scaffold Astro (static), pnpm, strict TypeScript, Biome. Add the `fix`, `lint` and `typecheck` scripts from §6.7, which wake up the Stop hook. ADR-0001 (stack), ADR-0002 (gauntlet).
+- S0.1 Scaffold Astro (static), pnpm, strict TypeScript, Biome. Add the `fix`, `lint` and `typecheck` scripts from §6.7, which the pre-commit hook runs. ADR-0001 (stack), ADR-0002 (gauntlet).
 - S0.2 `gates/thresholds.json` and the G-TRACE script, which reads `docs/requirements.yml` (§0.6).
 - S0.3 Wire unit, property, known-answer, coverage and mutation testing around a small sample library (for example, bytes to and from hex) to prove the gates work. Add the `test:fast` script (§6.7).
 - S0.4 Playwright with `playwright-bdd`, axe, visual and no-JS checks on a hello-world page, with one feature file.
@@ -844,7 +847,7 @@ Each milestone ends with the verifier's QA report and an owner review of the pre
 - S0.9 Hosting and preview deploys per PR (D-5): a `wrangler.jsonc` serving `./dist` with no Worker script, the `_headers` file, and G-HEADERS. The production branch (`master`), preview builds and the `SITE_ENV=preview` build variable are dashboard settings. The owner connects the repo in the Cloudflare dashboard; agents never handle Cloudflare credentials.
 - S0.10 Agent harness guidance (§6.7): path-scoped rules in `.claude/rules/` (for example, `crypto.md` scoped to `src/lib/crypto/**` and `src/lib/chain/**` carrying the §4.4 formats; `testing.md` scoped to `tests/**` and `features/**`), the verifier subagent in `.claude/agents/verifier.md` running §6.6.
 
-**Exit criteria:** CI is green on hello world, every patch in `gates/selftest/` fails CI, the Stop hook blocks a deliberate type error and a deliberate lint error, and the owner has received the first gate report with a preview link, and the verifier's report is in `docs/qa/M0.md`.
+**Exit criteria:** CI is green on hello world, every patch in `gates/selftest/` fails CI, the pre-commit hook rejects a deliberate type error and a deliberate lint error, the Stop hook blocks a change to a locked file, and the owner has received the first gate report with a preview link, and the verifier's report is in `docs/qa/M0.md`.
 
 ### M1: Content skeleton
 
@@ -1000,7 +1003,7 @@ The repo's `CLAUDE.md` is the authoritative copy. It is owner-controlled and loc
 
 - which whitepaper sections to open for which task (§0.9), and the order of authority (§0.8);
 - how to work: one slice per branch, test first, ADRs for assumptions;
-- what the Stop hook checks before a turn can end (§6.7);
+- what the Stop hook checks before a turn can end and the pre-commit hook checks before a commit (§6.7);
 - the owner-controlled files and the lock-on-master rule (§2.4);
 - the "never" list from §2.4;
 - the project's commands.
@@ -1013,7 +1016,7 @@ A slice is done when:
 
 - [ ] Its feature files are tagged with R-IDs (or `@harness` for harness behavior) and approved by the owner.
 - [ ] Tests were written first. The red commit SHOULD be visible in the PR history.
-- [ ] The Stop hook passed at the end of the agent's final turn.
+- [ ] The final commit passed the pre-commit hook, and the Stop hook passed at the end of the agent's final turn.
 - [ ] `pnpm gauntlet` passes locally and CI is green.
 - [ ] No threshold changed, and the ratchet is level or improved.
 - [ ] The gate report and preview link are on the PR.
