@@ -3,6 +3,7 @@
 - Status: Proposed in the S0.8 PR. Accepted when the owner merges it.
 - Date: 2026-12-01
 - Slice: S0.8 (`m0/s0.8-selftest`)
+- Updated: 2026-12-05, measured times and the public repository (OD-7, OD-8, ADR-0059)
 
 ## Context
 
@@ -16,7 +17,7 @@ that changes `package.json` is installed, or how the weekly external-link report
 ## Decision
 
 1. **When: nightly, and on PRs labelled `gate-change` (OD-8, §6.1).** Only the owner applies
-   that label, so the cost (about 10 minutes in CI) falls only on PRs that change the rules. Every
+   that label, so the cost (about 15 to 31 minutes in CI; OD-8 in `docs/plan.md` has the runs) falls only on PRs that change the rules. Every
    other run reports G-SELF skipped, with how to run it: local runs, which have no PR, and PRs
    without the label, even ones that change `gates/` (every M0 slice does). Agents never run it
    locally unless the owner asks; `pnpm gauntlet:selftest` (`node gates/run.mjs --profile nightly
@@ -58,11 +59,14 @@ that changes `package.json` is installed, or how the weekly external-link report
 ## Consequences
 
 - Local gauntlets and unlabelled PRs pay nothing for G-SELF. A `gate-change` PR and the nightly
-  run pay about 10 minutes in CI: the control run plus each patch's gates.
+  run pay for the control run plus each patch's gates: 31.4 minutes on PR #28 (run 47414847131)
+  and 15.3 minutes on the last green nightly (run 46761437635). On a PR it runs in the `rest`
+  job, beside the other jobs (ADR-0059).
 - A gate weakened on an unlabelled PR (an agent's M0 slice, say) is caught the following night,
   not before merge. A `gate-change` PR is proven before merge.
 - A patch whose gate fails for a reason unrelated to the patch still counts as caught, as long as
   the control run passed. The control run rules out the commonest case: a gate that was already
   failing.
-- On a private repository on GitHub's free plan (OD-7), Actions minutes are limited, and the
-  nightly run uses some of them every night.
+- The repository is public (OD-7), so GitHub's standard runners cost nothing. If it went private
+  on the free plan, Actions minutes would be limited, and the nightly run would use some of them
+  every night.
