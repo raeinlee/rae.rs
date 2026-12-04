@@ -5,7 +5,10 @@
 // failure: each gate gets reports/gates/<id>.json and <id>.log, the run gets
 // reports/gauntlet.json, and the exit code is 1 only if a blocking gate failed.
 //
-//   node gates/run.mjs [--profile <name>] [--only <id,id,...>] [--jobs <n>]
+//   node gates/run.mjs [--profile <name>] [--only <id,id,...> | --except <id,id,...>] [--jobs <n>]
+//
+// --only runs exactly the named gates, whatever their profile. --except runs the profile's gates
+// but the named ones; CI splits the pr profile into jobs with the two (ADR-0059).
 //
 // Shared steps (gates/gauntlet/shared/<id>.json) produce what several gates check, such as the
 // built site. A step runs once per run, before the first gate that `needs` it, and every run runs
@@ -229,13 +232,18 @@ function checkRelations(manifests, shared) {
  * @param {Manifest[]} manifests
  * @param {string} profile
  * @param {string[] | undefined} only
+ * @param {string[] | undefined} except
  */
-function selectGates(manifests, profile, only) {
-  if (only === undefined) return manifests.filter((m) => m.profiles.includes(profile));
+function selectGates(manifests, profile, only, except) {
+  if (only !== undefined && except !== undefined) {
+    throw new GauntletError('--only and --except cannot be used together');
+  }
   const known = new Set(manifests.map((m) => m.id));
-  const unknown = only.filter((id) => !known.has(id));
+  const unknown = [...(only ?? []), ...(except ?? [])].filter((id) => !known.has(id));
   if (unknown.length > 0) throw new GauntletError(`unknown gate(s): ${unknown.join(', ')}`);
-  return manifests.filter((m) => only.includes(m.id));
+  if (only !== undefined) return manifests.filter((m) => only.includes(m.id));
+  const left = except ?? [];
+  return manifests.filter((m) => m.profiles.includes(profile) && !left.includes(m.id));
 }
 
 /**
@@ -570,12 +578,14 @@ function startReady(tasks, byKey, jobs, state, after) {
 }
 
 /**
+ * The run's summary, reports/gauntlet.json. gates/scripts/merge-reports.ts builds CI's from the
+ * summaries of its jobs.
  * @param {string} profile
- * @param {GateReport[]} reports
- * @param {SharedReport[]} shared
+ * @param {Pick<GateReport, 'id' | 'title' | 'blocking' | 'status' | 'reason' | 'durationMs'>[]} reports
+ * @param {Pick<SharedReport, 'id' | 'title' | 'status' | 'durationMs'>[]} shared
  * @param {{ wallMs: number, jobs: number }} timing
  */
-function summarize(profile, reports, shared, { wallMs, jobs }) {
+export function summarize(profile, reports, shared, { wallMs, jobs }) {
   /** @param {Status} s */
   const count = (s) => reports.filter((r) => r.status === s).length;
   const blockingFailure = reports.some((r) => r.blocking && r.status === 'fail');
@@ -615,7 +625,7 @@ function timingLine(summary) {
 }
 
 /** @param {Summary} summary */
-function textSummary(summary) {
+export function textSummary(summary) {
   const { profile, status, counts, gates, shared } = summary;
   if (gates.length === 0)
     return `\nGauntlet (${profile}): no gates in this profile, nothing ran.\n`;
@@ -628,7 +638,7 @@ function textSummary(summary) {
 }
 
 /** @param {Summary} summary */
-function markdownSummary(summary) {
+export function markdownSummary(summary) {
   const { profile, status, counts, gates } = summary;
   const rows = gates.map((g) => `| ${g.id} | ${g.title} | ${label(g)} |`);
   return [
@@ -764,7 +774,8 @@ function phases(gates, byKey, ctx) {
 }
 
 /**
- * Makes the report directories. A full run clears them first; --only replaces what it runs.
+ * Makes the report directories. A full run clears them first; --only and --except replace what
+ * they run.
  * @param {string} reportsDir
  * @param {boolean} full
  */
@@ -806,9 +817,15 @@ async function execute(gates, p, jobs, write) {
 }
 
 /**
+ * Whether the run is the whole profile, so the reports of earlier runs are cleared first.
+ * @param {{ only?: string[], except?: string[] }} options
+ */
+const isFullRun = ({ only, except }) => only === undefined && except === undefined;
+
+/**
  * Runs the gauntlet and reports whether every blocking gate passed or skipped.
  * @param {{ root: string, gatesDir?: string, reportsDir?: string, profile?: string, only?: string[],
- *   jobs?: number, platform?: string, env?: NodeJS.ProcessEnv, write?: (s: string) => void }} options
+ *   except?: string[], jobs?: number, platform?: string, env?: NodeJS.ProcessEnv, write?: (s: string) => void }} options
  * @returns {Promise<{ ok: boolean, reports: GateReport[] }>}
  */
 export async function runGauntlet(options) {
@@ -824,8 +841,8 @@ export async function runGauntlet(options) {
   const manifests = loadManifests(gatesDir);
   const steps = loadSharedSteps(join(gatesDir, 'shared'));
   checkRelations(manifests, steps);
-  const gates = selectGates(manifests, profile, options.only);
-  const dirs = reportDirs(reportsDir, options.only === undefined);
+  const gates = selectGates(manifests, profile, options.only, options.except);
+  const dirs = reportDirs(reportsDir, isFullRun(options));
   const ci = env.GITHUB_ACTIONS === 'true';
   const platform = options.platform ?? process.platform;
   const ctx = { root, ...dirs, profile, runId: randomUUID(), env, ci, platform };
@@ -837,23 +854,36 @@ export async function runGauntlet(options) {
   return { ok: summary.status === 'pass', reports };
 }
 
+/**
+ * A comma-separated list of gate ids from the command line.
+ * @param {string | undefined} value
+ * @param {string} flag
+ */
+function idList(value, flag) {
+  const ids = value?.split(',').map((s) => s.trim());
+  if (ids?.some((id) => id === '')) throw new GauntletError(`${flag} needs gate ids`);
+  return ids;
+}
+
 function parseCli() {
   try {
     const { values } = parseArgs({
       options: {
         profile: { type: 'string', default: 'pr' },
         only: { type: 'string' },
+        except: { type: 'string' },
         jobs: { type: 'string' },
       },
     });
-    const only = values.only?.split(',').map((s) => s.trim());
-    if (only?.some((id) => id === '')) throw new GauntletError('--only needs gate ids');
+    const only = idList(values.only, '--only');
+    const except = idList(values.except, '--except');
     if (values.jobs !== undefined && !/^[1-9][0-9]*$/.test(values.jobs)) {
       throw new GauntletError('--jobs needs a whole number of at least 1');
     }
     return {
       profile: values.profile,
       ...(only ? { only } : {}),
+      ...(except ? { except } : {}),
       ...(values.jobs ? { jobs: Number(values.jobs) } : {}),
     };
   } catch (err) {
