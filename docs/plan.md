@@ -453,8 +453,8 @@ Decisions and work deferred by the owner. Each names what reopens it.
 ## Design rules for M0
 
 1. **Slices only add files.** Owner-controlled files (§2.4: `gates/`, `.github/`, `CODEOWNERS`,
-   `CLAUDE.md`, `.claude/`, `docs/whitepaper.md`, `docs/requirements.yml`, `ledger/key.json` and
-   `features/`) lock once they are on `master`. No slice edits one that an earlier slice merged.
+   `CLAUDE.md`, `.claude/`, `docs/whitepaper.md`, `docs/requirements.yml`, `ledger/key.json`,
+   `features/` and `lefthook.yml`) lock once they are on `master`. No slice edits one that an earlier slice merged.
    Every shared structure is therefore designed for the final site when it is created. In
    particular, S0.1's CI workflow already supports everything later slices need.
 2. **One manifest per gate.** Each gate is declared by one file in `gates/gauntlet/` that holds

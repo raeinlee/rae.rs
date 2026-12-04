@@ -9,6 +9,7 @@
 /CODEOWNERS             @raeinlee
 /CLAUDE.md              @raeinlee
 /.claude/               @raeinlee
+/lefthook.yml           @raeinlee
 
 # The spec and the acceptance contract
 /docs/whitepaper.md     @raeinlee

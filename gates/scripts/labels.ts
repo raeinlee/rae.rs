@@ -22,6 +22,7 @@ export const OWNER_CONTROLLED = [
   'docs/requirements.yml',
   'ledger/key.json',
   'features/',
+  'lefthook.yml',
 ];
 
 const SPEC_CHANGE = [
@@ -41,6 +42,15 @@ const GATE_CHANGE = [
   'docs/adr/',
   'package.json',
   'pnpm-lock.yaml',
+  // The pre-commit hook, and what a harness change needs with it: install settings, the harness
+  // scenarios and their steps, and the spec text that describes the harness (ADR-0057).
+  'lefthook.yml',
+  'pnpm-workspace.yaml',
+  '.gitignore',
+  'features/harness/',
+  'tests/bdd/steps/stop-hook.steps.ts',
+  'docs/whitepaper.md',
+  'docs/plan.md',
 ];
 
 const matches = (patterns: string[], path: string) =>

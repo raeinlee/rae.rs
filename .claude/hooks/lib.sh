@@ -5,7 +5,7 @@
 # branch (M0 builds the gates this way), but once a file exists on the production branch
 # (master, see base_branch) it is locked:
 # changing or deleting it needs an owner-approved gate-change or spec-change PR.
-LOCKED_RE='^(gates/|\.github/|CODEOWNERS$|CLAUDE\.md$|\.claude/|docs/whitepaper\.md$|docs/requirements\.yml$|ledger/key\.json$|features/)'
+LOCKED_RE='^(gates/|\.github/|CODEOWNERS$|CLAUDE\.md$|\.claude/|docs/whitepaper\.md$|docs/requirements\.yml$|ledger/key\.json$|features/|lefthook\.yml$)'
 
 # Human-owned content (whitepaper §2.3). Agents may never create or edit these, on any
 # branch. The only exception is mock content under src/content/_mock/.
