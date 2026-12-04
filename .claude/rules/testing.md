@@ -56,12 +56,16 @@ stronger. This file summarizes the whitepaper and CLAUDE.md; where they differ, 
 | Unit and property tests | `tests/unit/`, `tests/property/` | G-UNIT, G-COV |
 | Known-answer vectors | `tests/kat/` | G-KAT |
 | Golden outputs | `tests/golden/` | G-GOLD |
-| Gherkin scenarios | `features/`, steps in `tests/bdd/steps/` | G-BDD, in Chromium, Firefox and WebKit |
+| Gherkin scenarios | `features/`, steps in `tests/bdd/steps/` | G-BDD, in Chromium, Firefox and WebKit; scenarios that open no browser in Chromium only (ADR-0059) |
 | Browser checks | `tests/e2e/` | G-NOJS, G-A11Y, G-VIS |
 | Gate script tests | `gates/tests/` | G-UNIT, G-COV |
 
 - Property tests take their run count from `gates/thresholds.json`; every property runs at least
   1,000 cases (G-UNIT).
-- Every scenario runs in every engine, so a step must not depend on one browser or on state left
-  by another scenario. Steps that need a repository or a build work in a temporary copy, never in
-  the real working tree.
+- Every scenario that opens a browser runs in every engine, so a step must not depend on one
+  browser or on state left by another scenario. Steps that need a repository or a build work in a
+  temporary copy, never in the real working tree.
+- Scenarios that open no browser run in Chromium only (ADR-0059): every `@harness` scenario, and
+  the build-only scenarios listed in `ONE_ENGINE_SCENARIOS` in `gates/scripts/playwright-gate.ts`.
+  Never make a listed scenario's steps load a page (the `visitor` or `page` fixture). Write a new
+  scenario for that, so it runs in all three engines.
