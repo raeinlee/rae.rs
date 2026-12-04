@@ -1,17 +1,17 @@
-// Steps for features/harness/stop-hook.feature and locked-renames.feature (whitepaper §6.7). Each scenario copies the
-// repository to a temporary folder, makes it a git repository with master and a branch, makes the
-// change the scenario names, and runs that copy's .claude/hooks/stop-gate.sh there, the way
-// Claude Code runs it before a turn ends. The real working tree is never touched.
+// Steps for features/harness/stop-hook.feature, locked-renames.feature and pre-commit-hook.feature
+// (whitepaper §6.7). Each scenario copies the repository to a temporary folder, makes it a git
+// repository with master and a branch, and makes the change the scenario names. It then runs that
+// copy's .claude/hooks/stop-gate.sh, the way Claude Code runs it before a turn ends, or commits in
+// the copy with its pre-commit hook installed (lefthook.yml). The real working tree is never touched.
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { cleanCopy, removeCopies } from '../../../gates/scripts/repro.ts';
 import { After, Given, Then, test, When } from './fixtures.ts';
 
-/** The hook runs fix, lint, typecheck and the fast tests: give it time on a busy machine. */
+/** The pre-commit hook runs fix, lint, typecheck and the fast tests: give it time on a busy machine. */
 const HOOK_TIMEOUT_MS = 240_000;
 
 /** A file the owner has locked: it is on master and owner-controlled (§2.4). */
@@ -20,28 +20,46 @@ const LOCKED_FILE = 'CLAUDE.md';
 /** The new source file each scenario adds. */
 const PROBE = 'src/lib/harness-probe.ts';
 
-/** Settings that could switch the hook's checks off or point it elsewhere. */
-const HARNESS_ENV = ['CLAUDE_HARNESS_UNLOCK', 'HARNESS_BASE_BRANCH', 'CLAUDE_PROJECT_DIR'];
+/** Settings that could switch the hooks' checks off or point them elsewhere. */
+const HARNESS_ENV = [
+  'CLAUDE_HARNESS_UNLOCK',
+  'HARNESS_BASE_BRANCH',
+  'CLAUDE_PROJECT_DIR',
+  'LEFTHOOK',
+  'LEFTHOOK_CONFIG',
+  'LEFTHOOK_EXCLUDE',
+  'LEFTHOOK_SKIP',
+];
 
 let copy = '';
 let hook: { status: number | null; stderr: string } = { status: null, stderr: '' };
+let commit: { status: number | null; output: string } = { status: null, output: '' };
+
+const GIT_IDENTITY = [
+  '-c',
+  'user.name=Harness test',
+  '-c',
+  'user.email=harness@example.invalid',
+  '-c',
+  'commit.gpgsign=false',
+];
 
 function git(args: string[]): void {
-  const identity = ['-c', 'user.name=Harness test', '-c', 'user.email=harness@example.invalid'];
-  execFileSync('git', [...identity, '-c', 'commit.gpgsign=false', ...args], {
-    cwd: copy,
-    stdio: 'ignore',
-  });
+  execFileSync('git', [...GIT_IDENTITY, ...args], { cwd: copy, stdio: 'ignore' });
 }
 
-/** Runs the copy's Stop hook with the input Claude Code gives it. `path` goes first on PATH. */
-function runHook(path?: string) {
-  const env: NodeJS.ProcessEnv = { ...process.env };
+/** The environment the hooks run in, without anything that could switch their checks off. */
+function hookEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env, NO_COLOR: '1' };
   for (const name of HARNESS_ENV) delete env[name];
-  if (path !== undefined) env.PATH = `${path}${delimiter}${env.PATH ?? ''}`;
+  return env;
+}
+
+/** Runs the copy's Stop hook with the input Claude Code gives it. */
+function runHook() {
   const out = spawnSync('bash', [join(copy, '.claude/hooks/stop-gate.sh')], {
     cwd: copy,
-    env,
+    env: hookEnv(),
     input: JSON.stringify({ hook_event_name: 'Stop', stop_hook_active: false, cwd: copy }),
     encoding: 'utf8',
     timeout: HOOK_TIMEOUT_MS,
@@ -105,28 +123,32 @@ Given('a new source file with no problems', () => {
   writeFileSync(join(copy, PROBE), 'export const answer = 42;\n');
 });
 
-Given('the hook has already let a turn end on this tree', () => {
-  const first = runHook();
-  expect(first.stderr).toBe('');
-  expect(first.status).toBe(0);
+Given('a new source file with a formatting problem that the safe fixes remove', () => {
+  writeFileSync(join(copy, PROBE), 'export const answer   =   42\n');
+});
+
+Given('the pre-commit hook is installed', () => {
+  // What `pnpm install` does through the "prepare" script.
+  execFileSync('pnpm', ['exec', 'lefthook', 'install'], {
+    cwd: copy,
+    env: hookEnv(),
+    stdio: 'ignore',
+  });
 });
 
 When('the agent tries to end its turn', () => {
   hook = runHook();
 });
 
-When('the agent tries to end its turn again, with every check made to fail', () => {
-  // pnpm and npm, the only ways the hook runs a check, now fail whatever they are asked to do.
-  const broken = mkdtempSync(join(tmpdir(), 'g-harness-bin-'));
-  for (const tool of ['pnpm', 'npm']) {
-    writeFileSync(join(broken, tool), '#!/bin/sh\necho "a check ran" >&2\nexit 1\n');
-    chmodSync(join(broken, tool), 0o755);
-  }
-  try {
-    hook = runHook(broken);
-  } finally {
-    removeCopies([broken]);
-  }
+When('the agent commits the new file', () => {
+  git(['add', PROBE]);
+  const out = spawnSync('git', [...GIT_IDENTITY, 'commit', '-m', 'agent change'], {
+    cwd: copy,
+    env: hookEnv(),
+    encoding: 'utf8',
+    timeout: HOOK_TIMEOUT_MS,
+  });
+  commit = { status: out.status, output: `${out.stdout}${out.stderr}` };
 });
 
 Then('the turn does not end', () => {
@@ -139,14 +161,33 @@ Then('the turn ends', () => {
   expect(hook.status).toBe(0);
 });
 
+Then('the commit is rejected', () => {
+  expect(commit.status).not.toBe(0);
+  // Nothing was committed: the branch is still where master left it.
+  execFileSync('git', ['diff', '--quiet', 'master', 'HEAD'], { cwd: copy, stdio: 'ignore' });
+});
+
+Then('the commit is made', () => {
+  expect(commit.output).not.toContain('failed');
+  expect(commit.status).toBe(0);
+});
+
 Then('the hook says the type check failed', () => {
-  expect(hook.stderr).toContain('run typecheck` (type check) failed');
-  expect(hook.stderr).toContain(PROBE);
+  expect(commit.output).toContain('typecheck');
+  expect(commit.output).toContain("Type 'string' is not assignable to type 'number'");
+  expect(commit.output).toContain('harness-probe.ts');
 });
 
 Then('the hook says the lint check failed', () => {
-  expect(hook.stderr).toContain('run lint` (lint and format check) failed');
-  expect(hook.stderr).toContain('noUnusedVariables');
+  expect(commit.output).toContain('noUnusedVariables');
+});
+
+Then('the committed file is the fixed one', () => {
+  const committed = execFileSync('git', ['show', `HEAD:${PROBE}`], { cwd: copy, encoding: 'utf8' });
+  expect(committed).toBe(readFileSync(join(copy, PROBE), 'utf8'));
+  expect(committed).toBe('export const answer = 42;\n');
+  // Nothing the fix wrote was left unstaged.
+  execFileSync('git', ['diff', '--quiet', '--', PROBE], { cwd: copy, stdio: 'ignore' });
 });
 
 Then('the hook names the locked file {string}', ({ $testInfo: _info }, locked: string) => {
