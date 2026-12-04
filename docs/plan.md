@@ -347,7 +347,7 @@ The owner approved OD-1 to OD-6 after the M0 plan audit, and whitepaper v0.6 ado
 | OD-4 | Security headers on the 404 page are a hard requirement. | If Cloudflare doesn't apply `_headers` to the 404 response, S0.9a stops and the owner decides. No ADR can waive it. |
 | OD-5 | Every string a visitor reads or hears comes from `site.yml`, accessible labels included (for example the fingerprint's `aria-label`). Golden tests render with the mock `site.yml`. | Mostly M1 to M5. In M0, the hello-world page, its 404 and the mock marker read from `src/content/_mock/site.yml`. |
 | OD-6 | A requirement's `milestone` is the milestone by whose close at least one scenario is tagged with it (ADR-0003). At each milestone, the verifier checks that parts delivered later get their own scenarios. | The verifier's instructions (S0.10) carry the check, and S0.11 runs it for M0. |
-| OD-7 | (2026-11-30) The repository stays private on GitHub's free plan, which offers no rulesets or branch protection for private repositories. Going public is in the Backlog. | Until then, nothing on GitHub enforces the `gauntlet` check, the force-push block or code-owner review, and a direct push to `master` could still add a merge commit. The owner merges only PRs with a green `gauntlet`; merge commits and squash merging are off in the repository settings, so PRs land by rebase only; the local hooks still guard edits. The "Branch protection" owner check becomes "labels set up and rebase-only merging". |
+| OD-7 | (2026-11-30) The repository stays private on GitHub's free plan, which offers no rulesets or branch protection for private repositories. **Since then the repository went public** (`gh repo view --json visibility`: `PUBLIC`, checked 2026-12-05), so GitHub can enforce rulesets, branch protection and CODEOWNERS, and its standard runners cost nothing (ADR-0059). | They are not on yet: on 2026-12-05 `master` had no ruleset and no branch protection. Until the owner turns them on (Owner actions), nothing on GitHub enforces the `gauntlet` check, the force-push block or code-owner review, and a direct push to `master` could still add a merge commit. The owner merges only PRs with a green `gauntlet`; merge commits and squash merging are off in the repository settings, so PRs land by rebase only; the local hooks still guard edits. Branch protection is an Owner action again, no longer waiting on OD-7. |
 | OD-8 | (2026-12-01) G-SELF runs nightly and on PRs labelled `gate-change`, as whitepaper §6.1 says, and not on other PRs, even ones that change `gates/`. Agents never run it locally unless the owner asks (`pnpm gauntlet:selftest`). | A full G-SELF costs about 7 minutes locally and 9 in CI. Only the owner applies `gate-change`, so only rule changes pay it before merge; an agent's slice is proven the next night. Each slice still proves its own patch once with an `--only` run. ADR-0017. |
 | OD-9 | (2026-12-01) Cloudflare previews are exempt from OD-4: on a preview, a 404 for a request that isn't a browser navigation may lack the security headers (QA F1, undocumented Cloudflare behavior with no setting to change it). Production is not exempt and is checked after every deploy. | S0.12 records the exemption in an ADR that replaces ADR-0025's claim, and adds a check of the deployed production site (owner `gate-change`). Every other preview check still applies. |
 | OD-10 | (2026-12-01) All four M0 QA failures are fixed in M0 (S0.12 to S0.15), and `/404` must never answer 200: no ADR accepting it. | M0 closes only when S0.12 to S0.15 are done. |
@@ -404,7 +404,7 @@ merges:
 
 | Owner check | After |
 |---|---|
-| The three labels are set up and only rebase merging is allowed, per `docs/ops/branch-protection.md` steps 2 and 4 (branch protection waits on OD-7) | S0.6b |
+| The three labels are set up and only rebase merging is allowed, per `docs/ops/branch-protection.md` steps 2 and 4 (branch protection waited on OD-7; now that the repository is public, it is an Owner action) | S0.6b |
 | The first scheduled nightly run is green | S0.8 |
 | A push to `master` deploys, and the production `workers.dev` address serves the hello-world page | S0.9a |
 | The owner has reviewed the preview together with `docs/qa/M0.md` (§8 intro) | S0.11 |
@@ -436,7 +436,8 @@ already starts at `["M0"]` and no requirement belongs to M0 (ADR-0003), so closi
 | When | Action |
 |---|---|
 | After S0.3a merges | Turn on `test:fast` in `stop-gate.sh` (§6.7: one line, already there, commented out). **Done** by the owner in `de87495` |
-| After S0.6b merges | Labels and merge settings, per `docs/ops/branch-protection.md` steps 2 and 4; steps 1 and 3 wait on OD-7 |
+| After S0.6b merges | Labels and merge settings, per `docs/ops/branch-protection.md` steps 2 and 4. **Done** (M0 close status) |
+| Now: the repository is public (OD-7) | Branch protection, per `docs/ops/branch-protection.md` steps 1, 3 and 5: choose who opens PRs, create the two rulesets for `master` (the `gauntlet` check required, linear history, no force pushes, code-owner review), and check that they work. Not done: on 2026-12-05 `master` had no ruleset and no branch protection |
 | During S0.9a | The Cloudflare dashboard steps listed in S0.9a |
 | At each milestone's close | Append it to `trace.enforcedMilestones` in a `gate-change` PR (ADR-0003) |
 | S7.2 | Set `mock.enforceOnRepo` to `true` in a `gate-change` PR (G-MOCK) |
@@ -447,7 +448,7 @@ Decisions and work deferred by the owner. Each names what reopens it.
 
 | Item | Context | Revisit when |
 |---|---|---|
-| Make the repository public, then set up branch protection (`docs/ops/branch-protection.md` steps 1 and 3) | OD-7. Before going public: switch commit email to GitHub's noreply address and decide whether to rewrite past author emails; check the tracked file under `.human/`; reword CLAUDE.md's "The owner does not read code" for job-market readers; add a README explaining the method. | The owner decides, at the latest before launch (M7) |
+| Tidy up after going public | OD-7. The repository is public (checked 2026-12-05); branch protection moved to Owner actions. Listed before going public and not confirmed since: switch commit email to GitHub's noreply address and decide whether to rewrite past author emails (the newest commits on `master` still use a personal address); check the tracked file under `.human/`; reword CLAUDE.md's "The owner does not read code" for job-market readers (unchanged on `master`); a README explaining the method (`README.md` exists; whether it explains the method is the owner's call). | The owner decides, at the latest before launch (M7) |
 | A lasting footer tagline ("Verifiable by design.") | `footer.mockMarker` shows only while a build uses mock content, so it disappears at launch (S7.3, `SITE_ENV=production`). The owner keeps it as the marker's wording until then (decided 2026-12-03). A tagline on every page after launch needs its own string in `site.yml`, written by the owner, and a slice that adds it to the page shell. That changes the look of every page, so it ships as a `snapshot-update` slice, like S1.3d. | The owner decides, at the latest before launch (S7.3) |
 
 ## Design rules for M0
