@@ -39,7 +39,7 @@ function readPost(file: string) {
 }
 
 /** Every published post the served site was built from. */
-function publishedPosts() {
+export function publishedPosts() {
   const source = collectionSource('posts', process.env, process.cwd());
   const dir = join(contentRootName(process.env), source === 'mock' ? '_mock/posts' : 'posts');
   return readdirSync(dir, { recursive: true, encoding: 'utf8' })
