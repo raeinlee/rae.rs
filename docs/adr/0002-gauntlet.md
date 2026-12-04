@@ -3,7 +3,7 @@
 - Status: Proposed in the S0.1 PR. Accepted when the owner merges it.
 - Date: 2026-11-28
 - Slice: S0.1 (`m0/s0.1-scaffold`)
-- Amended by: ADR-0014 (shared steps, gates side by side; §1 to §3), ADR-0015 (`platforms`)
+- Amended by: ADR-0014 (shared steps, gates side by side; §1 to §3), ADR-0015 (`platforms`), ADR-0059 (`--except`; §2)
 
 ## Context
 
