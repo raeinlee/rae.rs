@@ -1,4 +1,4 @@
-# ADR-0053: Pages taller than 32,767 px are compared in slices
+# ADR-0054: Pages taller than 32,767 px are compared in slices
 
 - Status: Proposed in this PR. Accepted when the owner merges it.
 - Date: 2026-12-04

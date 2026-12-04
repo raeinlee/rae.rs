@@ -10,7 +10,7 @@ const maxDiffPixelRatio = maxDiffRatio('.');
 // Firefox and WebKit refuse a screenshot taller than 32,767 px, and the 10,000-word mock post is
 // taller than that at 375 px on CI's fonts. A page that tall is compared in consecutive slices,
 // each with its own baseline (name-part1.png, …), so every pixel of it is still checked against
-// the same limit (ADR-0053). Every shorter page keeps its one full-page baseline.
+// the same limit (ADR-0054). Every shorter page keeps its one full-page baseline.
 const MAX_HEIGHT = 32_767;
 const SLICE = 16_000;
 
