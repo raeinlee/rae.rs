@@ -119,8 +119,9 @@ it.
 - Wall time is now the slowest job plus the merge (about half a minute), not the sum of G-LH and
   the browser chain. The PR records the times before and after.
 - **More billed minutes.** Each of the three jobs checks out, installs and builds the site on its
-  own, and the merge job starts a fourth runner: about 3 to 4 extra runner-minutes per run. On a
-  private repository on the free plan, they count against the monthly allowance.
+  own, and the merge job starts a fourth runner: about 3 to 4 extra runner-minutes per run. The
+  repository is public, where GitHub's standard runners cost nothing; if it went private, they
+  would count against the account's monthly allowance.
 - A job that fails no longer delays the others, and each job's log is shorter to read.
 - **Failures found in CI rather than locally.** A slice that breaks a browser gate or G-LH learns
   it from the PR's check, not from the local run, and pays for a CI round trip to fix it. Slices
