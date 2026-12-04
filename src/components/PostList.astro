@@ -1,0 +1,30 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter, not the template.
+// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
+// A list of posts, each with its title and day (R-CNT-02), as the posts list and the home page
+// show it. With no posts, the line site.yml gives for that instead (R-CNT-11).
+import type { CollectionEntry } from 'astro:content';
+import { isoDay } from '../lib/content/dates.ts';
+import { loadSite } from '../lib/content/site.ts';
+import '../styles/posts.css';
+
+interface Props {
+  posts: CollectionEntry<'posts'>[];
+}
+
+const { posts } = Astro.props;
+const { posts: copy } = loadSite();
+---
+
+{posts.length > 0 ? (
+  <ol class="post-list">
+    {posts.map((post) => (
+      <li>
+        <a href={`/posts/${post.id}/`} lang={post.data.lang} dir="auto">{post.data.title}</a>
+        <time class="meta" datetime={isoDay(post.data.date)}>{isoDay(post.data.date)}</time>
+      </li>
+    ))}
+  </ol>
+) : (
+  <p>{copy.empty}</p>
+)}

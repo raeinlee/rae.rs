@@ -37,7 +37,14 @@ export interface Copy {
     kinds: Record<LogKind, string>;
   };
   /** The posts list and each post page (R-CNT-02). */
-  posts: { listTitle: string; listHeading: string; dateLabel: string; tagsLabel: string };
+  posts: {
+    listTitle: string;
+    listHeading: string;
+    dateLabel: string;
+    tagsLabel: string;
+    /** The line shown where the posts would be when none is published (R-CNT-11). */
+    empty: string;
+  };
   /** The work list and work pages: titles, field labels, and the end of a running period. */
   work: {
     title: string;
@@ -50,6 +57,15 @@ export interface Copy {
     outcomes: string;
     links: string;
   };
+  /** The home page's section headings and the owner's contact links (ADR-0055). */
+  homeSections: {
+    postsHeading: string;
+    workHeading: string;
+    contactHeading: string;
+    contactLinks: { label: string; url: string }[];
+  };
+  /** The navigation on every page: its accessible name and each section's link (ADR-0055). */
+  nav: { label: string; posts: string; work: string; about: string };
 }
 
 export interface Site extends Copy {
@@ -57,7 +73,7 @@ export interface Site extends Copy {
   mock: boolean;
 }
 
-/** Every string the pages use, as dotted paths. */
+/** Every string the pages use, as dotted paths, and the lists of links in LINK_LISTS. */
 export const REQUIRED = [
   'lang',
   'description',
@@ -78,6 +94,7 @@ export const REQUIRED = [
   'posts.listHeading',
   'posts.dateLabel',
   'posts.tagsLabel',
+  'posts.empty',
   'work.title',
   'work.heading',
   'work.role',
@@ -87,7 +104,18 @@ export const REQUIRED = [
   'work.stack',
   'work.outcomes',
   'work.links',
+  'homeSections.postsHeading',
+  'homeSections.workHeading',
+  'homeSections.contactHeading',
+  'homeSections.contactLinks',
+  'nav.label',
+  'nav.posts',
+  'nav.work',
+  'nav.about',
 ];
+
+/** The paths in REQUIRED that hold a list of links, each with a label and an address. */
+export const LINK_LISTS = ['homeSections.contactLinks'];
 
 /** The groups of strings, by the first part of their path. A group falls back as a whole. */
 export const GROUPS = [...new Set(REQUIRED.map((path) => path.split('.')[0] as string))];
@@ -113,8 +141,13 @@ const valueAt = (data: unknown, path: string): unknown =>
 
 const isText = (value: unknown) => typeof value === 'string' && value.trim() !== '';
 
+const isLinkList = (value: unknown) =>
+  Array.isArray(value) &&
+  value.length > 0 &&
+  value.every((link) => isText(valueAt(link, 'label')) && isText(valueAt(link, 'url')));
+
 const missingStrings = (data: unknown, paths: string[]) =>
-  paths.filter((path) => !isText(valueAt(data, path)));
+  paths.filter((path) => !(LINK_LISTS.includes(path) ? isLinkList : isText)(valueAt(data, path)));
 
 const pathsOf = (groups: string[]) =>
   REQUIRED.filter((path) => groups.includes(path.split('.')[0] as string));

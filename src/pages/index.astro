@@ -1,14 +1,54 @@
 ---
 // biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter, not the template.
 // biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
-// The hello-world home page (M0). M1 replaces its content; the shell stays.
+// The home page (R-CNT-02): the intro, the latest 5 posts (Q3), the first 3 featured work entries
+// and the owner's contact links (ADR-0055). With no featured entries the work section is left out
+// (R-CNT-11). The hero arrives in M3; S2.8 turns the posts into the latest 5 blocks.
+import { getCollection } from 'astro:content';
 import Page from '../components/Page.astro';
+import PostList from '../components/PostList.astro';
+import WorkList from '../components/WorkList.astro';
+import { homeLists } from '../lib/content/home.ts';
 import { loadSite } from '../lib/content/site.ts';
 
-const { home } = loadSite();
+const { home, homeSections } = loadSite();
+const { latest, featured } = homeLists(await getCollection('posts'), await getCollection('work'));
 ---
 
 <Page title={home.title}>
   <h1>{home.heading}</h1>
   <p>{home.intro}</p>
+  <section aria-labelledby="latest">
+    <h2 id="latest">{homeSections.postsHeading}</h2>
+    <PostList posts={latest} />
+  </section>
+  {featured.length > 0 && (
+    <section aria-labelledby="featured">
+      <h2 id="featured">{homeSections.workHeading}</h2>
+      <WorkList entries={featured} level={3} />
+    </section>
+  )}
+  <section aria-labelledby="contact">
+    <h2 id="contact">{homeSections.contactHeading}</h2>
+    <ul class="contact">
+      {homeSections.contactLinks.map((link) => (
+        <li><a href={link.url}>{link.label}</a></li>
+      ))}
+    </ul>
+  </section>
 </Page>
+
+<style>
+  section {
+    margin-top: calc(var(--space) * 2);
+    padding-top: calc(var(--space) * 2);
+    border-top: 1px solid var(--rule);
+  }
+
+  .contact {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-mono);
+  }
+</style>

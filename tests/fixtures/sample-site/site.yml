@@ -34,6 +34,7 @@ posts:
   listHeading: "Sample site: the fictional keeper's tide notes"
   dateLabel: "Sample date"
   tagsLabel: "Sample tags"
+  empty: "Sample site: no tide notes yet."
 work:
   title: "Sample site — the keeper's work"
   heading: "Sample site: work at the fictional lighthouse"
@@ -44,3 +45,15 @@ work:
   stack: "Sample stack"
   outcomes: "Sample outcomes"
   links: "Sample links"
+homeSections:
+  postsHeading: "Sample site: the latest tide notes"
+  workHeading: "Sample site: featured lighthouse work"
+  contactHeading: "Sample site: reach the fictional keeper"
+  contactLinks:
+    - label: "Sample contact"
+      url: "https://example.com/sample-keeper"
+nav:
+  label: "Sample navigation"
+  posts: "sample notes"
+  work: "sample work"
+  about: "sample about"
