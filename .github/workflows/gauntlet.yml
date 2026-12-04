@@ -3,9 +3,10 @@
 # gates/gauntlet/, and install their own tools from their gate commands, so this file never
 # needs to change for them.
 #
-# The gates run in three jobs side by side (ADR-0059): G-LH alone, because it measures time; the
-# browser gates, which share Playwright's port; and every other gate of the pr profile, G-SELF
-# included, so a new gate lands there. Each job uploads its reports. The final job, `gauntlet`,
+# The gates run in jobs side by side (ADR-0059, ADR-0060): G-LH alone, because it measures time;
+# G-BDD alone, and the other browser gates together, since gates that share Playwright's port take
+# turns only within one runner; and every other gate of the pr profile, so a new gate lands there.
+# Each job uploads its reports. The final job, `gauntlet`,
 # is the one required check: it merges the reports into `gauntlet-reports`, which the gate report
 # and the ratchet read, fails a gate that no job or two jobs ran, and fails unless every job
 # succeeded.
@@ -42,8 +43,10 @@ jobs:
         include:
           - group: lighthouse
             select: --only G-LH
-          - group: browser
-            select: --only G-BDD,G-A11Y,G-VIS,G-NOJS
+          - group: bdd
+            select: --only G-BDD
+          - group: pages
+            select: --only G-A11Y,G-VIS,G-NOJS
           - group: rest
             select: --except G-LH,G-BDD,G-A11Y,G-VIS,G-NOJS
     env:

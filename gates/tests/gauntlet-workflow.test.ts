@@ -1,5 +1,5 @@
-// The gauntlet workflow (ADR-0059): three jobs side by side run every pr gate exactly once, and
-// one final job, named `gauntlet`, is the required check.
+// The gauntlet workflow (ADR-0059, ADR-0060): jobs side by side run every pr gate exactly once,
+// and one final job, named `gauntlet`, is the required check.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -50,11 +50,12 @@ describe('the gauntlet workflow', () => {
     expect(workflow.name).toBe('gauntlet');
   });
 
-  it('runs G-LH alone, the browser gates together, and everything else in a third job', () => {
+  it('runs G-LH alone, G-BDD alone, the page checks together, and everything else in a fourth job', () => {
     const byGroup = Object.fromEntries(groups.map((g) => [g.group, gatesOf(g.select).sort()]));
     expect(byGroup.lighthouse).toEqual(['G-LH']);
-    expect(byGroup.browser).toEqual(['G-A11Y', 'G-BDD', 'G-NOJS', 'G-VIS']);
-    expect(Object.keys(byGroup).sort()).toEqual(['browser', 'lighthouse', 'rest']);
+    expect(byGroup.bdd).toEqual(['G-BDD']);
+    expect(byGroup.pages).toEqual(['G-A11Y', 'G-NOJS', 'G-VIS']);
+    expect(Object.keys(byGroup).sort()).toEqual(['bdd', 'lighthouse', 'pages', 'rest']);
   });
 
   it('runs every pr gate in exactly one job, G-SELF included', () => {
