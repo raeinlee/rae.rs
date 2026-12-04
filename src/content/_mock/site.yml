@@ -35,6 +35,7 @@ posts:
   listHeading: "Blocks that were never really mined: 仮の記事の一覧"
   dateLabel: "Mock-mined on"
   tagsLabel: "Placeholder tags · 仮タグ"
+  empty: "No placeholder block has been mined yet: 仮の記事はまだありません."
 work:
   title: "Mock ledger — work blocks that were never mined, listed with a title long enough to wrap"
   heading: "Placeholder work: 仮の仕事, newest imaginary period first"
@@ -45,3 +46,19 @@ work:
   stack: "Mock stack Σ"
   outcomes: "Mock outcomes — none of them happened"
   links: "Mock links to example addresses"
+homeSections:
+  postsHeading: "Mock latest blocks — the five newest placeholders, 最新の仮ブロック"
+  workHeading: "Mock featured work, chosen by nobody: 注目の仮の仕事"
+  contactHeading: "Mock contact — addresses that lead nowhere"
+  contactLinks:
+    - label: "mock-mailbox@example.com, an inbox that has never received a block"
+      url: "mailto:mock-mailbox@example.com"
+    - label: "Placeholder profile · 仮のプロフィール"
+      url: "https://example.com/placeholder-profile"
+    - label: "Σ mock feed of imaginary hashes"
+      url: "https://example.org/mock-feed"
+nav:
+  label: "Mock navigation"
+  posts: "mock blocks"
+  work: "mock work · 仕事"
+  about: "about nobody"
