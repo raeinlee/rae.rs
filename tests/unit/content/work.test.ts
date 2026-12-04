@@ -23,15 +23,18 @@ describe('sortWork', () => {
     const running = entry('running', '2015-01');
     const earlier = entry('earlier', '2021-01', '2022-12');
     expect(ids(sortWork([earlier, ended, running]))).toEqual(['running', 'ended', 'earlier']);
+    expect(ids(sortWork([running, ended, earlier]))).toEqual(['running', 'ended', 'earlier']);
   });
 
   it('breaks a tie on the end with the latest start', () => {
     const long = entry('long', '2018-01', '2023-06');
     const short = entry('short', '2022-01', '2023-06');
     expect(ids(sortWork([long, short]))).toEqual(['short', 'long']);
+    expect(ids(sortWork([short, long]))).toEqual(['short', 'long']);
     const a = entry('a', '2018-01');
     const b = entry('b', '2019-01');
     expect(ids(sortWork([a, b]))).toEqual(['b', 'a']);
+    expect(ids(sortWork([b, a]))).toEqual(['b', 'a']);
   });
 
   it('breaks a tie on the whole period with the lowest order, then the id', () => {

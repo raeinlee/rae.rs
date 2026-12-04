@@ -11,7 +11,7 @@ export interface WorkOrderFields {
 /** A period with no end is still running, so it ends after every month that has been written. */
 const endOf = ({ period }: WorkOrderFields) => period.end ?? '9999-12';
 
-const later = (a: string, b: string) => (a === b ? 0 : a > b ? -1 : 1);
+const later = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0);
 
 /**
  * Featured entries first, then the newest period first: the latest end, an entry with no end
