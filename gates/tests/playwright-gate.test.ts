@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -11,6 +12,7 @@ import {
   ONE_ENGINE_SCENARIOS,
   oneEngineGrep,
   type PlaywrightReport,
+  parallelArgs,
   playwrightGate,
   reportProblems,
   runCli,
@@ -314,6 +316,7 @@ describe('playwrightGate, in process', () => {
         'node_modules/@playwright/test/cli.js',
         'test',
         '--project=bdd-chromium',
+        ...parallelArgs(),
         '--reporter=list,json',
       ],
       [
@@ -336,6 +339,7 @@ describe('playwrightGate, in process', () => {
             tags: ['@harness'],
           },
         ]),
+        ...parallelArgs(),
         '--reporter=list,json',
       ],
     ]);
@@ -381,6 +385,7 @@ describe('playwrightGate, in process', () => {
       'test',
       '--project=bdd-firefox',
       '--project=bdd-webkit',
+      ...parallelArgs(),
       '--reporter=list,json',
     ]);
     expect(s.result().value).toBe(
@@ -425,6 +430,7 @@ describe('playwrightGate, in process', () => {
       '--project=e2e-chromium',
       '--project=e2e-firefox',
       '--project=e2e-webkit',
+      ...parallelArgs(),
       '--reporter=list,json',
     ]);
     expect(s.result()).toEqual({
@@ -494,6 +500,12 @@ describe('oneEngineGrep', () => {
     for (const listed of ONE_ENGINE_SCENARIOS) {
       expect(scenarios).toContainEqual(expect.objectContaining(listed));
     }
+  });
+});
+
+describe('parallelArgs', () => {
+  it('runs one Playwright worker per CPU of this machine, with every test free to run on any worker', () => {
+    expect(parallelArgs()).toEqual([`--workers=${availableParallelism()}`, '--fully-parallel']);
   });
 });
 

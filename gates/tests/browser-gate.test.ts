@@ -15,7 +15,12 @@ import {
   screenshotName,
   VISUAL_SPEC,
 } from '../scripts/browser-gate.ts';
-import { BROWSERS_DIR, ENGINES, type PlaywrightReport } from '../scripts/playwright-gate.ts';
+import {
+  BROWSERS_DIR,
+  ENGINES,
+  type PlaywrightReport,
+  parallelArgs,
+} from '../scripts/playwright-gate.ts';
 import { type Files, gitRepo } from './git-repo.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
@@ -239,6 +244,7 @@ describe('browserGate, in process', () => {
           '--project=e2e-chromium',
           '--project=e2e-firefox',
           '--project=e2e-webkit',
+          ...parallelArgs(),
           '--reporter=list,json',
         ],
         env: {
@@ -280,6 +286,7 @@ describe('browserGate, in process', () => {
       '--project=e2e-firefox',
       '--project=e2e-webkit',
       '--update-snapshots=missing',
+      ...parallelArgs(),
       '--reporter=list,json',
     ]);
     expect(s.result()).toEqual({
