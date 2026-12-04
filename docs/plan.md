@@ -46,7 +46,7 @@ At M1's close the owner appends `"M1"` to `trace.enforcedMilestones` (Owner acti
 2. **Changed baselines and feature files never share a PR.** §6.3 limits a `snapshot-update` PR
    to code, snapshots and baselines, with no owner-controlled file, and `features/` is
    owner-controlled. So a slice that changes how an existing page looks ships its code and
-   baselines first (`snapshot-update`), and its scenarios in the next slice. Its red commit is a
+   baselines first (`snapshot-update`), and its scenarios in the next slice. Its failing-first test is a
    unit test. New pages add baselines, which needs no label (ADR-0007), so they ship with their
    scenarios as usual. See "Open questions for the owner", Q1.
 3. **Batch look changes.** Each existing page's look changes in as few slices as possible. That
@@ -491,7 +491,7 @@ on 2026-11-30.
   describes. Settings that define a gate live in `gates/` or are checked against it
   (ADR-0002 §7).
 - **Self-test, once per patch.** Write the gate's self-test patch, then the gate test (failing
-  tests before the code; keep the red commit), then the gate. Prove the patch once, in the main
+  tests before the code; show the failing run), then the gate. Prove the patch once, in the main
   checkout: apply it, run `node gates/run.mjs --only <gate>`, confirm the gate fails, and
   revert, in one command that reverts even if the run crashes:
 

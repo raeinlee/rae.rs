@@ -10,7 +10,7 @@
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
-- 0.8.2: `fix`, `lint`, `typecheck` and `test:fast` moved from the Stop hook to a git pre-commit hook (lefthook); the Stop hook keeps only the locked-file check, and its `.claude/.gate-pass` cache is gone. Agents MUST NOT bypass git hooks. `lefthook.yml` is owner-controlled, and a `gate-change` PR may also change the files a harness change needs (§2.4, §6.3, §6.7, ADR-0057).
+- 0.8.2: `fix`, `lint`, `typecheck` and `test:fast` moved from the Stop hook to a git pre-commit hook (lefthook); the Stop hook keeps only the locked-file check, and its `.claude/.gate-pass` cache is gone. Agents MUST NOT bypass git hooks. `lefthook.yml` is owner-controlled, and a `gate-change` PR may also change the files a harness change needs. Because the hook rejects a red commit, P3's evidence is the failing run in the PR, not a red commit (§2.1, §2.4, §6.3, §6.7, Appendix B, ADR-0057).
 - 0.8.1: Brought the spec in line with S1.5 (ADR-0039). Math renders as MathML only, with no KaTeX stylesheet or fonts (R-CNT-07, R-NFR-03). Math is on in every Markdown file: posts lose the `math` field, a literal dollar sign is written `\$`, and the build fails on inline math followed directly by a digit, which is almost always two prices read as a formula (R-CNT-01, R-CNT-07). The `@astrojs/markdown-remark` version was checked on 2026-12-03 (§0.7, §4.1). The math plugins run through `unified()` from `@astrojs/markdown-remark`, because Astro 7's default processor doesn't take remark or rehype plugins, and Shiki uses the css-variables theme, colored by the design tokens (§4.1). Code has three colors of its own, `--code-keyword`, `--code-string` and `--code-constant`, never green, so `--accent` stays reserved for live cryptographic state (§5.2).
 - 0.8: The whitepaper is stateless. It specifies the site and its process and never tracks progress, which lives only in `docs/plan.md`; other documents refer to it (§0.6, §0.8). Removed the Status row, the "until OD-7 is resolved" wording (now a standing rule for whenever GitHub can't enforce branch protection: §2.4, §6.3, §6.7), the note that `test:fast` was still to be enabled (§6.7), "seeded at genesis" (§6.7, Appendix A) and the removed `SETUP.md` (§6.3). Added the owner decisions previously recorded only in the plan and ADRs: the R-NFR-06 headers cover the not-found page, except on previews for requests that aren't browser navigations, and production is checked after every deploy (OD-4, OD-9, ADR-0026; R-NFR-06, G-HEADERS); no address serves the not-found page with status 200 (OD-10, ADR-0028; R-CNT-02).
 - 0.7.2: Until OD-7 is resolved, nothing on GitHub enforces branch protection or CODEOWNERS; the owner merges only PRs with a green `gauntlet` check (§2.4, §6.3, §6.7).
@@ -131,7 +131,7 @@ Robert C. Martin ("Uncle Bob") describes not reading the code his agents write. 
 |---|---|---|
 | P1 | Constraints before code | M0 builds the full gauntlet around an empty site. No feature work starts until every gate whose target exists runs and is proven to fail on bad input (G-SELF). G-CHAIN, G-MOCK and G-BENCH land with their targets, each with its self-test patch in the same slice. |
 | P2 | Behavior lives in Gherkin | Feature files are the contract and the owner's main review surface. |
-| P3 | Test first | Every behavior change starts with a failing test: unit, property or acceptance. PRs SHOULD keep the red commit in their history. |
+| P3 | Test first | Every behavior change starts with a failing test: unit, property or acceptance. The PR SHOULD show the new tests failing before the implementation (the failing run in its evidence). |
 | P4 | Tests must bite | Coverage shows code ran. Mutation testing shows tests notice when it's wrong. Both are gated. |
 | P5 | Ratchet | Thresholds only go up. CI fails if any threshold or measured score drops below `master`. |
 | P6 | Determinism | Same inputs give the same hashes, frames and build output, and that is tested. |
@@ -1015,7 +1015,7 @@ Changes to `CLAUDE.md` go through a `gate-change` PR, like any other part of the
 A slice is done when:
 
 - [ ] Its feature files are tagged with R-IDs (or `@harness` for harness behavior) and approved by the owner.
-- [ ] Tests were written first. The red commit SHOULD be visible in the PR history.
+- [ ] Tests were written first. The PR shows them failing before the implementation.
 - [ ] The final commit passed the pre-commit hook, and the Stop hook passed at the end of the agent's final turn.
 - [ ] `pnpm gauntlet` passes locally and CI is green.
 - [ ] No threshold changed, and the ratchet is level or improved.

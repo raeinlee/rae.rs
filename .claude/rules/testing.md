@@ -13,7 +13,8 @@ stronger. This file summarizes the whitepaper and CLAUDE.md; where they differ, 
 ## Test first
 
 - Write the failing test before the code: a unit or property test, a known-answer test, or a
-  Gherkin scenario. Commit it red and keep that commit in the PR's history (P3).
+  Gherkin scenario. Run it and see it fail before writing the code, and put the failing output
+  in the PR's Evidence (P3). The pre-commit hook rejects a red commit; never bypass it.
 - New behavior a visitor can see gets a scenario in `features/`, tagged with its `@R-…` IDs from
   `docs/requirements.yml`. Harness behavior is tagged `@harness`. Any other `@R-…` tag fails
   G-TRACE.
