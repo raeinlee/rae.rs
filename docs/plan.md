@@ -1230,6 +1230,19 @@ The fixtures ledger stays for tests after S7.2 (§4.2), so the S2.5 patch keeps 
   still has `math: boolean` and `src/content/_mock/posts/math-sampler.md` sets `math: true`. The
   whitepaper wins; S1.5c removes the flag.
 
+Resolved by whitepaper v0.8.3 (the `spec-change/after-faster-gauntlet` PR), as listed in PR #28's
+Spec conflicts:
+
+- §6.1's G-BDD row said every scenario runs in Chromium, WebKit and Firefox; scenarios that open
+  no browser run in Chromium only (ADR-0059).
+- §6.1's first line said `pnpm gauntlet` runs the gates "in the same order as CI"; CI runs three
+  jobs side by side.
+- Appendix B asked for `pnpm gauntlet` locally, against §6.7, CLAUDE.md and this plan's
+  `gauntlet:quick`.
+- OD-7 said the repository is private; it is public.
+- OD-8 gave G-SELF as about 7 minutes locally and 9 in CI; it now gives measured runs.
+- ADR-0002's "Amended by" line didn't name ADR-0059.
+
 Earlier conflicts: none open. Whitepaper v0.6 and `requirements.yml` (commit `f80c992`) resolved all 17 conflicts
 from the M0 plan audit. The v0.6 changelog summarizes them.
 
