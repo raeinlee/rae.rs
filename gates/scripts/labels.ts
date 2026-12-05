@@ -9,6 +9,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { BASELINES, refreshAllowed } from './baseline-refresh.ts';
 import { parseNameStatus, readPullRequest } from './snapshots.ts';
 
 /** Owner-controlled paths (CLAUDE.md, whitepaper §6.3). A trailing "/" means everything under it. */
@@ -142,10 +143,15 @@ export function labelGate(io: GateIo): number {
   if (labelled.length > 0) {
     const base = baseCommit(io.root, pr?.baseSha ?? null);
     const paths = base === null ? null : changedPaths(io.root, base);
+    // The one-time refresh of G-VIS's baselines (ADR-0066) is outside every label's scope.
+    const refresh = refreshAllowed(io.root, base, labels);
     problems =
       paths === null
         ? ['no base to compare with: neither the PR event nor a master branch gives one.']
-        : labelProblems(labels, paths);
+        : labelProblems(
+            labels,
+            paths.filter((p) => !(refresh && p.startsWith(BASELINES))),
+          );
   }
   const value = labelled.length === 0 ? 'no scoped label' : `labels ${labelled.join(', ')}`;
   const status = problems.length === 0 ? 'PASS' : 'FAIL';
