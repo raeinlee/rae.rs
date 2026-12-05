@@ -3,6 +3,10 @@
 # owner's approval. GitHub uses the last line that matches a path. Keep this the only CODEOWNERS
 # file: GitHub reads .github/CODEOWNERS first if one exists.
 
+# Every PR requests the owner's review. GitHub uses the last matching line, so the paths below
+# still name their owner, and the unowned _mock/ line still leaves mock content unowned.
+*                       @raeinlee
+
 # The gauntlet and the agent harness (§2.4)
 /gates/                 @raeinlee
 /.github/               @raeinlee
