@@ -17,6 +17,14 @@
 // neither the PR's event file nor the job summary, so they judge the patch alone and leave the
 // PR's page alone. Their output goes to reports/selftest/<patch>.log.
 //
+// CI splits G-SELF across jobs (ADR-0061) the way gates/run.mjs splits the gauntlet: with
+// SELFTEST_ONLY=<id,...> a job runs only the patches that name a listed gate; with
+// SELFTEST_EXCEPT=<id,...>, the catch-all, every patch that names none of them. The control run
+// covers exactly the gates the chosen patches name. Only a run without SELFTEST_ONLY checks the
+// patch list itself (every gate has a patch, every name is valid), so the catch-all does it once.
+// The result records the selection, which the merge of CI's reports checks (merge-reports.ts).
+// Without either variable G-SELF runs every patch, as nightly and `pnpm gauntlet:selftest` do.
+//
 // G-SELF runs on the nightly profile and on PRs labelled gate-change (OD-8, whitepaper §6.1). Every
 // other run reports it skipped: local runs, which have no PR, and PRs without the label, even ones
 // that change gates/. `pnpm gauntlet:selftest` runs it on demand.
@@ -59,6 +67,8 @@ const HIDDEN_ENV = [
   'GAUNTLET_RUN',
   'GATE_ID',
   'GATE_RESULT',
+  'SELFTEST_ONLY',
+  'SELFTEST_EXCEPT',
 ];
 
 export interface Patch {
@@ -109,6 +119,65 @@ function patchIssue(patch: Patch, known: Set<string>): string | null {
   const unknown = patch.gates.find((id) => !known.has(id));
   if (unknown === undefined) return null;
   return `${patch.file} names ${unknown}, which has no manifest in ${MANIFESTS_DIR}/.`;
+}
+
+/** Which patches a run proves: those naming a gate in `only`, or those naming none in `except`. */
+export type Selection = { only: string[] } | { except: string[] };
+
+const idList = (value: string | undefined): string[] =>
+  (value ?? '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter((id) => id !== '');
+
+/** The selection SELFTEST_ONLY or SELFTEST_EXCEPT asks for; null selection means every patch. */
+export function readSelection(env: NodeJS.ProcessEnv): {
+  selection: Selection | null;
+  problem: string | null;
+} {
+  const only = idList(env.SELFTEST_ONLY);
+  const except = idList(env.SELFTEST_EXCEPT);
+  if (only.length > 0 && except.length > 0)
+    return {
+      selection: null,
+      problem: 'SELFTEST_ONLY and SELFTEST_EXCEPT cannot be used together.',
+    };
+  if (only.length > 0) return { selection: { only }, problem: null };
+  if (except.length > 0) return { selection: { except }, problem: null };
+  return { selection: null, problem: null };
+}
+
+/** The patches a selection keeps. Together, `only` jobs and their `except` catch-all keep each once. */
+export function selectPatches(patches: Patch[], selection: Selection | null): Patch[] {
+  if (selection === null) return patches;
+  const listed = 'only' in selection ? selection.only : selection.except;
+  const names = (p: Patch) => p.gates.some((id) => listed.includes(id));
+  return patches.filter((p) => ('only' in selection ? names(p) : !names(p)));
+}
+
+/** How a selection reads in the log and in problems. */
+function selectionLabel(selection: Selection): string {
+  return 'only' in selection
+    ? `SELFTEST_ONLY=${selection.only.join(',')}`
+    : `SELFTEST_EXCEPT=${selection.except.join(',')}`;
+}
+
+/** What is wrong with a selection: a gate with no manifest, or `only` keeping no patch. */
+function selectionProblems(
+  selection: Selection | null,
+  known: Set<string>,
+  kept: Patch[],
+): string[] {
+  if (selection === null) return [];
+  const [name, listed] =
+    'only' in selection ? ['SELFTEST_ONLY', selection.only] : ['SELFTEST_EXCEPT', selection.except];
+  const unknown = listed
+    .filter((id) => !known.has(id))
+    .map((id) => `${name} names ${id}, which has no manifest in ${MANIFESTS_DIR}/.`);
+  if (unknown.length > 0) return unknown;
+  return 'only' in selection && kept.length === 0
+    ? [`${selectionLabel(selection)} selects no patch.`]
+    : [];
 }
 
 /** Why G-SELF does not run, or null when it does: nightly, or on a gate-change PR (OD-8). */
@@ -346,42 +415,69 @@ function patchFiles(root: string): string[] {
   return existsSync(dir) ? readdirSync(dir) : [];
 }
 
-/** Runs G-SELF. Returns the exit code: 0 pass, 1 fail. */
-export async function selftestGate(io: SelftestIo): Promise<number> {
-  const labels = readPullRequest(io.env.GITHUB_EVENT_PATH)?.labels ?? [];
-  const skipped = skipReason(io.env.GAUNTLET_PROFILE ?? 'pr', labels);
-  if (skipped !== null) {
-    io.write(`\nselftest: SKIP. ${skipped}\n`);
-    addToResult(io.resultFile, 'skipped', [], { skipped });
-    return 0;
-  }
-  const manifests = (loadManifests(join(io.root, MANIFESTS_DIR)) as Manifest[]).map((m) => ({
-    id: m.id,
-    ...(m.platforms ? { platforms: m.platforms } : {}),
-  }));
-  const plan = planProblems(manifests, patchFiles(io.root));
+/** Fails G-SELF before proving anything, for a selection that cannot run. */
+function refuse(io: SelftestIo, problems: string[], recorded: object): number {
+  io.write(`\nselftest: FAIL.\n${problems.map((p) => `  - ${p}\n`).join('')}`);
+  addToResult(io.resultFile, 'bad selection', problems, recorded);
+  return 1;
+}
+
+/** Clears the log folder and says what this run proves. Returns the log folder. */
+function startRun(io: SelftestIo, count: number, selection: Selection | null): string {
   const logDir = join(io.root, LOG_DIR);
   rmSync(logDir, { recursive: true, force: true });
   mkdirSync(logDir, { recursive: true });
   const dirty = gitOut(io.root, ['status', '--porcelain', '--', '.', ':!reports']);
   const head = gitOut(io.root, ['rev-parse', '--short', 'HEAD']).trim();
-  io.write(`\nselftest: proving ${plan.patches.length} patches against ${head}.\n`);
+  const which = selection === null ? '' : ` (${selectionLabel(selection)})`;
+  io.write(`\nselftest: proving ${count} patches${which} against ${head}.\n`);
   if (dirty.trim() !== '') io.write('  note: uncommitted changes are not part of the worktrees.\n');
+  return logDir;
+}
+
+/** Proves the selected patches, after the control run for the gates they name. */
+function proveSelected(io: SelftestIo, selection: Selection | null, recorded: object): number {
+  const manifests = (loadManifests(join(io.root, MANIFESTS_DIR)) as Manifest[]).map((m) => ({
+    id: m.id,
+    ...(m.platforms ? { platforms: m.platforms } : {}),
+  }));
+  const plan = planProblems(manifests, patchFiles(io.root));
+  const patches = selectPatches(plan.patches, selection);
+  const known = new Set(manifests.map((m) => m.id));
+  const chosen = selectionProblems(selection, known, patches);
+  if (chosen.length > 0) return refuse(io, chosen, recorded);
+  // The patch-list checks belong to the run that sees every patch no other job takes.
+  const listProblems = selection !== null && 'only' in selection ? [] : plan.problems;
   const ctx: Context = {
     io,
     manifests: new Map(manifests.map((m) => [m.id, m])),
     env: innerEnv(io.env),
     ci: io.env.GITHUB_ACTIONS === 'true',
-    logDir,
+    logDir: startRun(io, patches.length, selection),
   };
-  const { outcomes, problems } = proveAll(ctx, plan.patches);
-  const all = [...plan.problems, ...problems];
+  const { outcomes, problems } = proveAll(ctx, patches);
+  const all = [...listProblems, ...problems];
   const value = summary(outcomes);
   io.write(
     `\nselftest: ${all.length === 0 ? 'PASS' : 'FAIL'}. ${value}.\n${all.map((p) => `  - ${p}\n`).join('')}`,
   );
-  addToResult(io.resultFile, value, all, { patches: outcomes });
+  addToResult(io.resultFile, value, all, { patches: outcomes, ...recorded });
   return all.length === 0 ? 0 : 1;
+}
+
+/** Runs G-SELF. Returns the exit code: 0 pass, 1 fail. */
+export async function selftestGate(io: SelftestIo): Promise<number> {
+  const { selection, problem } = readSelection(io.env);
+  const recorded = selection === null ? {} : { selection };
+  if (problem !== null) return refuse(io, [problem], recorded);
+  const labels = readPullRequest(io.env.GITHUB_EVENT_PATH)?.labels ?? [];
+  const skipped = skipReason(io.env.GAUNTLET_PROFILE ?? 'pr', labels);
+  if (skipped !== null) {
+    io.write(`\nselftest: SKIP. ${skipped}\n`);
+    addToResult(io.resultFile, 'skipped', [], { skipped, ...recorded });
+    return 0;
+  }
+  return proveSelected(io, selection, recorded);
 }
 
 /** Installs a worktree's dependencies from the pnpm store, writing the lockfile if needed. */
