@@ -11,6 +11,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { refreshAllowed } from './baseline-refresh.ts';
 
 export const LABEL = 'snapshot-update';
 export type Kind = 'golden' | 'visual';
@@ -157,6 +158,12 @@ function gateValue(kind: Kind, changed: string[], problems: string[], labelled: 
   return labelled ? `${n} changed, not each with a reason` : `${n} changed without the label`;
 }
 
+/** The value of a run that uses the one-time refresh (ADR-0066); null for any other run. */
+function refreshValue(kind: Kind, refresh: boolean, changed: string[]): string | null {
+  if (!refresh || changed.length === 0) return null;
+  return `${count(kind, changed.length)} replaced in the one-time refresh (ADR-0066)`;
+}
+
 /** Adds this step's findings to the gate's result file, after any earlier step's. */
 function addToResult(file: string, value: string, problems: string[], snapshots: object): void {
   const earlier = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
@@ -169,6 +176,20 @@ function addToResult(file: string, value: string, problems: string[], snapshots:
   writeFileSync(file, JSON.stringify(result, null, 2));
 }
 
+/** The snapshots of one kind the PR changes, and what is wrong with them. */
+function review(kind: Kind, root: string, pr: PullRequest) {
+  const base = pr.baseSha ?? mergeBase(root);
+  const found = changedSince(kind, root, base);
+  // The one-time refresh of G-VIS's baselines needs neither the label nor reasons (ADR-0066).
+  const refresh = kind === 'visual' && refreshAllowed(root, base, pr.labels);
+  const changed = found ?? [];
+  const problems =
+    found === null
+      ? ['no base to compare with: neither the PR event nor a master branch gives one.']
+      : snapshotProblems(kind, refresh ? [] : changed, pr.labels, pr.body);
+  return { changed, problems, refresh };
+}
+
 /** Checks the changed snapshots of one kind. Returns the exit code: 0 pass, 1 fail, 2 usage. */
 export function snapshotGate(kind: string | undefined, io: SnapshotIo): number {
   if (kind !== 'golden' && kind !== 'visual') {
@@ -176,14 +197,10 @@ export function snapshotGate(kind: string | undefined, io: SnapshotIo): number {
     return 2;
   }
   const pr = readPullRequest(io.env.GITHUB_EVENT_PATH) ?? { labels: [], body: '', baseSha: null };
-  const found = changedSince(kind, io.root, pr.baseSha ?? mergeBase(io.root));
-  const changed = found ?? [];
+  const { changed, problems, refresh } = review(kind, io.root, pr);
   const labelled = pr.labels.includes(LABEL);
-  const problems =
-    found === null
-      ? ['no base to compare with: neither the PR event nor a master branch gives one.']
-      : snapshotProblems(kind, changed, pr.labels, pr.body);
-  const value = gateValue(kind, changed, problems, labelled);
+  const value =
+    refreshValue(kind, refresh, changed) ?? gateValue(kind, changed, problems, labelled);
   const lines = [`\nsnapshots (${kind}): ${problems.length === 0 ? 'PASS' : 'FAIL'}. ${value}.`];
   io.write(`${[...lines, ...problems.map((p) => `  - ${p}`)].join('\n')}\n`);
   if (io.resultFile) addToResult(io.resultFile, value, problems, { changed, labelled });
