@@ -4,11 +4,11 @@ its MPL-2.0 code (and axe-core's) ships to visitors. MPL-2.0 is allowed only in 
 tools (§6.1, v0.7.1). The page still builds.
 
 diff --git a/src/pages/index.astro b/src/pages/index.astro
-index 7c988fd..977da9b 100644
+index a789f9a..eeb819d 100644
 --- a/src/pages/index.astro
 +++ b/src/pages/index.astro
-@@ -18,6 +18,13 @@ const { latest, featured } = homeLists(await getCollection('posts'), await getCo
- <Page title={home.title}>
+@@ -19,6 +19,13 @@ const { latest, featured } = homeLists(await getCollection('posts'), await getCo
+ <Page title={home.title} description={description} jsonLd={personLd(meta.personName)}>
    <h1>{home.heading}</h1>
    <p>{home.intro}</p>
 +  <script>

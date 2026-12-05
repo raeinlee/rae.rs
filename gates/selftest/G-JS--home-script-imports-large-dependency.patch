@@ -4,11 +4,11 @@ script on the home page imports a large dependency, bls12-381 from @noble/curves
 26 kB gzipped). The home page's budget is 12 kB gzipped (R-NFR-02).
 
 diff --git a/src/pages/index.astro b/src/pages/index.astro
-index 7c988fd..eed5a4c 100644
+index a789f9a..49fc7a2 100644
 --- a/src/pages/index.astro
 +++ b/src/pages/index.astro
-@@ -18,6 +18,13 @@ const { latest, featured } = homeLists(await getCollection('posts'), await getCo
- <Page title={home.title}>
+@@ -19,6 +19,13 @@ const { latest, featured } = homeLists(await getCollection('posts'), await getCo
+ <Page title={home.title} description={description} jsonLd={personLd(meta.personName)}>
    <h1>{home.heading}</h1>
    <p>{home.intro}</p>
 +  <script>

@@ -3,14 +3,14 @@ Stand-in (docs/plan.md): the home page renders an empty main. The page still bui
 title and a footer, and passes every unit test.
 
 diff --git a/src/pages/index.astro b/src/pages/index.astro
-index 7c988fd..3b7b8c5 100644
+index a789f9a..4d929fe 100644
 --- a/src/pages/index.astro
 +++ b/src/pages/index.astro
-@@ -15,28 +15,7 @@ const { home, homeSections } = loadSite();
+@@ -16,28 +16,7 @@ const { home, homeSections, description, meta } = loadSite();
  const { latest, featured } = homeLists(await getCollection('posts'), await getCollection('work'));
  ---
  
--<Page title={home.title}>
+-<Page title={home.title} description={description} jsonLd={personLd(meta.personName)}>
 -  <h1>{home.heading}</h1>
 -  <p>{home.intro}</p>
 -  <section aria-labelledby="latest">
@@ -32,7 +32,7 @@ index 7c988fd..3b7b8c5 100644
 -    </ul>
 -  </section>
 -</Page>
-+<Page title={home.title} />
++<Page title={home.title} description={description} jsonLd={personLd(meta.personName)} />
  
  <style>
    section {
