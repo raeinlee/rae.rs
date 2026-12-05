@@ -57,3 +57,10 @@ nav:
   posts: "sample notes"
   work: "sample work"
   about: "sample about"
+
+meta:
+  postsDescription: "Sample site: every tide the fictional keeper recorded."
+  workDescription: "Sample site: the fictional keeper's work at the lighthouse."
+  aboutDescription: "Sample site: who the fictional lighthouse keeper is."
+  notFoundDescription: "Sample site: an address where no tide was recorded."
+  personName: "Sample site: the fictional keeper"

@@ -62,3 +62,9 @@ nav:
   posts: "mock blocks"
   work: "mock work · 仕事"
   about: "about nobody"
+meta:
+  postsDescription: "Mock description of a list of placeholder blocks that nobody mined: 仮のブロックの一覧 🧱"
+  workDescription: "Mock description of imaginary work, listed for search engines that will never index it."
+  aboutDescription: "Mock description of a placeholder person with zero talks and one Merkle-tree teapot."
+  notFoundDescription: "Mock description of an address where no block was ever mined: ブロックなし."
+  personName: "Placeholder Person · 仮の人物"
