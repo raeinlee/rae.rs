@@ -1,11 +1,13 @@
-// The gauntlet workflow (ADR-0059, ADR-0060): jobs side by side run every pr gate exactly once,
-// and one final job, named `gauntlet`, is the required check.
+// The gauntlet workflow (ADR-0059, ADR-0060, ADR-0061): jobs side by side run every pr gate
+// exactly once, but G-SELF, whose patches five jobs share; and one final job, named `gauntlet`,
+// is the required check.
 
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { loadManifests } from '../run.mjs';
+import { parsePatchName, readSelection, selectPatches } from '../scripts/selftest.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 /** A GitHub Actions expression, as the workflow writes it. */
@@ -17,12 +19,19 @@ interface Step {
   if?: string;
   uses?: string;
   with?: Record<string, unknown>;
+  env?: Record<string, string>;
+}
+interface Group {
+  group: string;
+  select: string;
+  selftest_only?: string;
+  selftest_except?: string;
 }
 interface Job {
   name?: string;
   needs?: string | string[];
   if?: string;
-  strategy?: { 'fail-fast'?: boolean; matrix?: { include?: { group: string; select: string }[] } };
+  strategy?: { 'fail-fast'?: boolean; matrix?: { include?: Group[] } };
   steps: Step[];
 }
 
@@ -44,25 +53,91 @@ function gatesOf(select: string): string[] {
 }
 
 const groups = workflow.jobs.gates?.strategy?.matrix?.include ?? [];
+const SELFTEST_JOBS = [
+  'selftest-bdd',
+  'selftest-lh',
+  'selftest-a11y',
+  'selftest-pages',
+  'selftest-rest',
+];
+const isSelftest = (g: Group) => SELFTEST_JOBS.includes(g.group);
+/** The patches a selftest job proves, as G-SELF reads them from the job's environment. */
+function selectionOf(g: Group) {
+  const read = readSelection({
+    SELFTEST_ONLY: g.selftest_only ?? '',
+    SELFTEST_EXCEPT: g.selftest_except ?? '',
+  });
+  expect(read.problem).toBeNull();
+  return read.selection;
+}
 
 describe('the gauntlet workflow', () => {
   it('keeps its name, which the gate report listens for', () => {
     expect(workflow.name).toBe('gauntlet');
   });
 
-  it('runs G-LH, G-BDD and G-SELF each alone, the page checks together, and everything else in a fifth job', () => {
+  it('runs G-LH and G-BDD each alone, the page checks together, everything else in a fourth job, and G-SELF in five', () => {
     const byGroup = Object.fromEntries(groups.map((g) => [g.group, gatesOf(g.select).sort()]));
     expect(byGroup.lighthouse).toEqual(['G-LH']);
     expect(byGroup.bdd).toEqual(['G-BDD']);
     expect(byGroup.pages).toEqual(['G-A11Y', 'G-NOJS', 'G-VIS']);
-    expect(byGroup.selftest).toEqual(['G-SELF']);
-    expect(Object.keys(byGroup).sort()).toEqual(['bdd', 'lighthouse', 'pages', 'rest', 'selftest']);
+    for (const name of SELFTEST_JOBS) expect(byGroup[name]).toEqual(['G-SELF']);
+    expect(Object.keys(byGroup).sort()).toEqual(
+      ['bdd', 'lighthouse', 'pages', 'rest', ...SELFTEST_JOBS].sort(),
+    );
   });
 
-  it('runs every pr gate in exactly one job, G-SELF included', () => {
-    const all = groups.flatMap((g) => gatesOf(g.select));
-    expect([...all].sort()).toEqual([...prGates].sort());
+  it('runs every pr gate but G-SELF in exactly one job, and G-SELF only in the selftest jobs', () => {
+    const others = groups.filter((g) => !SELFTEST_JOBS.includes(g.group));
+    const all = others.flatMap((g) => gatesOf(g.select));
+    expect([...all].sort()).toEqual(prGates.filter((id) => id !== 'G-SELF').sort());
     expect(prGates).toContain('G-SELF');
+    for (const g of groups) expect(g.select.startsWith('--only G-SELF')).toBe(isSelftest(g));
+  });
+
+  it('splits G-SELF by its patches: G-BDD, G-LH and G-A11Y alone, G-VIS with G-NOJS, and a catch-all', () => {
+    const chosen = Object.fromEntries(
+      groups.filter(isSelftest).map((g) => [g.group, selectionOf(g)]),
+    );
+    expect(chosen).toEqual({
+      'selftest-bdd': { only: ['G-BDD'] },
+      'selftest-lh': { only: ['G-LH'] },
+      'selftest-a11y': { only: ['G-A11Y'] },
+      'selftest-pages': { only: ['G-VIS', 'G-NOJS'] },
+      'selftest-rest': { except: ['G-BDD', 'G-LH', 'G-A11Y', 'G-VIS', 'G-NOJS'] },
+    });
+  });
+
+  it('proves every self-test patch in exactly one selftest job, so a new patch lands in the catch-all', () => {
+    const patches = readdirSync(join(ROOT, 'gates', 'selftest')).flatMap((f) => {
+      const p = parsePatchName(f);
+      return p ? [p] : [];
+    });
+    expect(patches.length).toBeGreaterThan(0);
+    const proven = groups
+      .filter(isSelftest)
+      .flatMap((g) => selectPatches(patches, selectionOf(g)).map((p) => p.file));
+    expect([...proven].sort()).toEqual(patches.map((p) => p.file).sort());
+    const newPatch = parsePatchName('G-HTML+G-UNIT--a-new-patch.patch');
+    const takers = groups
+      .filter(isSelftest)
+      .filter((g) => newPatch && selectPatches([newPatch], selectionOf(g)).length === 1);
+    expect(takers.map((g) => g.group)).toEqual(['selftest-rest']);
+  });
+
+  it('lets only the catch-all check the patch list: it is the one selftest job without SELFTEST_ONLY', () => {
+    const catchAll = groups.filter(isSelftest).filter((g) => {
+      const selection = selectionOf(g);
+      return selection === null || !('only' in selection);
+    });
+    expect(catchAll.map((g) => g.group)).toEqual(['selftest-rest']);
+    const env = (workflow.jobs.gates as Job).steps.find(
+      (s) => s.name === "Run this job's gates",
+    )?.env;
+    expect(env).toMatchObject({
+      SELFTEST_ONLY: expr('matrix.selftest_only'),
+      SELFTEST_EXCEPT: expr('matrix.selftest_except'),
+    });
   });
 
   it('has a quick local profile: every pr gate but G-LH, the browser gates and G-SELF, the rest job', () => {
@@ -81,11 +156,11 @@ describe('the gauntlet workflow', () => {
     expect(gates.steps.map((s) => s.run)).toContain(`node gates/run.mjs ${expr('matrix.select')}`);
   });
 
-  it('gives G-SELF the incremental state its G-MUT patches need, which only the rest job saves', () => {
+  it('gives the selftest catch-all the incremental state its G-MUT patch needs, which only the rest job saves', () => {
     const steps = (workflow.jobs.gates as Job).steps;
     const restore = steps.find((s) => s.name === 'Restore incremental state');
     const save = steps.find((s) => s.name === 'Save incremental state');
-    expect(restore?.if).toBe("matrix.group == 'rest' || matrix.group == 'selftest'");
+    expect(restore?.if).toBe("matrix.group == 'rest' || matrix.group == 'selftest-rest'");
     expect(save?.if).toBe("always() && matrix.group == 'rest'");
   });
 
