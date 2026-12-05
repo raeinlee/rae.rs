@@ -10,12 +10,13 @@ import PostList from '../components/PostList.astro';
 import WorkList from '../components/WorkList.astro';
 import { homeLists } from '../lib/content/home.ts';
 import { loadSite } from '../lib/content/site.ts';
+import { personLd } from '../lib/page/meta.ts';
 
-const { home, homeSections } = loadSite();
+const { home, homeSections, description, meta } = loadSite();
 const { latest, featured } = homeLists(await getCollection('posts'), await getCollection('work'));
 ---
 
-<Page title={home.title}>
+<Page title={home.title} description={description} jsonLd={personLd(meta.personName)}>
   <h1>{home.heading}</h1>
   <p>{home.intro}</p>
   <section aria-labelledby="latest">

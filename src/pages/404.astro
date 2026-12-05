@@ -6,10 +6,10 @@
 import Page from '../components/Page.astro';
 import { loadSite } from '../lib/content/site.ts';
 
-const { notFound } = loadSite();
+const { notFound, meta } = loadSite();
 ---
 
-<Page title={notFound.title}>
+<Page title={notFound.title} description={meta.notFoundDescription} canonical={false}>
   <h1>{notFound.heading}</h1>
   <p>{notFound.body}</p>
 </Page>

@@ -8,15 +8,16 @@ import { getCollection } from 'astro:content';
 import Page from '../components/Page.astro';
 import { timeline } from '../lib/content/log.ts';
 import { loadSite } from '../lib/content/site.ts';
+import { personLd } from '../lib/page/meta.ts';
 
-const { about } = loadSite();
+const { about, meta } = loadSite();
 const log = timeline(
   (await getCollection('log')).map((entry) => entry.data),
   about.kinds,
 );
 ---
 
-<Page title={about.title}>
+<Page title={about.title} description={meta.aboutDescription} jsonLd={personLd(meta.personName)}>
   <h1>{about.heading}</h1>
   <p>{about.bio}</p>
   {log.length > 0 && (

@@ -9,6 +9,7 @@ import Page from '../../components/Page.astro';
 import { isoDay } from '../../lib/content/dates.ts';
 import { publishedNewestFirst } from '../../lib/content/posts.ts';
 import { loadSite } from '../../lib/content/site.ts';
+import { blogPosting } from '../../lib/page/meta.ts';
 import '../../styles/posts.css';
 
 export async function getStaticPaths() {
@@ -21,10 +22,15 @@ export async function getStaticPaths() {
 const { post } = Astro.props;
 const { title, summary, date, tags, lang } = post.data;
 const { Content } = await render(post);
-const { posts: copy } = loadSite();
+const { posts: copy, meta } = loadSite();
 ---
 
-<Page title={title} description={summary}>
+<Page
+  title={title}
+  description={summary}
+  published={isoDay(date)}
+  jsonLd={blogPosting(post.data, Astro.url.pathname, meta.personName)}
+>
   <article>
     <h1 lang={lang} dir="auto">{title}</h1>
     <dl class="meta post-meta">
