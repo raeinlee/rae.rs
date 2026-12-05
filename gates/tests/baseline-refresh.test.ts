@@ -13,8 +13,16 @@ import { gitRepo } from './git-repo.ts';
 const OLD = `${BASELINES}index-light-375-e2e-chromium-linux.png`;
 const NEW = `${BASELINES}index-dark-375-e2e-chromium-linux.png`;
 
-/** A PR whose base holds one baseline, and ADR-0066 when `adrInBase`; the PR replaces it. */
-function pr(labels: string[], adrInBase: boolean, extra: Record<string, string> = {}) {
+/**
+ * A PR whose base holds one baseline, and ADR-0066 when `adrInBase`; the PR replaces the baseline
+ * and, unless `bringsAdr` is false, adds ADR-0066.
+ */
+function pr(
+  labels: string[],
+  adrInBase: boolean,
+  extra: Record<string, string> = {},
+  bringsAdr = true,
+) {
   const root = gitRepo({ [OLD]: 'old', ...(adrInBase ? { [REFRESH_ADR]: 'adr' } : {}) });
   const git = (...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
@@ -24,7 +32,8 @@ function pr(labels: string[], adrInBase: boolean, extra: Record<string, string> 
   git('commit', '-qm', 'base');
   const base = git('rev-parse', 'HEAD');
   rmSync(join(root, OLD));
-  for (const [path, text] of Object.entries({ [NEW]: 'new', [REFRESH_ADR]: 'adr', ...extra })) {
+  const adr = bringsAdr || adrInBase ? { [REFRESH_ADR]: 'adr' } : {};
+  for (const [path, text] of Object.entries({ [NEW]: 'new', ...adr, ...extra })) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   }
@@ -52,14 +61,15 @@ function pr(labels: string[], adrInBase: boolean, extra: Record<string, string> 
 }
 
 describe('refreshAllowed', () => {
-  it('allows the refresh only in a gate-change PR whose base lacks ADR-0066', () => {
+  it('allows the refresh only in the change that brings ADR-0066: its base lacks it, HEAD has it', () => {
     const before = pr(['gate-change'], false);
-    expect(refreshAllowed(before.root, before.base, ['gate-change'])).toBe(true);
-    expect(refreshAllowed(before.root, before.base, ['snapshot-update'])).toBe(false);
-    expect(refreshAllowed(before.root, null, ['gate-change'])).toBe(false);
-    expect(refreshAllowed(before.root, 'f'.repeat(40), ['gate-change'])).toBe(false);
+    expect(refreshAllowed(before.root, before.base)).toBe(true);
+    expect(refreshAllowed(before.root, null)).toBe(false);
+    expect(refreshAllowed(before.root, 'f'.repeat(40))).toBe(false);
     const after = pr(['gate-change'], true);
-    expect(refreshAllowed(after.root, after.base, ['gate-change'])).toBe(false);
+    expect(refreshAllowed(after.root, after.base)).toBe(false);
+    const other = pr(['gate-change'], false, {}, false);
+    expect(refreshAllowed(other.root, other.base)).toBe(false);
   });
 });
 
@@ -87,7 +97,12 @@ describe('the one-time refresh, in the label and snapshot rules', () => {
     expect(p.visual().code).toBe(1);
   });
 
-  it('never applies to a PR without the gate-change label', () => {
-    expect(pr([], false).visual().code).toBe(1);
+  it('applies in G-SELF runs too, which see no labels, so its control run of G-VIS passes', () => {
+    expect(pr([], false).visual().code).toBe(0);
+  });
+
+  it('never applies to a change that does not bring ADR-0066', () => {
+    expect(pr(['gate-change'], false, {}, false).visual().code).toBe(1);
+    expect(pr(['gate-change'], false, {}, false).labels().code).toBe(1);
   });
 });

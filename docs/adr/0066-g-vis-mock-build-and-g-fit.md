@@ -82,9 +82,12 @@ The baselines made from the owner's copy (c60b142, S1.3d) don't match the mock-o
 the stale G-VIS baselines and commits new ones from its own CI run's
 `reports/playwright/new-baselines/` artifact, as S1.3d did, and the owner reviews the images.
 `gates/scripts/baseline-refresh.ts` lets the label rule and the snapshot rule allow exactly
-that: in a PR labelled `gate-change`, changes under `tests/e2e/visual.spec.ts-snapshots/` need
-neither the `snapshot-update` label nor per-file reasons, **only while the PR's base commit
-doesn't contain this ADR**. Once this PR merges, no PR can use the exception again.
+that: in the change that brings this ADR (its base commit doesn't contain the ADR, and the
+checked-out commit does), changes under `tests/e2e/visual.spec.ts-snapshots/` need neither the
+`snapshot-update` label nor per-file reasons, and the label rule lets the `gate-change` PR make
+them. Once this PR merges, the base contains the ADR, so no PR can use the exception again. The
+rule doesn't ask for the label, because G-SELF's runs see no labels and its control run of G-VIS
+must pass with the new baselines.
 
 ### 4. Self-test patch for G-VIS
 

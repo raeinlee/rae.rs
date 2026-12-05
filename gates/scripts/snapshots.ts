@@ -181,7 +181,7 @@ function review(kind: Kind, root: string, pr: PullRequest) {
   const base = pr.baseSha ?? mergeBase(root);
   const found = changedSince(kind, root, base);
   // The one-time refresh of G-VIS's baselines needs neither the label nor reasons (ADR-0066).
-  const refresh = kind === 'visual' && refreshAllowed(root, base, pr.labels);
+  const refresh = kind === 'visual' && refreshAllowed(root, base);
   const changed = found ?? [];
   const problems =
     found === null
