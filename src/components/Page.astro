@@ -6,7 +6,8 @@
 // that has content (R-CNT-11, ADR-0055). Every string comes from site.yml (§2.3, OD-5). The
 // viewport allows pinch zoom (R-NFR-04). The footer marks mock copy (R-CNT-10). The fonts every
 // page needs first are preloaded from the site itself, so none swaps in later (R-NFR-03, ADR-0051).
-// The browser title is cut to 70 characters; the page's heading stays whole (ADR-0050).
+// The browser title is cut to 70 characters; the page's heading stays whole (ADR-0050). Every
+// page names the feed, so a feed reader given any page finds it (R-CNT-05, ADR-0062).
 import { getCollection } from 'astro:content';
 import { loadSite } from '../lib/content/site.ts';
 import { PRELOAD_FONTS } from '../lib/design/fonts.ts';
@@ -36,6 +37,7 @@ const sections = navSections(await getCollection('posts'), await getCollection('
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <title>{browserTitle(title)}</title>
+    <link rel="alternate" type="application/rss+xml" title={site.name} href="/rss.xml" />
     {PRELOAD_FONTS.map((href) => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />)}
   </head>
   <body>
