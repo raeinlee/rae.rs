@@ -1,4 +1,5 @@
-// CODEOWNERS covers whitepaper §6.3's list, and leaves src/content/_mock/ without an owner.
+// CODEOWNERS covers whitepaper §6.3's list, gives every other path to the owner through a
+// catch-all first line, and leaves src/content/_mock/ without an owner.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,6 +8,7 @@ import { OWNER_CONTROLLED } from '../scripts/labels.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const OWNER = '@raeinlee';
+const CATCH_ALL = '*';
 
 interface Rule {
   pattern: string;
@@ -25,6 +27,7 @@ const rules: Rule[] = readFileSync(join(ROOT, 'CODEOWNERS'), 'utf8')
 /** The owners GitHub gives a path: those of the last rule that matches it. */
 function ownersOf(path: string): string[] {
   const matching = rules.filter(({ pattern }) => {
+    if (pattern === CATCH_ALL) return true;
     const anchored = pattern.slice(1);
     return pattern.endsWith('/') ? path.startsWith(anchored) : path === anchored;
   });
@@ -35,8 +38,12 @@ function ownersOf(path: string): string[] {
 const OWNED = [...OWNER_CONTROLLED, 'src/content/', 'ledger/genesis.txt'];
 
 describe('CODEOWNERS', () => {
-  it('uses only anchored paths: "/dir/" for a folder, "/file" for a file', () => {
-    for (const { pattern } of rules) expect(pattern).toMatch(/^\/[^*?[\]!]+$/);
+  it('starts with the one catch-all "*", so every PR requests the owner\'s review', () => {
+    expect(rules[0]).toEqual({ pattern: CATCH_ALL, owners: [OWNER] });
+  });
+
+  it('uses only anchored paths after it: "/dir/" for a folder, "/file" for a file', () => {
+    for (const { pattern } of rules.slice(1)) expect(pattern).toMatch(/^\/[^*?[\]!]+$/);
   });
 
   it('names only the owner', () => {
@@ -63,8 +70,8 @@ describe('CODEOWNERS', () => {
     'docs/adr/0016-x.md',
     'ledger/chain.json',
     'package.json',
-  ])('leaves %s without an owner', (path) => {
-    expect(ownersOf(path)).toEqual([]);
+  ])('gives %s to the owner through the catch-all', (path) => {
+    expect(ownersOf(path)).toEqual([OWNER]);
   });
 
   it('is the only CODEOWNERS file GitHub would read', () => {
