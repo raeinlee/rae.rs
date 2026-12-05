@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.8.4 |
+| Version | 0.8.5 |
 | Date | 2026-12-05 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.8.5: A JSON-LD data block, `<script type="application/ld+json">`, is structured data, not client JS (ADR-0064). "Client JS" and "script" in requirements and scenarios mean script a browser runs; a data block is allowed on any page, isn't counted by G-JS, and must not contain a `<` that could close the element (§4.5). R-CNT-05's JSON-LD is written as such a block (§3.1).
 - 0.8.4: Brought the spec in line with the current CI layout (ADR-0060, ADR-0061). CI runs the gates in parallel jobs, with G-SELF's patches split across several of them, and one `gauntlet` check merges their reports; the workflow and its test own the list of jobs (§6.1). `pnpm gauntlet:quick` leaves out G-SELF as well as G-LH and the browser gates (§6.1, §6.7).
 - 0.8.3: Brought the spec in line with the faster gauntlet (ADR-0059). G-BDD runs every scenario that opens a browser in Chromium, WebKit and Firefox, and scenarios that open no browser (`@harness`, and the build-only scenarios ADR-0059 lists) in Chromium (§6.1). CI runs the gates in three jobs side by side with one `gauntlet` check, `pnpm gauntlet` still runs every gate locally, and agents run `pnpm gauntlet:quick` before a PR (§6.1, Appendix B). The repository is public, so the fallback for unenforced branch protection now reads "doesn't enforce" and covers rulesets not yet turned on (§6.3), and the owner, the only admin, may bypass branch protection while agents, without admin rights, may not (§6.3, OD-11).
 - 0.8.2: `fix`, `lint`, `typecheck` and `test:fast` moved from the Stop hook to a git pre-commit hook (lefthook); the Stop hook keeps only the locked-file check, and its `.claude/.gate-pass` cache is gone. Agents MUST NOT bypass git hooks. `lefthook.yml` is owner-controlled, and a `gate-change` PR may also change the files a harness change needs. Because the hook rejects a red commit, P3's evidence is the failing run in the PR, not a red commit (§2.1, §2.4, §6.3, §6.7, Appendix B, ADR-0057).
@@ -227,7 +228,7 @@ curl -s https://<domain>/posts/<slug>.md | sha256sum
 
 **R-CNT-04 Drafts.** Drafts never appear in routes, feeds, the sitemap, the ledger or the search index.
 
-**R-CNT-05 Feeds and metadata.** Full-content RSS, sitemap, canonical URLs, a unique title and description per page, Open Graph and Twitter cards, and JSON-LD (`BlogPosting`, `Person`).
+**R-CNT-05 Feeds and metadata.** Full-content RSS, sitemap, canonical URLs, a unique title and description per page, Open Graph and Twitter cards, and JSON-LD (`BlogPosting`, `Person`). JSON-LD is written as a data block, `<script type="application/ld+json">`, which is structured data, not client JS (§4.5).
 
 **R-CNT-06 OG images.** Each post gets a 1200×630 image generated at build time, showing its fingerprint, title and block height. The tool is chosen by ADR.
 
@@ -559,6 +560,8 @@ The domain-separation prefixes prevent second-preimage attacks. This rules out d
 ### 4.5 Client JS policy
 
 Islands exist only where R-CNT-02 lists them. Hero, globe and 404 load with `client:visible`. Verify and search load with `client:load`. Everything else is static HTML and CSS.
+
+"Client JS" and "script" in requirements and scenarios mean script a browser runs: classic or module scripts, inline or loaded. A JSON-LD data block, `<script type="application/ld+json">`, is structured data, not client JS. Browsers never run it and the CSP doesn't apply to it. It is allowed on any page, G-JS doesn't count it, and it MUST NOT contain a `<` that could close the element (ADR-0064).
 
 ---
 

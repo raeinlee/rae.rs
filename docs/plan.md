@@ -286,6 +286,9 @@ its ADR in the named slice.
 - **Feature:** `features/site/metadata.feature`: every page has a canonical URL and a title and
   description no other page shares; post pages carry `BlogPosting` and home carries `Person`, both
   parsing as JSON. The OG image arrives in S2.10.
+- **Depends on:** the `spec-change` PR for ADR-0064 (`spec-change/json-ld-is-not-client-js`): a
+  JSON-LD data block is not client JS, so S1.4b narrows the step "the page holds no script" to
+  ignore `application/ld+json` blocks. S1.4b merges after it.
 
 ### S1.6 Redaction
 
