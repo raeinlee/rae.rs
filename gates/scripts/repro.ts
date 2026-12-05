@@ -225,10 +225,18 @@ export function removeCopies(dirs: string[], remove: typeof rmSync = rmSync): vo
 
 const tail = (text: string) => text.trimEnd().split('\n').slice(-OUTPUT_LINES).join('\n');
 
-/** Runs `pnpm build` in a folder. Returns what went wrong, or null when it wrote dist/. */
-export function buildIn(dir: string, timeoutMs = BUILD_TIMEOUT_MS): string | null {
+/**
+ * Runs `pnpm build` in a folder, with `env` added to the environment. Returns what went wrong, or
+ * null when it wrote dist/.
+ */
+export function buildIn(
+  dir: string,
+  timeoutMs = BUILD_TIMEOUT_MS,
+  env: NodeJS.ProcessEnv = {},
+): string | null {
   const out = spawnSync('pnpm', ['build'], {
     cwd: dir,
+    env: { ...process.env, ...env },
     encoding: 'utf8',
     timeout: timeoutMs,
     stdio: ['ignore', 'pipe', 'pipe'],
