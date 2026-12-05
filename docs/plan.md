@@ -82,7 +82,8 @@ At M1's close the owner appends `"M1"` to `trace.enforcedMilestones` (Owner acti
 | S1.4a Feed, sitemap and robots | `m1/s1.4a-feeds` | G-BDD, G-LINK, G-HTML | done (PR #39) |
 | S1.4b Page metadata and JSON-LD | `m1/s1.4b-metadata` | G-BDD, G-LH | done (PR #41) |
 | S1.6 Redaction | `m1/s1.6-redaction` | G-REDACT, G-BDD | in review (PR #43) |
-| S1.7 Drafts and no-JS on every route | `m1/s1.7-drafts-nojs` | G-BDD, G-NOJS | planned |
+| G-VIS on a mock-only build, and G-FIT (`gate-change`) | `gate/g-vis-mock-build` | G-VIS, G-FIT (new), G-SELF | in review |
+| S1.7 Drafts and no-JS on every route | `m1/s1.7-drafts-nojs` | G-BDD, G-NOJS | planned, after the gate-change above is merged and master is green |
 | S1.8 Performance, JS and privacy scenarios | `m1/s1.8-nfr-scenarios` | G-BDD, G-LH, G-JS | planned |
 | S1.9 M1 QA run | `m1/s1.9-qa` | none | planned |
 
@@ -296,6 +297,16 @@ its ADR in the named slice.
 - **Adds:** nothing new if S1.3b and S1.4 already show the descriptor everywhere; otherwise the fix.
 - **Feature:** `features/content/redaction.feature` (§7 seed): the work pages, feed, sitemap and
   JSON-LD show the descriptor, and no file in `dist/` contains the redacted name.
+
+### Gate-change: G-VIS on a mock-only build, and G-FIT
+
+- **Why:** master's G-VIS failed on 194 of 204 screenshots after the owner edited `site.yml`
+  (84d7166, 9731428): its build showed the owner's copy, so every wording edit changed every
+  baseline. Every other gate passed.
+- **Adds:** G-VIS screenshots a build made from `src/content/_mock/` only; G-FIT (new) checks on
+  the real `dist/` that no page scrolls sideways and no text spills out of its box. One-time
+  refresh of G-VIS's baselines in the same PR (owner's choice). ADR-0066.
+- **Unblocks:** S1.7, which waits until this is merged and master is green.
 
 ### S1.7 Drafts and no-JS on every route
 
