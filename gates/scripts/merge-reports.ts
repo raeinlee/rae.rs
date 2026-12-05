@@ -11,6 +11,14 @@
 //
 // It checks what no single job can: every gate of the profile was reported by exactly one job.
 // A gate no job reported, a gate two jobs reported, and a gate outside the profile each fail.
+//
+// G-SELF is the exception (ADR-0061): several jobs each prove some of its patches, chosen with
+// SELFTEST_ONLY, and one catch-all, chosen with SELFTEST_EXCEPT, proves the rest. Their reports
+// become one G-SELF result, written to gates/G-SELF.json. It passes only if every job reported and
+// passed, and is skipped only if every job skipped. It fails when no job, or more than one, proved
+// a gate's patches; when no catch-all, or more than one, reported; and when a job reported no
+// selection beside the others. One G-SELF report with no selection, a run of every patch, is kept
+// as it is.
 // Exit codes: 0 every blocking gate passed or skipped, 1 otherwise, 2 bad arguments.
 
 import {
@@ -30,6 +38,8 @@ import { loadManifests, markdownSummary, summarize, textSummary } from '../run.m
 
 /** Each job's artifact name starts with this; the rest is the job's name. */
 export const ARTIFACT_PREFIX = 'gauntlet-reports-';
+/** The gate whose work CI splits across jobs, and merges here (ADR-0061). */
+const SPLIT_GATE = 'G-SELF';
 
 type Status = 'pass' | 'fail' | 'skip';
 
@@ -118,6 +128,156 @@ function mergeGate(
   };
 }
 
+interface SelftestResult {
+  value?: string;
+  problems?: string[];
+  patches?: { status: string }[];
+  selection?: { only?: string[]; except?: string[] };
+  skipped?: string;
+}
+
+interface Shard {
+  job: string;
+  g: GateEntry;
+  result: SelftestResult | null;
+}
+
+/** A merged gate entry, and the gate report to write for it when it is not one job's own. */
+interface Merged {
+  entry: GateEntry;
+  report: object | null;
+}
+
+function readGateResult(dir: string, id: string): SelftestResult | null {
+  try {
+    const report = JSON.parse(readFileSync(join(dir, 'gates', `${id}.json`), 'utf8'));
+    return typeof report.result === 'object' && report.result !== null ? report.result : null;
+  } catch {
+    return null;
+  }
+}
+
+/** What is wrong with how the selftest jobs split the patches: a gap, an overlap, a stray job. */
+function splitProblems(shards: Shard[]): string[] {
+  const problems: string[] = [];
+  const unselected = shards.filter((s) => !s.result?.selection).map((s) => s.job);
+  if (unselected.length > 0)
+    problems.push(
+      `${unselected.join(', ')} reported ${SPLIT_GATE} without a patch selection, beside other ${SPLIT_GATE} jobs`,
+    );
+  const catchAlls = shards.filter((s) => s.result?.selection?.except);
+  if (catchAlls.length === 0)
+    problems.push('no catch-all job (SELFTEST_EXCEPT) reported, so every other patch did not run');
+  if (catchAlls.length > 1)
+    problems.push(
+      `more than one catch-all job reported (${catchAlls.map((s) => s.job).join(', ')}): each patch runs in exactly one job`,
+    );
+  return [...problems, ...ownerProblems(shards, catchAlls[0])];
+}
+
+/** The jobs that proved each gate's patches with SELFTEST_ONLY. */
+function ownersOf(shards: Shard[]): Map<string, string[]> {
+  const owners = new Map<string, string[]>();
+  for (const s of shards)
+    for (const id of s.result?.selection?.only ?? [])
+      owners.set(id, [...(owners.get(id) ?? []), s.job]);
+  return owners;
+}
+
+/** Each gate SELFTEST_ONLY names belongs to one job, and every gate the catch-all leaves out to one. */
+function ownerProblems(shards: Shard[], catchAll: Shard | undefined): string[] {
+  const owners = ownersOf(shards);
+  const excepted = catchAll?.result?.selection?.except ?? [];
+  const gaps = excepted.filter((id) => !owners.has(id));
+  const gap =
+    gaps.length === 0
+      ? []
+      : [`no job proved the patches for ${gaps.join(', ')}, so they did not run`];
+  const each = [...owners].flatMap(([id, jobs]) => [
+    ...(jobs.length > 1
+      ? [
+          `more than one job proved the patches for ${id} (${jobs.join(', ')}): each patch runs in exactly one job`,
+        ]
+      : []),
+    ...(catchAll && !excepted.includes(id)
+      ? [`${jobs.join(', ')} proved the patches for ${id}, which ${catchAll.job} proved too`]
+      : []),
+  ]);
+  return [...gap, ...each];
+}
+
+/** "n of m patches caught (job a of b, ...)" over every job. */
+function caughtLine(shards: Shard[]): string {
+  const counts = shards.map((s) => {
+    const patches = s.result?.patches ?? [];
+    return {
+      job: s.job,
+      caught: patches.filter((p) => p.status === 'caught').length,
+      total: patches.length,
+    };
+  });
+  const sum = (key: 'caught' | 'total') => counts.reduce((n, c) => n + c[key], 0);
+  const each = counts.map((c) => `${c.job} ${c.caught} of ${c.total}`).join(', ');
+  return `${sum('caught')} of ${sum('total')} patches caught (${each})`;
+}
+
+/** Why the jobs' own verdicts fail the merged result: a failed job, or a skip in only some. */
+function verdictProblems(shards: Shard[]): string[] {
+  const named = (status: Status) => shards.filter((s) => s.g.status === status).map((s) => s.job);
+  const failed = named('fail');
+  const skipped = named('skip');
+  const some = skipped.length > 0 && skipped.length < shards.length;
+  return [
+    ...(failed.length > 0 ? [`failed: ${failed.join(', ')}`] : []),
+    ...(some ? [`skipped in only some jobs: ${skipped.join(', ')}`] : []),
+  ];
+}
+
+/** One G-SELF result from the reports of the jobs that split its patches. */
+function mergeSplit(
+  gate: { id: string; title: string; blocking: boolean },
+  shards: Shard[],
+): Merged {
+  const problems = [...splitProblems(shards), ...verdictProblems(shards)];
+  const detail = [caughtLine(shards), ...problems].join('; ');
+  const allSkipped = problems.length === 0 && shards.every((s) => s.g.status === 'skip');
+  const skipReason = allSkipped ? (shards[0]?.g.reason ?? null) : null;
+  const status: Status = problems.length > 0 ? 'fail' : allSkipped ? 'skip' : 'pass';
+  const entry: GateEntry = {
+    id: gate.id,
+    title: gate.title,
+    blocking: gate.blocking,
+    status,
+    reason: status === 'fail' ? detail : skipReason,
+    durationMs: Math.max(...shards.map((s) => s.g.durationMs)),
+  };
+  const result = {
+    value: allSkipped ? 'skipped' : detail,
+    problems: shards.flatMap((s) => (s.result?.problems ?? []).map((p) => `${s.job}: ${p}`)),
+    patches: shards.flatMap((s) => s.result?.patches ?? []),
+    jobs: shards.map((s) => ({ job: s.job, status: s.g.status, value: s.result?.value ?? null })),
+    ...(skipReason !== null ? { skipped: skipReason } : {}),
+  };
+  return { entry, report: { ...entry, steps: [], log: null, result } };
+}
+
+/** Merges G-SELF: one job's report as it is, or the reports of the jobs that split its patches. */
+function mergeSelftest(
+  gate: { id: string; title: string; blocking: boolean },
+  jobs: Job[],
+  missing: string,
+): Merged {
+  const shards = jobs.flatMap((j) =>
+    (j.summary?.gates ?? [])
+      .filter((g) => g.id === gate.id)
+      .map((g) => ({ job: j.name, g, result: readGateResult(j.dir, gate.id) })),
+  );
+  const [first] = shards;
+  if (shards.length === 0 || (shards.length === 1 && first && !first.result?.selection))
+    return { entry: mergeGate(gate, jobs, missing), report: null };
+  return mergeSplit(gate, shards);
+}
+
 /** Gates a job ran that are not in the profile. */
 function strays(jobs: Job[], known: Set<string>, profile: string): GateEntry[] {
   return jobs.flatMap((j) =>
@@ -156,10 +316,12 @@ export function mergeReports(io: MergeIo, profile = 'pr'): number {
   const unreadable = jobs.filter((j) => j.summary === null).map((j) => j.name);
   const missing = unreadable.map((n) => ` ${n} wrote no readable gauntlet.json.`).join('');
   const known = new Set(manifests.map((m) => m.id));
-  const gates = [
-    ...manifests.map((m) => mergeGate(m, jobs, missing)),
-    ...strays(jobs, known, profile),
-  ];
+  const merged = manifests.map((m) =>
+    m.id === SPLIT_GATE
+      ? { id: m.id, ...mergeSelftest(m, jobs, missing) }
+      : { id: m.id, entry: mergeGate(m, jobs, missing), report: null },
+  );
+  const gates = [...merged.map((m) => m.entry), ...strays(jobs, known, profile)];
   const shared = jobs.flatMap((j) =>
     (j.summary?.shared ?? []).map((s) => ({ ...s, id: `${j.name}/${s.id}` })),
   );
@@ -172,6 +334,12 @@ export function mergeReports(io: MergeIo, profile = 'pr'): number {
   }));
   const summary = { ...summarize(profile, gates, shared, { wallMs, jobs: parallel }), ciJobs };
   copyReports(jobs, io.out);
+  for (const m of merged)
+    if (m.report !== null)
+      writeFileSync(
+        join(io.out, 'gates', `${m.id}.json`),
+        `${JSON.stringify(m.report, null, 2)}\n`,
+      );
   writeFileSync(join(io.out, 'gauntlet.json'), `${JSON.stringify(summary, null, 2)}\n`);
   const seconds = (ms: number) => (ms / 1000).toFixed(1);
   const jobLines = ciJobs.map(

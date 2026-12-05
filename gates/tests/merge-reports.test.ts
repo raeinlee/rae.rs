@@ -1,18 +1,24 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ARTIFACT_PREFIX, mergeReports } from '../scripts/merge-reports.ts';
 
-type Entry = { id: string; status: string; reason?: string | null; durationMs?: number };
+type Entry = {
+  id: string;
+  status: string;
+  reason?: string | null;
+  durationMs?: number;
+  result?: Record<string, unknown>;
+};
 
 function manifest(id: string, order: number, profiles = ['pr']) {
   return { id, title: `Gate ${id}`, order, blocking: true, profiles, run: ['true'] };
 }
 
 /** A repo with three pr gates and a nightly one, and an empty folder of downloaded artifacts. */
-function setup() {
+function setup(extra: ReturnType<typeof manifest>[] = []) {
   const root = mkdtempSync(join(tmpdir(), 'merge-reports-'));
   const gatesDir = join(root, 'gates', 'gauntlet');
   mkdirSync(gatesDir, { recursive: true });
@@ -21,6 +27,7 @@ function setup() {
     manifest('G-B', 20),
     manifest('G-C', 30),
     manifest('G-N', 40, ['nightly']),
+    ...extra,
   ]) {
     writeFileSync(join(gatesDir, `${m.id}.json`), JSON.stringify(m));
   }
@@ -51,10 +58,10 @@ function job(input: string, name: string, gates: Entry[], wallMs = 1000) {
     durationMs: 100,
     ...g,
   }));
-  for (const g of full) {
+  for (const { result, ...g } of full) {
     writeFileSync(
       join(dir, 'gates', `${g.id}.json`),
-      JSON.stringify({ ...g, result: { value: g.id } }),
+      JSON.stringify({ ...g, result: result ?? { value: g.id } }),
     );
   }
   writeFileSync(join(dir, 'shared', 'build.log'), `built in ${name}\n`);
@@ -66,7 +73,7 @@ function job(input: string, name: string, gates: Entry[], wallMs = 1000) {
       counts: {},
       wallMs,
       jobs: 4,
-      gates: full,
+      gates: full.map(({ result: _, ...g }) => g),
       shared: [{ id: 'build', title: 'Build', status: 'pass', durationMs: 50 }],
     }),
   );
@@ -204,6 +211,192 @@ describe('mergeReports', () => {
     const md = readFileSync(file, 'utf8');
     expect(md).toContain('## Gauntlet (pr): PASS (3/3 passed)');
     expect(md).toContain('| all | pass |');
+  });
+});
+
+describe('mergeReports with G-SELF split across jobs (ADR-0061)', () => {
+  type Selection = { only: string[] } | { except: string[] };
+  /** A selftest job's report: its selection, and how many of its patches were caught. */
+  function selfJob(
+    input: string,
+    name: string,
+    selection: Selection | null,
+    [caught, total]: [number, number],
+    status = caught === total ? 'pass' : 'fail',
+  ) {
+    const patches = Array.from({ length: total }, (_, i) => ({
+      file: `${name}-${i}.patch`,
+      status: i < caught ? 'caught' : 'missed',
+    }));
+    const skipped = status === 'skip' ? { skipped: 'not a gate-change PR' } : {};
+    job(input, name, [
+      {
+        id: 'G-SELF',
+        status,
+        reason: status === 'skip' ? 'not a gate-change PR' : null,
+        result: {
+          value: `${caught} of ${total} patches caught`,
+          problems: patches.filter((p) => p.status !== 'caught').map((p) => `${p.file}: missed.`),
+          patches: status === 'skip' ? undefined : patches,
+          ...(selection ? { selection } : {}),
+          ...skipped,
+        },
+      },
+    ]);
+  }
+
+  /** Every other gate passed in one job; G-SELF's three jobs are left to each test. */
+  function sharded() {
+    const s = setup([manifest('G-SELF', 50)]);
+    job(s.input, 'rest', [
+      { id: 'G-A', status: 'pass' },
+      { id: 'G-B', status: 'pass' },
+      { id: 'G-C', status: 'pass' },
+    ]);
+    return s;
+  }
+  const allThree = (input: string, bc: [number, number] = [2, 2], status?: string) => {
+    selfJob(input, 'selftest-a', { only: ['G-A'] }, [1, 1], status);
+    selfJob(input, 'selftest-bc', { only: ['G-B', 'G-C'] }, bc, status);
+    selfJob(input, 'selftest-rest', { except: ['G-A', 'G-B', 'G-C'] }, [3, 3], status);
+  };
+  const self = (out: string) =>
+    (summaryOf(out).gates as Entry[]).find((g) => g.id === 'G-SELF') as Entry;
+  const selfReport = (out: string) =>
+    JSON.parse(readFileSync(join(out, 'gates', 'G-SELF.json'), 'utf8'));
+
+  it('passes when every job reported and passed, and counts the patches caught in all', () => {
+    const s = sharded();
+    allThree(s.input);
+    expect(mergeReports(s.io)).toBe(0);
+    expect(self(s.io.out)).toMatchObject({ status: 'pass', reason: null, blocking: true });
+    const report = selfReport(s.io.out);
+    expect(report.result.value).toBe(
+      '6 of 6 patches caught (selftest-a 1 of 1, selftest-bc 2 of 2, selftest-rest 3 of 3)',
+    );
+    expect(report.result.patches).toHaveLength(6);
+    expect(report.result.problems).toEqual([]);
+    expect(s.output()).toContain('Gauntlet (pr): PASS');
+  });
+
+  it('fails, naming the job, when one job failed', () => {
+    const s = sharded();
+    allThree(s.input, [1, 2]);
+    expect(mergeReports(s.io)).toBe(1);
+    const detail =
+      '5 of 6 patches caught (selftest-a 1 of 1, selftest-bc 1 of 2, selftest-rest 3 of 3); failed: selftest-bc';
+    expect(self(s.io.out)).toMatchObject({ status: 'fail', reason: detail });
+    const report = selfReport(s.io.out);
+    expect(report.result.value).toBe(detail);
+    expect(report.result.problems).toEqual(['selftest-bc: selftest-bc-1.patch: missed.']);
+  });
+
+  it('is skipped only when every job skipped', () => {
+    const s = sharded();
+    allThree(s.input, [0, 0], 'skip');
+    expect(mergeReports(s.io)).toBe(0);
+    expect(self(s.io.out)).toMatchObject({ status: 'skip', reason: 'not a gate-change PR' });
+    expect(selfReport(s.io.out).result.skipped).toBe('not a gate-change PR');
+
+    const mixed = sharded();
+    selfJob(mixed.input, 'selftest-a', { only: ['G-A'] }, [0, 0], 'skip');
+    selfJob(mixed.input, 'selftest-bc', { only: ['G-B', 'G-C'] }, [2, 2]);
+    selfJob(mixed.input, 'selftest-rest', { except: ['G-A', 'G-B', 'G-C'] }, [3, 3]);
+    expect(mergeReports(mixed.io)).toBe(1);
+    expect(self(mixed.io.out)).toMatchObject({
+      status: 'fail',
+      reason:
+        '5 of 5 patches caught (selftest-a 0 of 0, selftest-bc 2 of 2, selftest-rest 3 of 3); skipped in only some jobs: selftest-a',
+    });
+  });
+
+  it('fails when a job did not report, naming the gates whose patches did not run', () => {
+    const s = sharded();
+    selfJob(s.input, 'selftest-a', { only: ['G-A'] }, [1, 1]);
+    selfJob(s.input, 'selftest-rest', { except: ['G-A', 'G-B', 'G-C'] }, [3, 3]);
+    mkdirSync(join(s.input, `${ARTIFACT_PREFIX}selftest-bc`));
+    expect(mergeReports(s.io)).toBe(1);
+    expect(self(s.io.out).reason).toBe(
+      '4 of 4 patches caught (selftest-a 1 of 1, selftest-rest 3 of 3); no job proved the patches for G-B, G-C, so they did not run',
+    );
+    const noCatchAll = sharded();
+    selfJob(noCatchAll.input, 'selftest-a', { only: ['G-A'] }, [1, 1]);
+    selfJob(noCatchAll.input, 'selftest-bc', { only: ['G-B', 'G-C'] }, [2, 2]);
+    expect(mergeReports(noCatchAll.io)).toBe(1);
+    expect(self(noCatchAll.io.out).reason).toMatch(
+      /; no catch-all job \(SELFTEST_EXCEPT\) reported, so every other patch did not run$/,
+    );
+  });
+
+  it('fails when two jobs reported the same patches', () => {
+    const s = sharded();
+    allThree(s.input);
+    selfJob(s.input, 'selftest-a2', { only: ['G-A'] }, [1, 1]);
+    selfJob(s.input, 'selftest-rest2', { except: ['G-A', 'G-B', 'G-C'] }, [3, 3]);
+    expect(mergeReports(s.io)).toBe(1);
+    expect(self(s.io.out).reason).toBe(
+      '10 of 10 patches caught (selftest-a 1 of 1, selftest-a2 1 of 1, selftest-bc 2 of 2, selftest-rest 3 of 3, selftest-rest2 3 of 3); ' +
+        'more than one catch-all job reported (selftest-rest, selftest-rest2): each patch runs in exactly one job; ' +
+        'more than one job proved the patches for G-A (selftest-a, selftest-a2): each patch runs in exactly one job',
+    );
+  });
+
+  it('fails when a job proves patches the catch-all proves too, or reports no selection beside the others', () => {
+    const s = sharded();
+    selfJob(s.input, 'selftest-a', { only: ['G-A'] }, [1, 1]);
+    selfJob(s.input, 'selftest-bc', { only: ['G-B', 'G-C'] }, [2, 2]);
+    selfJob(s.input, 'selftest-rest', { except: ['G-A', 'G-B'] }, [3, 3]);
+    selfJob(s.input, 'selftest-full', null, [6, 6]);
+    expect(mergeReports(s.io)).toBe(1);
+    expect(self(s.io.out).reason).toMatch(
+      /; selftest-full reported G-SELF without a patch selection, beside other G-SELF jobs; selftest-bc proved the patches for G-C, which selftest-rest proved too$/,
+    );
+  });
+
+  it('counts a job whose G-SELF report is missing or has no result as one with no selection', () => {
+    const s = sharded();
+    allThree(s.input);
+    selfJob(s.input, 'selftest-lost', { only: ['G-A'] }, [1, 1]);
+    rmSync(join(s.input, `${ARTIFACT_PREFIX}selftest-lost`, 'gates', 'G-SELF.json'));
+    selfJob(s.input, 'selftest-bare', { only: ['G-A'] }, [1, 1]);
+    writeFileSync(join(s.input, `${ARTIFACT_PREFIX}selftest-bare`, 'gates', 'G-SELF.json'), '{}');
+    expect(mergeReports(s.io)).toBe(1);
+    expect(self(s.io.out).reason).toContain(
+      '(selftest-a 1 of 1, selftest-bare 0 of 0, selftest-bc 2 of 2, selftest-lost 0 of 0, selftest-rest 3 of 3); selftest-bare, selftest-lost reported G-SELF without a patch selection',
+    );
+    expect(selfReport(s.io.out).result.jobs).toContainEqual({
+      job: 'selftest-lost',
+      status: 'pass',
+      value: null,
+    });
+  });
+
+  it('skips with no reason when the skipped jobs gave none', () => {
+    const s = sharded();
+    allThree(s.input, [0, 0], 'skip');
+    for (const name of ['selftest-a', 'selftest-bc', 'selftest-rest']) {
+      const file = join(s.input, `${ARTIFACT_PREFIX}${name}`, 'gauntlet.json');
+      const summary = JSON.parse(readFileSync(file, 'utf8'));
+      summary.gates[0].reason = null;
+      writeFileSync(file, JSON.stringify(summary));
+    }
+    expect(mergeReports(s.io)).toBe(0);
+    expect(self(s.io.out)).toMatchObject({ status: 'skip', reason: null });
+    expect(selfReport(s.io.out).result.skipped).toBeUndefined();
+  });
+
+  it('keeps one report with no selection as it is, as when one job runs every patch', () => {
+    const s = sharded();
+    selfJob(s.input, 'selftest', null, [6, 6]);
+    expect(mergeReports(s.io)).toBe(0);
+    expect(self(s.io.out)).toMatchObject({ status: 'pass', reason: null });
+    expect(selfReport(s.io.out).result.value).toBe('6 of 6 patches caught');
+  });
+
+  it('fails G-SELF when no job reported it, as any other gate', () => {
+    const s = sharded();
+    expect(mergeReports(s.io)).toBe(1);
+    expect(self(s.io.out).reason).toBe('no CI job reported this gate, so it did not run.');
   });
 });
 
