@@ -144,7 +144,7 @@ export function labelGate(io: GateIo): number {
     const base = baseCommit(io.root, pr?.baseSha ?? null);
     const paths = base === null ? null : changedPaths(io.root, base);
     // The one-time refresh of G-VIS's baselines (ADR-0066) is outside every label's scope.
-    const refresh = refreshAllowed(io.root, base, labels);
+    const refresh = refreshAllowed(io.root, base);
     problems =
       paths === null
         ? ['no base to compare with: neither the PR event nor a master branch gives one.']
