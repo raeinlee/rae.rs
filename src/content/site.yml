@@ -1,5 +1,4 @@
-# Mock site copy (whitepaper §2.3, R-CNT-10). Placeholder text that exercises the layout; none of
-# it is the owner's writing. The owner's real copy goes in src/content/site.yml.
+# Some of these are still placeholders
 mock: false
 lang: en
 description: "A cryptographically verifiable personal website anchored in Bitcoin."
@@ -17,3 +16,54 @@ notFound:
 
 footer:
   mockMarker: "Verifiable by design."
+
+about:
+  title: "This is a title for the about section"
+  heading: "Heading for the about section"
+  bio: "Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+  logHeading: "Log Heading for the about section"
+  kinds:
+    talk: "talk"
+    release: "release"
+    publication: "publication"
+    award: "award"
+    oss: "open source"
+    milestone: "milestone"
+posts:
+  listTitle: "List title of the posts section"
+  listHeading: "List heading of the posts section"
+  dateLabel: "Data label"
+  tagsLabel: "Tags label"
+  empty: "No placeholder block has been mined yet: 仮の記事はまだありません."
+work:
+  title: "Title of the work section"
+  heading: "Heading of the work section"
+  role: "Role of the work section"
+  org: "Organisation label"
+  period: "Period"
+  ongoing: "Ongoing or not"
+  stack: "Stack"
+  outcomes: "Outcomes"
+  links: "Links"
+homeSections:
+  postsHeading: "Post heading of the posts section"
+  workHeading: "Work heading of the work section"
+  contactHeading: "Contact heading of the contact section"
+  contactLinks:
+    - label: "Email"
+      url: "mailto:contact@rae.rs"
+    - label: "Github"
+      url: "https://github.com/raeinlee"
+    - label: "third label of contact"
+      url: "https://example.com"
+nav:
+  label: "Navigation label of the nav section"
+  posts: "posts of the nav section"
+  work: "work of the nav section"
+  about: "about of the nav section"
+meta:
+  postsDescription: "Mock description of a list of placeholder blocks that nobody mined: 仮のブロックの一覧 🧱"
+  workDescription: "Mock description of imaginary work, listed for search engines that will never index it."
+  aboutDescription: "Mock description of a placeholder person with zero talks and one Merkle-tree teapot."
+  notFoundDescription: "Mock description of an address where no block was ever mined: ブロックなし."
+  personName: "Placeholder Person · 仮の人物"
