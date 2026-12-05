@@ -1,11 +1,11 @@
 ---
 # Mock work entry (whitepaper §2.3, R-CNT-01). Placeholder text that exercises the layout; none of
-# it is the owner's writing. Every org here is fictional.
+# it is the owner's writing. Every org here is fictional. The org has a right-to-left name and no
+# orgVisibility, so it is redacted by default (D-10, ADR-0065).
 mock: true
 title: "Tide tables, compiled"
 role: "Placeholder compiler engineer"
-org: "Brackwater Tidal Instruments Cooperative"
-orgVisibility: redacted
+org: "تعاونية أدوات المد والجزر"
 orgDescriptor: "Fictional maker of tidal instruments"
 period:
   start: "2021-12"
