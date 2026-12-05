@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.8.5 |
-| Date | 2026-12-05 |
+| Version | 0.9.0 |
+| Date | 2026-12-06 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.9.0: G-VIS screenshots a build made from mock content only, so the owner's words never change a baseline, and the repository's `dist/` is left to the other gates (§2.3, §6.1). A new gate, G-FIT, checks the real build without baselines: no page scrolls sideways and no text spills out of its box at 375 and 1280 px, in every engine (§6.1). It is a browser gate, so `pnpm gauntlet:quick` leaves it out (§6.7). The gate-change PR that brings this may replace G-VIS's baselines once (§6.3). ADR-0066.
 - 0.8.5: A JSON-LD data block, `<script type="application/ld+json">`, is structured data, not client JS (ADR-0064). "Client JS" and "script" in requirements and scenarios mean script a browser runs; a data block is allowed on any page, isn't counted by G-JS, and must not contain a `<` that could close the element (§4.5). R-CNT-05's JSON-LD is written as such a block (§3.1).
 - 0.8.4: Brought the spec in line with the current CI layout (ADR-0060, ADR-0061). CI runs the gates in parallel jobs, with G-SELF's patches split across several of them, and one `gauntlet` check merges their reports; the workflow and its test own the list of jobs (§6.1). `pnpm gauntlet:quick` leaves out G-SELF as well as G-LH and the browser gates (§6.1, §6.7).
 - 0.8.3: Brought the spec in line with the faster gauntlet (ADR-0059). G-BDD runs every scenario that opens a browser in Chromium, WebKit and Firefox, and scenarios that open no browser (`@harness`, and the build-only scenarios ADR-0059 lists) in Chromium (§6.1). CI runs the gates in three jobs side by side with one `gauntlet` check, `pnpm gauntlet` still runs every gate locally, and agents run `pnpm gauntlet:quick` before a PR (§6.1, Appendix B). The repository is public, so the fallback for unenforced branch protection now reads "doesn't enforce" and covers rulesets not yet turned on (§6.3), and the owner, the only admin, may bypass branch protection while agents, without admin rights, may not (§6.3, OD-11).
@@ -161,7 +162,7 @@ The gauntlet covers code. Content is different: **every word a visitor reads as 
 - Agents MUST NOT create, edit, rewrite, translate, summarize or "polish" real content, even for typos. They MAY point out problems in the PR description.
 - Agents MAY write **mock content**, but only under `src/content/_mock/`, and every mock file MUST be marked `mock: true`. Mock content should be creative, plausible placeholders that exercise the layout (long titles, CJK text, math, code blocks), never text that could pass as the owner's.
 - All site copy lives in one owner-written file, `src/content/site.yml`, with a mock twin at `src/content/_mock/site.yml`. Components read strings from it. This includes accessible labels, such as `aria-label`, and status words shown to visitors. Tests assert on structure, or read expected strings from the same file, never on hard-coded copy.
-- Dev and preview builds use mock content when real content is missing. Production builds MUST NOT contain any mock content (G-MOCK).
+- Dev and preview builds use mock content when real content is missing. Production builds MUST NOT contain any mock content (G-MOCK). G-VIS screenshots a build made from mock content only, so the owner's words never change a visual baseline (ADR-0066).
 - The edit hook blocks agents from `src/content/**` (except `_mock/`) and `ledger/genesis.txt` on every branch (§6.7). CI rejects agent-authored commits that touch real content (G-HUMAN).
 
 ### 2.4 Rules agents MUST NOT break
@@ -601,7 +602,8 @@ All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate
 | G-BDD | Acceptance | Playwright, `playwright-bdd` | 100% of scenarios pass against the built site. Every scenario that opens a browser passes in Chromium, WebKit and Firefox. Scenarios that open no browser (those tagged `@harness`, and the build-only scenarios ADR-0059 lists) pass in Chromium (ADR-0059). | PR |
 | G-TRACE | Traceability | script | Every R-ID whose milestone is in `trace.enforcedMilestones` has at least one scenario tag. No `@R-*` tag outside `requirements.yml`. Other tags, such as `@harness`, are allowed. | PR |
 | G-A11Y | Accessibility | `@axe-core/playwright` | 0 violations on every route, in light and dark, at 375 and 1280 px | PR |
-| G-VIS | Visual regression | Playwright screenshots | ≤ 0.1% pixel difference. ASCII is frozen at frame 0. | PR |
+| G-VIS | Visual regression | Playwright screenshots of a build made from mock content only (§2.3, ADR-0066) | ≤ 0.1% pixel difference. ASCII is frozen at frame 0. | PR |
+| G-FIT | Content fits its layout | Playwright | On every route of `dist/`, at 375 and 1280 px, in Chromium, WebKit and Firefox: the page never scrolls sideways, and no text spills out of its box, except inside a box that scrolls sideways on purpose (ADR-0066). No baselines. | PR |
 | G-LH | Lighthouse | `@lhci/cli` | R-NFR-01 on `/`, one post, `/work/`, `/chain/` and 404 | PR |
 | G-JS | JS budgets | `size-limit` | R-NFR-02 | PR |
 | G-HTML | HTML validity | `html-validate` | 0 errors in `dist/**/*.html` | PR |
@@ -628,7 +630,7 @@ All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate
 - `CODEOWNERS` requires owner approval for `gates/**`, `.github/**`, `CODEOWNERS`, `CLAUDE.md`, `.claude/**`, `docs/whitepaper.md`, `docs/requirements.yml`, `features/**`, `lefthook.yml`, `src/content/**` (except `_mock/`), `ledger/genesis.txt` and `ledger/key.json`.
 - Claude Code hooks enforce the lock-on-master rule during the session (§6.7), before CI runs.
 - Branch protection on `master`: the `gauntlet` check, which runs every gate and fails if any blocking gate fails, is required, no force pushes, linear history. Wherever GitHub doesn't enforce branch protection or CODEOWNERS (for example, a private repository on the free plan, or before the owner turns the rulesets on), the owner merges only PRs with a green `gauntlet` check, and the repository allows rebase merging only. The owner, the repository's only admin and only human, may bypass these rules; agents work through an account without admin rights, so the rules bind them (OD-11).
-- Label rules: `snapshot-update`, `spec-change` and `gate-change` PRs are each limited to their own kind of change. A `snapshot-update` PR changes snapshots and baselines and the code that causes them, but no owner-controlled file. A `spec-change` PR changes only `features/`, `docs/whitepaper.md`, `docs/requirements.yml`, `docs/plan.md` and `docs/adr/`. A `gate-change` PR changes only `gates/`, `.github/`, `CODEOWNERS`, `CLAUDE.md`, `.claude/`, `docs/adr/`, `package.json` and the lockfile, plus what a harness change needs with them: `lefthook.yml`, `pnpm-workspace.yaml`, `.gitignore`, `features/harness/`, the harness steps (`tests/bdd/steps/stop-hook.steps.ts`), `docs/whitepaper.md` and `docs/plan.md`. A PR carries at most one of these labels.
+- Label rules: `snapshot-update`, `spec-change` and `gate-change` PRs are each limited to their own kind of change. A `snapshot-update` PR changes snapshots and baselines and the code that causes them, but no owner-controlled file. A `spec-change` PR changes only `features/`, `docs/whitepaper.md`, `docs/requirements.yml`, `docs/plan.md` and `docs/adr/`. A `gate-change` PR changes only `gates/`, `.github/`, `CODEOWNERS`, `CLAUDE.md`, `.claude/`, `docs/adr/`, `package.json` and the lockfile, plus what a harness change needs with them: `lefthook.yml`, `pnpm-workspace.yaml`, `.gitignore`, `features/harness/`, the harness steps (`tests/bdd/steps/stop-hook.steps.ts`), `docs/whitepaper.md` and `docs/plan.md`. A PR carries at most one of these labels. Once only, the `gate-change` PR that brings ADR-0066 may also replace G-VIS's baselines (ADR-0066).
 
 ### 6.4 Gate self-tests (G-SELF)
 
@@ -706,7 +708,7 @@ Instructions in Markdown guide an agent, but Claude Code treats them as context,
 | `Stop` and `SubagentStop` | `stop-gate.sh` | The agent cannot end its turn after changing a locked file on the branch, committed or not (this also catches edits made through Bash). On failure, the error output becomes the agent's next instruction. |
 | git `pre-commit` (lefthook, `lefthook.yml`) | `pnpm fix`, `lint`, `typecheck`, `test:fast` | Every commit, by an agent or the owner, runs in order and stops at the first failure: `fix` (rewritten files are re-staged), `lint` with zero warnings, `typecheck`, `test:fast`. A failure rejects the commit. `pnpm install` installs the hook (`prepare` script), in worktrees too. An uncommitted tree can be red when a turn ends; CI runs every gate regardless (ADR-0057). |
 
-**Before a PR.** Agents run `pnpm gauntlet:quick`, the `quick` profile: every gate of the `pr` profile except G-LH, the browser gates (G-BDD, G-A11Y, G-VIS, G-NOJS) and G-SELF. CI runs every gate on the PR, and its `gauntlet` check decides (ADR-0059, ADR-0060).
+**Before a PR.** Agents run `pnpm gauntlet:quick`, the `quick` profile: every gate of the `pr` profile except G-LH, the browser gates (G-BDD, G-A11Y, G-VIS, G-FIT, G-NOJS) and G-SELF. CI runs every gate on the PR, and its `gauntlet` check decides (ADR-0059, ADR-0060).
 
 Claude Code caps consecutive stop-hook continuations (8 by default) and resets the count whenever the agent calls a tool. So an agent that is actively fixing errors keeps going, and one that is stuck stops instead of looping forever.
 
