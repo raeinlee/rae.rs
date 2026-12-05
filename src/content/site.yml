@@ -57,10 +57,10 @@ homeSections:
     - label: "third label of contact"
       url: "https://example.com"
 nav:
-  label: "Navigation label of the nav section"
-  posts: "posts of the nav section"
-  work: "work of the nav section"
-  about: "about of the nav section"
+  label: "Navigation"
+  posts: "blocks"
+  work: "work"
+  about: "about"
 meta:
   postsDescription: "Mock description of a list of placeholder blocks that nobody mined: 仮のブロックの一覧 🧱"
   workDescription: "Mock description of imaginary work, listed for search engines that will never index it."
