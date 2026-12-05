@@ -58,7 +58,7 @@ Two hooks guard your work (whitepaper §6.7):
 If either hook blocks you, fix the cause. Never weaken a rule, add a suppression without an ADR,
 or work around the hook. Only say a task is done after a commit has passed the pre-commit hook
 and you have run the tests relevant to your change. Before opening a PR, run `gauntlet:quick`: every gate
-but G-LH and the browser gates. CI runs every gate on the PR (ADR-0059).
+but G-LH, the browser gates and G-SELF. CI runs every gate on the PR (ADR-0059, ADR-0060).
 
 ### How to structure the final output
 
