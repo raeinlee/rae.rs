@@ -1,0 +1,13 @@
+{
+  "id": "G-FIT",
+  "title": "Content fits its layout",
+  "order": 135,
+  "blocking": true,
+  "profiles": ["pr"],
+  "needs": ["build"],
+  "uses": ["browser"],
+  "run": [
+    "pnpm exec node gates/scripts/playwright-gate.ts install",
+    "pnpm exec node gates/scripts/fit.ts"
+  ]
+}

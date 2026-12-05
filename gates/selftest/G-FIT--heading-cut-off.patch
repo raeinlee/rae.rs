@@ -1,0 +1,18 @@
+Self-test patch (whitepaper §6.4, ADR-0066). Must be caught by: G-FIT.
+Headings no longer wrap, and what does not fit is cut off. The page never scrolls sideways, so
+only the check that text stays inside its box notices the long headings at 375 px.
+
+diff --git a/src/components/Page.astro b/src/components/Page.astro
+index f8bd4f8..744344e 100644
+--- a/src/components/Page.astro
++++ b/src/components/Page.astro
+@@ -48,6 +48,9 @@ const sections = navSections(await getCollection('posts'), await getCollection('
+     <meta name="viewport" content="width=device-width, initial-scale=1" />
+     <meta name="color-scheme" content="light dark" />
+     <title>{browserTitle(title)}</title>
++    <style is:inline>
++      h1 { white-space: nowrap; overflow: hidden; }
++    </style>
+     {url && <link rel="canonical" href={url} />}
+     <link rel="alternate" type="application/rss+xml" title={site.name} href="/rss.xml" />
+     <meta property="og:type" content={published ? 'article' : 'website'} />

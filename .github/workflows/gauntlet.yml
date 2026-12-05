@@ -7,8 +7,8 @@
 # measures time; G-BDD alone, and the other browser gates together, since gates that share
 # Playwright's port take turns only within one runner; every other gate of the pr profile, so a new
 # gate lands there; and G-SELF in five jobs, which share its patches: those for G-BDD, G-LH and
-# G-A11Y each alone, G-VIS's and G-NOJS's together, and every other patch in selftest-rest, so a new
-# patch lands there. G-SELF runs only on gate-change PRs and otherwise reports itself skipped. Each
+# G-A11Y each alone, G-VIS's, G-NOJS's and G-FIT's together, and every other patch in
+# selftest-rest, so a new patch lands there. G-SELF runs only on gate-change PRs and otherwise reports itself skipped. Each
 # job uploads its reports. The final job, `gauntlet`,
 # is the one required check: it merges the reports into `gauntlet-reports`, which the gate report
 # and the ratchet read, fails a gate that no job or two jobs ran, and fails unless every job
@@ -49,9 +49,9 @@ jobs:
           - group: bdd
             select: --only G-BDD
           - group: pages
-            select: --only G-A11Y,G-VIS,G-NOJS
+            select: --only G-A11Y,G-VIS,G-NOJS,G-FIT
           - group: rest
-            select: --except G-LH,G-BDD,G-A11Y,G-VIS,G-NOJS,G-SELF
+            select: --except G-LH,G-BDD,G-A11Y,G-VIS,G-NOJS,G-FIT,G-SELF
           # G-SELF's patches, split by the gates they test (SELFTEST_ONLY / SELFTEST_EXCEPT).
           # The merge makes their five reports one G-SELF result.
           - group: selftest-bdd
@@ -65,10 +65,10 @@ jobs:
             selftest_only: G-A11Y
           - group: selftest-pages
             select: --only G-SELF
-            selftest_only: G-VIS,G-NOJS
+            selftest_only: G-VIS,G-NOJS,G-FIT
           - group: selftest-rest
             select: --only G-SELF
-            selftest_except: G-BDD,G-LH,G-A11Y,G-VIS,G-NOJS
+            selftest_except: G-BDD,G-LH,G-A11Y,G-VIS,G-NOJS,G-FIT
     env:
       ASTRO_TELEMETRY_DISABLED: '1'
     steps:
