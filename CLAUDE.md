@@ -36,6 +36,13 @@ behavior and evidence, not implementation.
   Only on your own PR branch, never on `master`. Keep separate what is separate on purpose: each step
   a brief asks for in its own commit, a test before its implementation, and unrelated changes
   that happen to touch the same file.
+- Co-author trailer: at commit time, read `git config --get owner.coauthor` and the commit
+  author (`git var GIT_AUTHOR_IDENT`). If the value is set and neither its name nor its email
+  matches the author's, end the commit with `Co-Authored-By: <that value>` in the same
+  trailer block as the other attribution lines
+  (`git commit --trailer "Co-Authored-By: $(git config --get owner.coauthor)"`).
+  Otherwise add no such trailer. Never write the value into files, PR text or chat.
+  Keep the trailer when folding commits (amend or soft reset).
 
 ## Engineering Principles
 
