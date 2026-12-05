@@ -1,0 +1,9 @@
+Self-test patch. Must be caught by: G-NOJS.
+Demo only (do not merge): a patch no gate can catch, to show one selftest job failing alone.
+
+diff --git a/docs/demo-noop.txt b/docs/demo-noop.txt
+new file mode 100644
+--- /dev/null
++++ b/docs/demo-noop.txt
+@@ -0,0 +1 @@
++This changes nothing a gate checks.
