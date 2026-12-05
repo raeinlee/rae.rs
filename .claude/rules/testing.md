@@ -57,7 +57,7 @@ stronger. This file summarizes the whitepaper and CLAUDE.md; where they differ, 
 | Known-answer vectors | `tests/kat/` | G-KAT |
 | Golden outputs | `tests/golden/` | G-GOLD |
 | Gherkin scenarios | `features/`, steps in `tests/bdd/steps/` | G-BDD, in Chromium, Firefox and WebKit; scenarios that open no browser in Chromium only (ADR-0059) |
-| Browser checks | `tests/e2e/` | G-NOJS, G-A11Y, G-VIS |
+| Browser checks | `tests/e2e/`; G-FIT's spec and config in `gates/e2e/` (owner-controlled, ADR-0066) | G-NOJS, G-A11Y, G-VIS, G-FIT |
 | Gate script tests | `gates/tests/` | G-UNIT, G-COV |
 
 - Property tests take their run count from `gates/thresholds.json`; every property runs at least
