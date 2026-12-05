@@ -581,7 +581,7 @@ Islands exist only where R-CNT-02 lists them. Hero, globe and 404 load with `cli
 
 ### 6.1 Gates
 
-All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate locally, in one run. CI runs the same gates in three jobs side by side, and one `gauntlet` check merges their reports. `pnpm gauntlet:quick` runs every gate but G-LH and the browser gates (§6.7, ADR-0059).
+All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate locally, in one run. CI runs the same gates in parallel jobs, with G-SELF's patches split across several of them, and one `gauntlet` check merges their reports (ADR-0059, ADR-0060, ADR-0061). `pnpm gauntlet:quick` runs every gate but G-LH and the browser gates (§6.7, ADR-0059).
 
 | ID | Gate | Tool | Pass condition | Runs |
 |---|---|---|---|---|
