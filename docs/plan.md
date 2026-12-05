@@ -80,8 +80,8 @@ At M1's close the owner appends `"M1"` to `trace.enforcedMilestones` (Owner acti
 | S1.3d Home and navigation (`snapshot-update`) | `m1/s1.3d-home-nav` | G-VIS, G-LINK | done (PR #24) |
 | S1.3e Home, navigation and empty-state scenarios | `m1/s1.3e-home-scenarios` | G-BDD | done (PR #25) |
 | S1.4a Feed, sitemap and robots | `m1/s1.4a-feeds` | G-BDD, G-LINK, G-HTML | done (PR #39) |
-| S1.4b Page metadata and JSON-LD | `m1/s1.4b-metadata` | G-BDD, G-LH | in review (PR #41) |
-| S1.6 Redaction | `m1/s1.6-redaction` | G-REDACT, G-BDD | planned |
+| S1.4b Page metadata and JSON-LD | `m1/s1.4b-metadata` | G-BDD, G-LH | done (PR #41) |
+| S1.6 Redaction | `m1/s1.6-redaction` | G-REDACT, G-BDD | in review (PR #43) |
 | S1.7 Drafts and no-JS on every route | `m1/s1.7-drafts-nojs` | G-BDD, G-NOJS | planned |
 | S1.8 Performance, JS and privacy scenarios | `m1/s1.8-nfr-scenarios` | G-BDD, G-LH, G-JS | planned |
 | S1.9 M1 QA run | `m1/s1.9-qa` | none | planned |
