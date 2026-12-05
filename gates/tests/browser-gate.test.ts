@@ -165,20 +165,26 @@ describe('axeProblems', () => {
 });
 
 describe('newBaselines', () => {
-  it('lists baseline images that exist but are not committed', () => {
+  it('lists baseline images in the mock build that the repository does not commit', () => {
     const root = gitRepo(
       { 'tests/e2e/visual.spec.ts-snapshots/old.png': 'x' },
-      {
-        'tests/e2e/visual.spec.ts-snapshots/new.png': 'x',
-        'tests/e2e/other.txt': 'x',
-      },
+      { 'tests/e2e/visual.spec.ts-snapshots/untracked.png': 'x' },
     );
-    expect(newBaselines(root)).toEqual(['tests/e2e/visual.spec.ts-snapshots/new.png']);
+    const copy = gitRepo({
+      'tests/e2e/visual.spec.ts-snapshots/old.png': 'x',
+      'tests/e2e/visual.spec.ts-snapshots/untracked.png': 'x',
+      'tests/e2e/visual.spec.ts-snapshots/new.png': 'x',
+      'tests/e2e/other.txt': 'x',
+    });
+    expect(newBaselines(root, copy)).toEqual([
+      'tests/e2e/visual.spec.ts-snapshots/new.png',
+      'tests/e2e/visual.spec.ts-snapshots/untracked.png',
+    ]);
   });
 });
 
 describe('browserGate, in process', () => {
-  type Call = { script: string; args: string[]; env: NodeJS.ProcessEnv };
+  type Call = { cwd: string; script: string; args: string[]; env: NodeJS.ProcessEnv };
   const titles = (root: string) => browserCases(join(root, 'dist')).map((c) => c.title);
   const everywhere = (root: string, attachments: object[] = [axe()]) =>
     ENGINES.flatMap((engine) =>
@@ -199,6 +205,8 @@ describe('browserGate, in process', () => {
     } = {},
   ) {
     const root = gitRepo({ 'gates/thresholds.json': THRESHOLDS, ...files });
+    // The mock-only build: one page more than dist/, so the gate must read its routes from it.
+    const mock = gitRepo({ ...files, 'dist/mock/index.html': '<html></html>' });
     const calls: Call[] = [];
     let output = '';
     const io = {
@@ -208,11 +216,15 @@ describe('browserGate, in process', () => {
       write: (text: string) => {
         output += text;
       },
-      run: (_root: string, script: string, args: string[], env: NodeJS.ProcessEnv) => {
-        calls.push({ script, args, env });
+      mockBuild: (from: string) => {
+        expect(from).toBe(root);
+        return mock;
+      },
+      run: (cwd: string, script: string, args: string[], env: NodeJS.ProcessEnv) => {
+        calls.push({ cwd, script, args, env });
         for (const [path, content] of Object.entries(options.writes ?? {})) {
-          mkdirSync(dirname(join(root, path)), { recursive: true });
-          writeFileSync(join(root, path), content);
+          mkdirSync(dirname(join(cwd, path)), { recursive: true });
+          writeFileSync(join(cwd, path), content);
         }
         const json = env.PLAYWRIGHT_JSON_OUTPUT_FILE;
         if (json && options.rows) {
@@ -223,7 +235,7 @@ describe('browserGate, in process', () => {
       },
     };
     const result = () => JSON.parse(readFileSync(join(root, 'result.json'), 'utf8'));
-    return { root, io, calls, output: () => output, result };
+    return { root, mock, io, calls, output: () => output, result };
   }
 
   it('exits 2 and prints the usage for an unknown command', () => {
@@ -237,6 +249,7 @@ describe('browserGate, in process', () => {
     expect(browserGate('a11y', s.io)).toBe(0);
     expect(s.calls).toEqual([
       {
+        cwd: s.root,
         script: 'node_modules/@playwright/test/cli.js',
         args: [
           'test',
@@ -277,8 +290,13 @@ describe('browserGate, in process', () => {
   });
 
   it('G-VIS: compares screenshots on Linux, writing only missing baselines', () => {
-    const s = setup(DIST, { rows: (root) => everywhere(root, []) });
+    const s = setup(DIST, { rows: () => everywhere(s.mock, []) });
     expect(browserGate('visual', s.io)).toBe(0);
+    expect(s.calls[0]?.cwd).toBe(s.mock);
+    expect(existsSync(s.mock)).toBe(false);
+    expect(s.calls[0]?.env.PLAYWRIGHT_JSON_OUTPUT_FILE).toBe(
+      join(s.root, 'reports', 'playwright', 'visual.json'),
+    );
     expect(s.calls[0]?.args).toEqual([
       'test',
       VISUAL_SPEC,
@@ -291,8 +309,8 @@ describe('browserGate, in process', () => {
     ]);
     expect(s.result()).toEqual({
       value:
-        '2 page(s), light and dark, 375 and 1280 px, in chromium, firefox, webkit match their baselines',
-      metrics: { pages: 2, screenshots: 24, newBaselines: 0 },
+        '3 page(s) of the mock-only build, light and dark, 375 and 1280 px, in chromium, firefox, webkit match their baselines',
+      metrics: { pages: 3, screenshots: 36, newBaselines: 0 },
       problems: [],
     });
   });
@@ -304,7 +322,7 @@ describe('browserGate, in process', () => {
       `${dir}/index-dark-375-e2e-webkit-linux.png`,
     ];
     const s = setup(DIST, {
-      rows: (root) => everywhere(root, []),
+      rows: () => everywhere(s.mock, []),
       writes: { [pngs[0] ?? '']: 'one', [pngs[1] ?? '']: 'two' },
     });
     expect(browserGate('visual', s.io)).toBe(1);
@@ -315,12 +333,13 @@ describe('browserGate, in process', () => {
     expect(s.result().metrics.newBaselines).toBe(2);
     expect(s.result().value).toMatch(/2 baseline\(s\) missing$/);
     expect(readFileSync(join(s.root, NEW_BASELINES_DIR, pngs[1] ?? ''), 'utf8')).toBe('two');
+    expect(readFileSync(join(s.root, pngs[0] ?? ''), 'utf8')).toBe('one');
   });
 
   it('G-VIS: says when screenshots do not match', () => {
     const s = setup(DIST, {
-      rows: (root) =>
-        everywhere(root, []).map(([t, p], i): [string, string, string, object[]] => [
+      rows: () =>
+        everywhere(s.mock, []).map(([t, p], i): [string, string, string, object[]] => [
           t,
           p,
           i === 0 ? 'unexpected' : 'expected',
@@ -339,6 +358,15 @@ describe('browserGate, in process', () => {
     expect(browserGate('a11y', s.io)).toBe(1);
     expect(s.output()).toMatch(/a11y: FAIL\. could not run\.\n {2}- dist\/ is missing/);
     expect(existsSync(join(s.root, 'result.json'))).toBe(false);
+  });
+
+  it('G-VIS: fails, with the reason, when the mock-only build fails', () => {
+    const s = setup(DIST);
+    s.io.mockBuild = () => {
+      throw new Error('The mock-only build failed (exit code 1)');
+    };
+    expect(browserGate('visual', s.io)).toBe(1);
+    expect(s.result().problems).toEqual(['The mock-only build failed (exit code 1)']);
   });
 
   it('fails when Playwright writes no report', () => {
