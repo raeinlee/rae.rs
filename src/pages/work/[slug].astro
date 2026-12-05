@@ -8,6 +8,7 @@ import Page from '../../components/Page.astro';
 import Period from '../../components/Period.astro';
 import { loadSite } from '../../lib/content/site.ts';
 import { shownOrg } from '../../lib/content/work.ts';
+import { workDescription } from '../../lib/page/meta.ts';
 
 export async function getStaticPaths() {
   const entries = await getCollection('work');
@@ -20,7 +21,7 @@ const { work } = loadSite();
 const { Content } = await render(entry);
 ---
 
-<Page title={data.title}>
+<Page title={data.title} description={workDescription(data)}>
   <article>
     <h1>{data.title}</h1>
     <dl>

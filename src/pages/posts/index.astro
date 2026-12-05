@@ -10,11 +10,11 @@ import PostList from '../../components/PostList.astro';
 import { publishedNewestFirst } from '../../lib/content/posts.ts';
 import { loadSite } from '../../lib/content/site.ts';
 
-const { posts: copy } = loadSite();
+const { posts: copy, meta } = loadSite();
 const posts = publishedNewestFirst(await getCollection('posts'));
 ---
 
-<Page title={copy.listTitle}>
+<Page title={copy.listTitle} description={meta.postsDescription}>
   <h1>{copy.listHeading}</h1>
   <PostList posts={posts} />
 </Page>

@@ -9,11 +9,11 @@ import WorkList from '../../components/WorkList.astro';
 import { loadSite } from '../../lib/content/site.ts';
 import { sortWork } from '../../lib/content/work.ts';
 
-const { work } = loadSite();
+const { work, meta } = loadSite();
 const entries = sortWork(await getCollection('work'));
 ---
 
-<Page title={work.title}>
+<Page title={work.title} description={meta.workDescription}>
   <h1>{work.heading}</h1>
   <WorkList entries={entries} level={2} />
 </Page>
