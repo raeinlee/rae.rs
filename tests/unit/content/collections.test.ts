@@ -59,12 +59,11 @@ describe('posts', () => {
       tags: [],
       draft: false,
       lang: 'en',
-      math: false,
     });
   });
 
   it('accepts every field set', () => {
-    const full = { ...post, tags: ['a'], draft: true, lang: 'ja', math: true, mock: true };
+    const full = { ...post, tags: ['a'], draft: true, lang: 'ja', mock: true };
     expect(postSchema.parse(full)).toEqual(full);
   });
 
@@ -103,11 +102,18 @@ describe('posts', () => {
     ['tags that are not a list', { tags: 'a' }, 'tags'],
     ['an empty tag', { tags: [''] }, 'tags.0'],
     ['a draft flag that is not true or false', { draft: 'yes' }, 'draft'],
-    ['a math flag that is not true or false', { math: 1 }, 'math'],
+    ['a math flag, since math is on in every post (R-CNT-07)', { math: true }, ''],
+    ['a math flag of false', { math: false }, ''],
     ['a mock flag that is not true or false', { mock: 'true' }, 'mock'],
     ['an unknown field, such as a misspelt one', { drafts: true }, ''],
   ])('rejects %s', (_, change, path) => {
     expect(rejected(postSchema, { ...post, ...change })).toEqual([path]);
+  });
+
+  it('names the math field when it refuses it, so the build says what to remove (R-CNT-07)', () => {
+    const issue = postSchema.safeParse({ ...post, math: true }).error?.issues[0];
+    expect(issue).toMatchObject({ code: 'unrecognized_keys', keys: ['math'] });
+    expect(issue?.message).toContain('math');
   });
 });
 

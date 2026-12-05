@@ -5,7 +5,6 @@ mock: true
 title: "A mock sampler of inline and display maths"
 summary: "Mock post with inline and display formulas, for build-time maths rendering."
 date: 2025-11-30
-math: true
 tags: ["math"]
 ---
 

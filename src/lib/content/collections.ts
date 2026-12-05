@@ -61,7 +61,6 @@ export const postSchema = z.strictObject({
   tags: z.array(text).default([]),
   draft: z.boolean().default(false),
   lang: text.default('en'),
-  math: z.boolean().default(false),
   mock: z.boolean().optional(),
 });
 
