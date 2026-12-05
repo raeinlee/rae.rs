@@ -1,11 +1,11 @@
 ---
 # Mock work entry (whitepaper §2.3, R-CNT-01). Placeholder text that exercises the layout and
 # G-REDACT; none of it is the owner's writing. The org is fictional and redacted, so its name must
-# never appear in dist/ (R-CNT-08).
+# never appear in dist/ (R-CNT-08). Its name mixes CJK, Latin and an emoji (ADR-0065).
 mock: true
 title: "Plotting imaginary orbits for a guild that never existed, with a title long enough to wrap twice"
 role: "Placeholder role: senior cartographer of hypothetical satellites"
-org: "Quillfeather Orbital Cartography Guild"
+org: "星図ギルド Quillfeather 🛰️"
 orgVisibility: redacted
 orgDescriptor: "Fictional cartography guild in low Earth orbit"
 period:
