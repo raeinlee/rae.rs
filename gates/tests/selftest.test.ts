@@ -15,7 +15,9 @@ import {
   parsePatchName,
   planProblems,
   pnpmInstall,
+  readSelection,
   type SelftestIo,
+  selectPatches,
   selftestGate,
   skipReason,
 } from '../scripts/selftest.ts';
@@ -85,6 +87,55 @@ describe('planProblems', () => {
       'notes.txt is not named <gates>--<what>.patch (ADR-0002 §4).',
     ]);
     expect(patches.map((p) => p.file)).toEqual(['G-A--one.patch', 'G-B--two.patch']);
+  });
+});
+
+describe('readSelection', () => {
+  it('runs every patch when neither variable is set, or both are empty', () => {
+    expect(readSelection({})).toEqual({ selection: null, problem: null });
+    expect(readSelection({ SELFTEST_ONLY: '', SELFTEST_EXCEPT: ' ' })).toEqual({
+      selection: null,
+      problem: null,
+    });
+  });
+
+  it('reads the gates whose patches to run, or not to run, like --only and --except', () => {
+    expect(readSelection({ SELFTEST_ONLY: 'G-VIS, G-NOJS' }).selection).toEqual({
+      only: ['G-VIS', 'G-NOJS'],
+    });
+    expect(readSelection({ SELFTEST_EXCEPT: 'G-BDD,G-LH' }).selection).toEqual({
+      except: ['G-BDD', 'G-LH'],
+    });
+  });
+
+  it('refuses both at once', () => {
+    expect(readSelection({ SELFTEST_ONLY: 'G-A', SELFTEST_EXCEPT: 'G-B' })).toEqual({
+      selection: null,
+      problem: 'SELFTEST_ONLY and SELFTEST_EXCEPT cannot be used together.',
+    });
+  });
+});
+
+describe('selectPatches', () => {
+  const patches = ['G-A--a.patch', 'G-B--b.patch', 'G-A+G-C--ac.patch', 'G-D--d.patch'].map(
+    (f) => parsePatchName(f) ?? { file: f, gates: [], what: '' },
+  );
+  const files = (selection: Parameters<typeof selectPatches>[1]) =>
+    selectPatches(patches, selection).map((p) => p.file);
+
+  it('keeps every patch without a selection', () => {
+    expect(files(null)).toHaveLength(4);
+  });
+
+  it('with only, keeps the patches that name a listed gate', () => {
+    expect(files({ only: ['G-A'] })).toEqual(['G-A--a.patch', 'G-A+G-C--ac.patch']);
+    expect(files({ only: ['G-C', 'G-D'] })).toEqual(['G-A+G-C--ac.patch', 'G-D--d.patch']);
+  });
+
+  it('with except, keeps the patches that name none of them, so each patch lands in one job', () => {
+    expect(files({ except: ['G-A', 'G-D'] })).toEqual(['G-B--b.patch']);
+    const onlys = [['G-A'], ['G-D']].flatMap((only) => files({ only }));
+    expect([...onlys, ...files({ except: ['G-A', 'G-D'] })].sort()).toEqual(files(null).sort());
   });
 });
 
@@ -495,6 +546,93 @@ describe('selftestGate', () => {
     const { code, result } = await run(root, { env: { GAUNTLET_PROFILE: undefined } });
     expect(code).toBe(0);
     expect(result.skipped).toMatch(/^G-SELF runs nightly and on PRs labelled gate-change/);
+  });
+
+  describe('with some of its patches (ADR-0061)', () => {
+    // G-B fails without any patch, and G-C has no patch: only the catch-all may notice either.
+    const shardedRepo = () =>
+      repo({
+        'bad-G-B': 'already bad\n',
+        'gates/gauntlet/G-A.json': manifest('G-A'),
+        'gates/gauntlet/G-B.json': manifest('G-B'),
+        'gates/gauntlet/G-C.json': manifest('G-C'),
+        'gates/selftest/G-A--adds-bad-a.patch': addsBadFile('G-A'),
+        'gates/selftest/G-B--adds-bad-b.patch': addsBadFile('G-B').replace(/bad-G-B/g, 'bad-G-B2'),
+        'gates/selftest/notes.txt': 'not a patch\n',
+      });
+
+    it('with SELFTEST_ONLY, runs only those patches, the control run only for their gates, and no patch-list checks', async () => {
+      const root = shardedRepo();
+      const { code, out, result, installs } = await run(root, {
+        env: { SELFTEST_ONLY: 'G-A' },
+      });
+      expect(code).toBe(0);
+      expect(result.problems).toEqual([]);
+      expect(result.value).toBe('1 of 1 patches caught');
+      expect(result.selection).toEqual({ only: ['G-A'] });
+      expect(result.patches.map((p) => p.file)).toEqual(['G-A--adds-bad-a.patch']);
+      expect(installs).toHaveLength(2);
+      expect(out).toContain('proving 1 patches (SELFTEST_ONLY=G-A)');
+      const control = readFileSync(join(root, 'reports/selftest/control.log'), 'utf8');
+      expect(control).toContain('control run');
+    });
+
+    it('with SELFTEST_EXCEPT, runs every other patch, and is the one that checks the patch list', async () => {
+      const root = shardedRepo();
+      const { code, result } = await run(root, { env: { SELFTEST_EXCEPT: 'G-A' } });
+      expect(code).toBe(1);
+      expect(result.selection).toEqual({ except: ['G-A'] });
+      expect(result.patches.map((p) => p.file)).toEqual(['G-B--adds-bad-b.patch']);
+      expect(result.problems).toEqual([
+        'G-C has no self-test patch in gates/selftest/, so nothing proves it can fail.',
+        'notes.txt is not named <gates>--<what>.patch (ADR-0002 §4).',
+        'G-B fails without any patch applied (control run), so its patches prove nothing.',
+        'G-B--adds-bad-b.patch: broken. The control run failed for G-B.',
+      ]);
+    });
+
+    it('fails a selection that names an unknown gate, or selects no patch', async () => {
+      const root = shardedRepo();
+      const unknown = await run(root, { env: { SELFTEST_ONLY: 'G-A,G-NOPE' } });
+      expect(unknown.code).toBe(1);
+      expect(unknown.result.problems).toEqual([
+        'SELFTEST_ONLY names G-NOPE, which has no manifest in gates/gauntlet/.',
+      ]);
+      const none = await run(shardedRepo(), { env: { SELFTEST_ONLY: 'G-C' } });
+      expect(none.code).toBe(1);
+      expect(none.result.problems).toEqual(['SELFTEST_ONLY=G-C selects no patch.']);
+      expect(none.installs).toEqual([]);
+    });
+
+    it('fails when both variables are set, and records the selection when it skips', async () => {
+      const root = shardedRepo();
+      const both = await run(root, { env: { SELFTEST_ONLY: 'G-A', SELFTEST_EXCEPT: 'G-B' } });
+      expect(both.code).toBe(1);
+      expect(both.result.problems).toEqual([
+        'SELFTEST_ONLY and SELFTEST_EXCEPT cannot be used together.',
+      ]);
+      const skipped = await run(shardedRepo(), {
+        env: { GAUNTLET_PROFILE: 'pr', SELFTEST_EXCEPT: 'G-A' },
+      });
+      expect(skipped.code).toBe(0);
+      expect(skipped.result.skipped).toMatch(/^G-SELF runs nightly/);
+      expect(skipped.result.selection).toEqual({ except: ['G-A'] });
+    });
+
+    it('hides the selection from the inner runs', async () => {
+      const root = shardedRepo();
+      writeFileSync(
+        join(root, 'gates/run.mjs'),
+        `if (process.env.SELFTEST_ONLY !== undefined) process.exit(3);\n${FAKE_RUNNER}`,
+      );
+      execFileSync(
+        'git',
+        ['-c', 'user.name=O', '-c', 'user.email=o@example.com', 'commit', '-qam', 'leak'],
+        { cwd: root },
+      );
+      const { code } = await run(root, { env: { SELFTEST_ONLY: 'G-A' } });
+      expect(code).toBe(0);
+    });
   });
 
   it('names the patch when preparing it throws something that is not an Error', async () => {
