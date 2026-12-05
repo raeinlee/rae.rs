@@ -21,16 +21,25 @@ const href = (id: string) => `/posts/${encodeURIComponent(id)}/`;
 /** Text that Markdown, MDX or typographic quotes would change on the way to the page. */
 const SYNTAX = /[#*_`$<>|{}[\]\\!~='"]|--|\.\.\.|^\s*([-+]|\d+\.|import\b|export\b)/;
 
-/** A post file: its address, title, day and tags, and its first paragraph of plain text. */
+/** A post file: its address, title, summary, language, day and tags, and its first paragraph of plain text. */
 function readPost(file: string) {
   const [, head = '', body = ''] = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(
     readFileSync(file, 'utf8'),
   ) ?? [file];
-  const data = parse(head) as { title: string; date: string; tags?: string[]; draft?: boolean };
+  const data = parse(head) as {
+    title: string;
+    summary: string;
+    lang?: string;
+    date: string;
+    tags?: string[];
+    draft?: boolean;
+  };
   const plain = body.split(/\n\s*\n/).map(squash);
   return {
     id: entryId(file),
     title: squash(data.title),
+    summary: data.summary,
+    lang: data.lang ?? 'en',
     day: isoDay(new Date(data.date)),
     tags: data.tags ?? [],
     draft: data.draft === true,
