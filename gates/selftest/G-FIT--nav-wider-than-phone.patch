@@ -1,0 +1,18 @@
+Self-test patch (whitepaper §6.4, ADR-0066). Must be caught by: G-FIT.
+The navigation can no longer be narrower than 30rem, 480 px, wider than a 375 px phone. Every page
+then scrolls sideways at 375 px; no text leaves its box, so only the page-width check notices.
+
+diff --git a/src/components/Page.astro b/src/components/Page.astro
+index f8bd4f8..d974cf9 100644
+--- a/src/components/Page.astro
++++ b/src/components/Page.astro
+@@ -48,6 +48,9 @@ const sections = navSections(await getCollection('posts'), await getCollection('
+     <meta name="viewport" content="width=device-width, initial-scale=1" />
+     <meta name="color-scheme" content="light dark" />
+     <title>{browserTitle(title)}</title>
++    <style is:inline>
++      nav { min-width: 30rem; }
++    </style>
+     {url && <link rel="canonical" href={url} />}
+     <link rel="alternate" type="application/rss+xml" title={site.name} href="/rss.xml" />
+     <meta property="og:type" content={published ? 'article' : 'website'} />

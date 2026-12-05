@@ -80,7 +80,7 @@ describe('the gauntlet workflow', () => {
     const byGroup = Object.fromEntries(groups.map((g) => [g.group, gatesOf(g.select).sort()]));
     expect(byGroup.lighthouse).toEqual(['G-LH']);
     expect(byGroup.bdd).toEqual(['G-BDD']);
-    expect(byGroup.pages).toEqual(['G-A11Y', 'G-NOJS', 'G-VIS']);
+    expect(byGroup.pages).toEqual(['G-A11Y', 'G-FIT', 'G-NOJS', 'G-VIS']);
     for (const name of SELFTEST_JOBS) expect(byGroup[name]).toEqual(['G-SELF']);
     expect(Object.keys(byGroup).sort()).toEqual(
       ['bdd', 'lighthouse', 'pages', 'rest', ...SELFTEST_JOBS].sort(),
@@ -95,7 +95,7 @@ describe('the gauntlet workflow', () => {
     for (const g of groups) expect(g.select.startsWith('--only G-SELF')).toBe(isSelftest(g));
   });
 
-  it('splits G-SELF by its patches: G-BDD, G-LH and G-A11Y alone, G-VIS with G-NOJS, and a catch-all', () => {
+  it('splits G-SELF by its patches: G-BDD, G-LH and G-A11Y alone, G-VIS with G-NOJS and G-FIT, and a catch-all', () => {
     const chosen = Object.fromEntries(
       groups.filter(isSelftest).map((g) => [g.group, selectionOf(g)]),
     );
@@ -103,8 +103,8 @@ describe('the gauntlet workflow', () => {
       'selftest-bdd': { only: ['G-BDD'] },
       'selftest-lh': { only: ['G-LH'] },
       'selftest-a11y': { only: ['G-A11Y'] },
-      'selftest-pages': { only: ['G-VIS', 'G-NOJS'] },
-      'selftest-rest': { except: ['G-BDD', 'G-LH', 'G-A11Y', 'G-VIS', 'G-NOJS'] },
+      'selftest-pages': { only: ['G-VIS', 'G-NOJS', 'G-FIT'] },
+      'selftest-rest': { except: ['G-BDD', 'G-LH', 'G-A11Y', 'G-VIS', 'G-NOJS', 'G-FIT'] },
     });
   });
 
