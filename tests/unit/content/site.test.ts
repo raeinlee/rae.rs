@@ -55,6 +55,13 @@ const copy = (tag: string) => ({
     contactHeading: `${tag} contact heading`,
     contactLinks: [{ label: `${tag} contact`, url: `https://${tag}.example/` }],
   },
+  meta: {
+    postsDescription: `${tag} posts description`,
+    workDescription: `${tag} work description`,
+    aboutDescription: `${tag} about description`,
+    notFoundDescription: `${tag} nf description`,
+    personName: `${tag} person`,
+  },
   nav: {
     label: `${tag} nav label`,
     posts: `${tag} nav posts`,
@@ -118,6 +125,11 @@ describe('the strings the pages use', () => {
       'nav.posts',
       'nav.work',
       'nav.about',
+      'meta.postsDescription',
+      'meta.workDescription',
+      'meta.aboutDescription',
+      'meta.notFoundDescription',
+      'meta.personName',
     ]);
     expect(GROUPS).toEqual([
       'lang',
@@ -131,6 +143,7 @@ describe('the strings the pages use', () => {
       'work',
       'homeSections',
       'nav',
+      'meta',
     ]);
     expect(LINK_LISTS).toEqual(['homeSections.contactLinks']);
   });

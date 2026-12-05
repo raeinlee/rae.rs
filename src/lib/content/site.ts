@@ -66,6 +66,18 @@ export interface Copy {
   };
   /** The navigation on every page: its accessible name and each section's link (ADR-0055). */
   nav: { label: string; posts: string; work: string; about: string };
+  /**
+   * What search engines and link previews read (R-CNT-05, ADR-0063): the descriptions of the
+   * pages whose words come only from site.yml (the home page uses `description`), and the
+   * owner's name in the Person JSON-LD. Visitors never see them on the page.
+   */
+  meta: {
+    postsDescription: string;
+    workDescription: string;
+    aboutDescription: string;
+    notFoundDescription: string;
+    personName: string;
+  };
 }
 
 export interface Site extends Copy {
@@ -112,6 +124,11 @@ export const REQUIRED = [
   'nav.posts',
   'nav.work',
   'nav.about',
+  'meta.postsDescription',
+  'meta.workDescription',
+  'meta.aboutDescription',
+  'meta.notFoundDescription',
+  'meta.personName',
 ];
 
 /** The paths in REQUIRED that hold a list of links, each with a label and an address. */
