@@ -196,7 +196,7 @@ Then(
 // --- Every file in dist/ ---
 
 /** Every file under `dir`, relative to it, with its bytes read as UTF-8 and as Latin-1. */
-function readFiles(dir: string): Map<string, string[]> {
+export function readFiles(dir: string): Map<string, string[]> {
   const files = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) =>
     e.isFile(),
   );
@@ -209,7 +209,7 @@ function readFiles(dir: string): Map<string, string[]> {
   );
 }
 
-let builtFiles = new Map<string, string[]>();
+export let builtFiles = new Map<string, string[]>();
 
 When('I read every file in the built site', () => {
   builtFiles = readFiles('dist');
@@ -223,7 +223,11 @@ Then('the files read include every page, the feed and the sitemap', () => {
 });
 
 /** The name as plain text and as a slug, in any letter case. */
-const plainForms = (name: string) => [name, name.replace(/\s+/g, '-'), name.replace(/\s+/g, '_')];
+export const plainForms = (name: string) => [
+  name,
+  name.replace(/\s+/g, '-'),
+  name.replace(/\s+/g, '_'),
+];
 
 const hex = (n: number) => n.toString(16).padStart(4, '0');
 const units = (name: string) => [...name].flatMap((c) => [...c].map((u) => u.charCodeAt(0)));
@@ -231,7 +235,7 @@ const escapeHtml = (name: string) =>
   name.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`).replaceAll('&#38;', '&amp;');
 
 /** The name written with character references, percent-encoding or JSON escapes. */
-const encodedForms = (name: string) => [
+export const encodedForms = (name: string) => [
   escapeHtml(name),
   [...name].map((c) => `&#${c.codePointAt(0)};`).join(''),
   [...name].map((c) => `&#x${c.codePointAt(0)?.toString(16)};`).join(''),
@@ -250,17 +254,18 @@ const encodedForms = (name: string) => [
 ];
 
 /** Problems: each file in `files` that contains a name in one of its forms, in any letter case. */
-function filesWithNames(
+export function filesWithNames(
   files: Map<string, string[]>,
   names: string[],
   forms: (name: string) => string[],
+  what = 'redacted name',
 ): string[] {
   expect(files.size).toBeGreaterThan(0);
   return [...files].flatMap(([file, readings]) => {
     const texts = readings.map((t) => t.toLowerCase());
     return names.flatMap((name, i) =>
       forms(name).some((form) => texts.some((t) => t.includes(form.toLowerCase())))
-        ? [`${file} contains redacted name #${i + 1}`]
+        ? [`${file} contains ${what} #${i + 1}`]
         : [],
     );
   });

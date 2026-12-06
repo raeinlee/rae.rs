@@ -47,15 +47,20 @@ function readPost(file: string) {
   };
 }
 
-/** Every published post the served site was built from. */
-export function publishedPosts() {
+/** Every post the served site was built from, drafts included. */
+function servedPosts() {
   const source = collectionSource('posts', process.env, process.cwd());
   const dir = join(contentRootName(process.env), source === 'mock' ? '_mock/posts' : 'posts');
   return readdirSync(dir, { recursive: true, encoding: 'utf8' })
     .filter((name) => /\.mdx?$/.test(name))
-    .map((name) => readPost(join(dir, name)))
-    .filter((post) => !post.draft);
+    .map((name) => readPost(join(dir, name)));
 }
+
+/** Every published post the served site was built from. */
+export const publishedPosts = () => servedPosts().filter((post) => !post.draft);
+
+/** Every draft post the served site was built from. */
+export const draftPosts = () => servedPosts().filter((post) => post.draft);
 
 let listed: { href: string; title: string; datetime: string; date: string }[] = [];
 
