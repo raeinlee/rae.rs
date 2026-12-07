@@ -4,8 +4,8 @@
 //   node gates/scripts/mock.ts      run from the repo root; writes $GATE_RESULT
 //
 // Builds the sample site (tests/fixtures/sample-site/) with SITE_ENV=production in a clean copy
-// of the repository, and from S7.2 (mock.enforceOnRepo in gates/thresholds.json) the
-// repository's own content too. It fails when:
+// of the repository. The repository never holds real content; the owner's real build is checked
+// by the publication gate (whitepaper §4.6; ADR-0077). It fails when:
 // - the production build fails, which is how the site rejects a mock item or missing copy;
 // - a file in the content folder is marked `mock: true`, checked here too, so the gate doesn't
 //   rely only on the loader it guards;
@@ -21,10 +21,8 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { normalize } from './redact.ts';
 import { cleanCopy, removeCopies } from './repro.ts';
-import { readThresholds } from './thresholds.ts';
 
 export const SAMPLE_SITE = 'tests/fixtures/sample-site';
-export const REPO_CONTENT = 'src/content';
 export const MOCK_DIR = 'src/content/_mock';
 export const FIXTURES_LEDGER = 'ledger/fixtures/chain.json';
 const MOCK_SITE = 'site.yml';
@@ -202,22 +200,17 @@ function checkBuild(root: string, content: string, search: Search, tally: Tally)
 }
 
 function check(root: string, tally: Tally): { problems: string[]; notes: string[] } {
-  const enforceOnRepo = readThresholds(root).mock.enforceOnRepo;
   const { needles, problems } = mockStrings(root);
   const notes: string[] = [];
   const ledger = fixtureHashes(root);
   if (typeof ledger === 'string') problems.push(ledger);
   const hashes = Array.isArray(ledger) ? ledger : [];
   if (ledger === null) notes.push('No fixtures ledger yet (S2.3): no blocks to look for.');
-  const targets = enforceOnRepo ? [SAMPLE_SITE, REPO_CONTENT] : [SAMPLE_SITE];
-  for (const content of targets)
-    problems.push(...checkBuild(root, content, { needles, hashes }, tally));
+  problems.push(...checkBuild(root, SAMPLE_SITE, { needles, hashes }, tally));
   if (Array.isArray(ledger) && tally.fixtureBlocks === 0) {
     notes.push(`${hashes.length} block(s) in the fixtures ledger, none of them in dist/.`);
   }
-  if (!enforceOnRepo) {
-    notes.push("The repository's own production build is checked from S7.2 (mock.enforceOnRepo).");
-  }
+  notes.push("The owner's real build is checked by the publication gate (§4.6).");
   return { problems, notes };
 }
 

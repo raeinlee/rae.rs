@@ -23,7 +23,7 @@ const requirementsYml = (requirements: Requirement[], top: Record<string, unknow
   JSON.stringify({ version: 1, total: requirements.length, requirements, ...top }, null, 2);
 
 const thresholdsJson = (enforcedMilestones: string[]) =>
-  JSON.stringify({ limits: {}, trace: { enforcedMilestones }, mock: { enforceOnRepo: false } });
+  JSON.stringify({ limits: {}, trace: { enforcedMilestones } });
 
 function project(options: {
   requirements?: Requirement[] | string;

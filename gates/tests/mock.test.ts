@@ -9,18 +9,11 @@ import {
   mockGate,
   mockMarked,
   mockStrings,
-  REPO_CONTENT,
   SAMPLE_SITE,
 } from '../scripts/mock.ts';
-import { THRESHOLDS_FILE } from '../scripts/thresholds.ts';
 import { type Files, gitRepo } from './git-repo.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
-const thresholds = (enforceOnRepo: boolean) => {
-  const data = JSON.parse(readFileSync(join(ROOT, THRESHOLDS_FILE), 'utf8'));
-  data.mock.enforceOnRepo = enforceOnRepo;
-  return JSON.stringify(data);
-};
 
 /**
  * A build that stands in for `pnpm build`: it copies `<CONTENT_ROOT>/out/` to dist/, and fails
@@ -48,11 +41,10 @@ const MOCK_SITE = [
 const post = (fields: string[]) => `---\n${fields.join('\n')}\n---\n\nBody.\n`;
 
 /** A repository whose sample site builds cleanly, plus `extra` files. */
-function repo(extra: Files = {}, enforceOnRepo = false): string {
+function repo(extra: Files = {}): string {
   return gitRepo({
     'package.json': JSON.stringify({ scripts: { build: 'node build.mjs' } }),
     'build.mjs': BUILD,
-    [THRESHOLDS_FILE]: thresholds(enforceOnRepo),
     [`${MOCK_DIR}/site.yml`]: MOCK_SITE,
     [`${MOCK_DIR}/posts/a.md`]: post(['title: "A mock post title"', 'mock: true']),
     [`${MOCK_DIR}/posts/pi.md`]: post(['title: "π"', 'mock: true']),
@@ -169,7 +161,7 @@ describe('mockGate', () => {
       'mock: PASS. 1 production build(s), 1 file(s) in dist/, 0 mock item(s), 0 mock string(s), 0 fixtures-ledger block(s).',
     );
     expect(out).toContain('No fixtures ledger yet (S2.3)');
-    expect(out).toContain("The repository's own production build is checked from S7.2");
+    expect(out).toContain("The owner's real build is checked by the publication gate (§4.6).");
     expect(result.metrics).toEqual({
       builds: 1,
       files: 1,
@@ -239,21 +231,19 @@ describe('mockGate', () => {
     ]);
   });
 
-  it("also builds the repository's own content once mock.enforceOnRepo is on (S7.2)", () => {
-    const own = { [`${REPO_CONTENT}/out/index.html`]: '<footer>Mock marker text</footer>' };
-    expect(run(repo(own, false)).code).toBe(0);
-    const { code, out, result } = run(repo(own, true));
-    expect(code).toBe(1);
-    expect(out).toContain('2 production build(s)');
-    expect(result.problems).toEqual([
-      `dist/index.html (from ${REPO_CONTENT}) contains mock text: ${MOCK_DIR}/site.yml footer.mockMarker.`,
-    ]);
+  it('builds only the sample site, never the repository content, whatever the thresholds say (ADR-0077)', () => {
+    const { code, out } = run(
+      repo({
+        'src/content/out/index.html': '<footer>Mock marker text</footer>',
+        'src/content/fail': '',
+        'gates/thresholds.json': '{',
+      }),
+    );
+    expect(code).toBe(0);
+    expect(out).toContain('1 production build(s)');
   });
 
-  it('fails when gates/thresholds.json cannot be read, or the root is not a repository', () => {
-    const noThresholds = run(repo({ [THRESHOLDS_FILE]: '{' }));
-    expect(noThresholds.code).toBe(1);
-    expect(noThresholds.result.problems[0]).toContain(THRESHOLDS_FILE);
+  it('fails when the root is not a repository', () => {
     const notRepo = run(mkdtempSync(join(tmpdir(), 'g-mock-none-')));
     expect(notRepo.code).toBe(1);
     expect(notRepo.result.metrics.builds).toBe(0);

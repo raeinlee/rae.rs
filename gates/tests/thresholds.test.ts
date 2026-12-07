@@ -19,7 +19,6 @@ const valid = () => ({
     'codesize.fileLines': { value: 300, direction: 'max', unit: 'lines', source: '§6.1' },
   },
   trace: { enforcedMilestones: ['M0'] },
-  mock: { enforceOnRepo: false },
 });
 
 function problemsOf(data: unknown): string[] {
@@ -44,7 +43,6 @@ describe('parseThresholds', () => {
     const t = parseThresholds(JSON.stringify(valid()));
     expect(t.limits['coverage.lib.lines']?.direction).toBe('min');
     expect(t.trace.enforcedMilestones).toEqual(['M0']);
-    expect(t.mock.enforceOnRepo).toBe(false);
   });
 
   it('accepts a $comment for readers', () => {
@@ -65,7 +63,13 @@ describe('parseThresholds', () => {
     ]);
   });
 
-  it.each(['limits', 'trace', 'mock'])('rejects a file without "%s"', (key) => {
+  it('rejects the retired "mock" switch (ADR-0077)', () => {
+    expect(problemsOf({ ...valid(), mock: { enforceOnRepo: false } })).toEqual([
+      expect.stringContaining('"mock"'),
+    ]);
+  });
+
+  it.each(['limits', 'trace'])('rejects a file without "%s"', (key) => {
     const data: Record<string, unknown> = valid();
     delete data[key];
     expect(problemsOf(data)).toEqual([expect.stringContaining(key)]);
@@ -127,20 +131,13 @@ describe('parseThresholds', () => {
     ]);
   });
 
-  it('rejects unknown keys in trace and mock', () => {
+  it('rejects unknown keys in trace', () => {
     const trace = { enforcedMilestones: [], extra: 1 };
-    const problems = problemsOf({ ...valid(), trace, mock: { enforceOnRepo: true, x: 1 } });
-    expect(problems).toEqual([expect.stringContaining('extra'), expect.stringContaining('x')]);
-  });
-
-  it('rejects mock.enforceOnRepo that is not a boolean', () => {
-    expect(problemsOf({ ...valid(), mock: { enforceOnRepo: 'false' } })).toEqual([
-      expect.stringContaining('enforceOnRepo'),
-    ]);
+    expect(problemsOf({ ...valid(), trace })).toEqual([expect.stringContaining('extra')]);
   });
 
   it('reports every problem at once', () => {
-    const data = { ...withLimit({ value: -1 }), mock: {} };
+    const data = withLimit({ value: -1 });
     expect(problemsOf(data).length).toBeGreaterThanOrEqual(4);
   });
 });

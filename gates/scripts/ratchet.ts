@@ -9,7 +9,7 @@
 // Fails when:
 // - a limit in gates/thresholds.json is looser than master's, judged by its direction, is
 //   removed, changes direction or stops blocking;
-// - trace.enforcedMilestones loses a milestone, or mock.enforceOnRepo goes back to false;
+// - trace.enforcedMilestones loses a milestone;
 // - a coverage or mutation score this run measured is below the score in the reports of
 //   master's latest successful gauntlet run (the gauntlet-reports artifact);
 // - master has never had a successful run, and a score is below its floor in master's
@@ -69,9 +69,6 @@ export function thresholdProblems(base: Thresholds, head: Thresholds): string[] 
   return [
     ...limitProblems(base, head),
     ...dropped.map((m) => `trace.enforcedMilestones no longer lists ${m}.`),
-    ...(base.mock.enforceOnRepo && !head.mock.enforceOnRepo
-      ? ['mock.enforceOnRepo went back to false.']
-      : []),
   ];
 }
 
@@ -154,13 +151,17 @@ export interface RatchetIo extends GateIo {
   fetchBaseline: () => Baseline | null;
 }
 
-/** Master's thresholds (the PR's base), or why they can't be read. */
+/**
+ * Master's thresholds (the PR's base), or why they can't be read. Only the parts the ratchet
+ * compares are read, so a gate-change that retires another section still compares (ADR-0077).
+ */
 function masterThresholds(io: RatchetIo): Thresholds | string {
   const base = baseCommit(io.root, readPullRequest(io.env.GITHUB_EVENT_PATH)?.baseSha ?? null);
   const text = base === null ? null : git(io.root, ['show', `${base}:${THRESHOLDS_FILE}`]);
   if (text === null) return `no ${THRESHOLDS_FILE} on master to compare with.`;
   try {
-    return parseThresholds(text);
+    const { limits, trace } = JSON.parse(text) ?? {};
+    return parseThresholds(JSON.stringify({ limits, trace }));
   } catch (err) {
     return String(err);
   }

@@ -24,7 +24,6 @@ export interface Limit {
 export interface Thresholds {
   limits: Record<string, Limit>;
   trace: { enforcedMilestones: string[] };
-  mock: { enforceOnRepo: boolean };
 }
 
 /** The file is missing or malformed, or a gate asked for a limit it doesn't have. */
@@ -42,7 +41,7 @@ type Data = Record<string, unknown>;
 
 const LIMIT_ID = /^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)*$/;
 const MILESTONE = /^M([0-9]+|X)$/;
-const TOP_LEVEL = ['$comment', 'limits', 'trace', 'mock'];
+const TOP_LEVEL = ['$comment', 'limits', 'trace'];
 
 const isObject = (v: unknown): v is Data =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -100,15 +99,6 @@ function traceProblems(trace: unknown): string[] {
   ];
 }
 
-function mockProblems(mock: unknown): string[] {
-  if (!isObject(mock)) return ['"mock" must be an object with "enforceOnRepo".'];
-  const problems = unknownKeys('"mock"', mock, ['enforceOnRepo']);
-  if (typeof mock.enforceOnRepo !== 'boolean') {
-    problems.push('"mock.enforceOnRepo" must be true or false.');
-  }
-  return problems;
-}
-
 /** Parses the text of gates/thresholds.json, or throws a ThresholdsError listing every problem. */
 export function parseThresholds(text: string): Thresholds {
   let data: unknown;
@@ -124,7 +114,6 @@ export function parseThresholds(text: string): Thresholds {
     ),
     ...limitsProblems(data.limits),
     ...traceProblems(data.trace),
-    ...mockProblems(data.mock),
   ];
   if (problems.length > 0) throw new ThresholdsError(problems);
   return data as unknown as Thresholds;

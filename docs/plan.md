@@ -463,7 +463,6 @@ already starts at `["M0"]` and no requirement belongs to M0 (ADR-0003), so closi
 | Now (OD-11) | 2. Create the branch ruleset (Settings → Rules → Rulesets → New branch ruleset): name `master`; Active; bypass list Repository admin, Always allow; target the default branch; Restrict deletions, Require linear history, Require a pull request before merging (1 approval, dismiss stale approvals, review from Code Owners), Require status checks to pass (`gauntlet` from GitHub Actions, branches up to date), Block force pushes. Check: the next PR shows `gauntlet` as Required. **Done** 2026-12-05: ruleset 28785982, active; GitHub reports `current_user_can_bypass` `always` for the owner and `never` for `agent-tenx` |
 | During S0.9a | The Cloudflare dashboard steps listed in S0.9a |
 | At each milestone's close | Append it to `trace.enforcedMilestones` in a `gate-change` PR (ADR-0003) |
-| S7.2 | Set `mock.enforceOnRepo` to `true` in a `gate-change` PR (G-MOCK) |
 
 ## Backlog
 
@@ -1347,8 +1346,8 @@ Each assumption has its ADR, or the slice where its ADR will be written.
   because production builds need the owner's `site.yml`. Cloudflare builds its own copy of each
   commit, so G-REPRO is what ties the deployed bytes to the ones the gauntlet checked (ADR in
   S0.9a).
-- **G-MOCK's repo check is switched by `mock.enforceOnRepo`** in `thresholds.json`. The owner
-  turns it on in S7.2, and G-RATCHET won't let it turn back off (ADR in S1.1).
+- **G-MOCK builds only the sample site.** The repository holds no real content; the publication
+  gate checks the owner's real candidate (ADR-0077, which removed `mock.enforceOnRepo`).
 - **M0 copy is mock only** (`src/content/_mock/site.yml`). The full fallback and production
   rules (R-CNT-10) and G-MOCK arrive in S1.1.
 - **Vitest arrives in S0.1 as a plain runner** so that S0.2a can work test first. Until G-UNIT
