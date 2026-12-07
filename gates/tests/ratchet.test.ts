@@ -326,6 +326,32 @@ describe('ratchetGate', () => {
     const { code, out } = thresholdsStep(THRESHOLDS, JSON.stringify({ limits: {}, trace: {} }));
     expect(code).toBe(1);
     expect(out).toContain('enforcedMilestones');
+    expect(thresholdsStep(THRESHOLDS, 'null').code).toBe(1);
+  });
+
+  it('fails when there is no master to compare with', () => {
+    const root = gitRepo({ 'gates/thresholds.json': THRESHOLDS });
+    const out: string[] = [];
+    const io = { root, env: {}, resultFile: undefined, write: (t: string) => out.push(t) };
+    expect(ratchetGate({ ...io, fetchBaseline: () => null }, 'thresholds')).toBe(1);
+    expect(out.join('')).toContain('no gates/thresholds.json on master to compare with.');
+  });
+
+  it("fails the floor check when master's thresholds can't be read and there is no baseline", () => {
+    const { root, event } = repoWithThresholds(THRESHOLDS, '{');
+    const out: string[] = [];
+    const code = ratchetGate(
+      {
+        root,
+        env: { GITHUB_EVENT_PATH: event },
+        resultFile: undefined,
+        write: (t) => out.push(t),
+        fetchBaseline: () => null,
+      },
+      'scores',
+    );
+    expect(code).toBe(1);
+    expect(out.join('')).toContain('JSON');
   });
 
   it('checks only the thresholds when asked, without reading master’s scores', () => {

@@ -160,7 +160,7 @@ function masterThresholds(io: RatchetIo): Thresholds | string {
   const text = base === null ? null : git(io.root, ['show', `${base}:${THRESHOLDS_FILE}`]);
   if (text === null) return `no ${THRESHOLDS_FILE} on master to compare with.`;
   try {
-    const { limits, trace } = JSON.parse(text) ?? {};
+    const { limits, trace } = JSON.parse(text);
     return parseThresholds(JSON.stringify({ limits, trace }));
   } catch (err) {
     return String(err);

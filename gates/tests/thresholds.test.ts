@@ -131,6 +131,10 @@ describe('parseThresholds', () => {
     ]);
   });
 
+  it('rejects a limit that is not an object', () => {
+    expect(problemsOf(withLimit(98))).toEqual([expect.stringContaining('must be an object')]);
+  });
+
   it('rejects unknown keys in trace', () => {
     const trace = { enforcedMilestones: [], extra: 1 };
     expect(problemsOf({ ...valid(), trace })).toEqual([expect.stringContaining('extra')]);
