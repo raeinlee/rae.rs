@@ -3,8 +3,10 @@
 //   node gates/scripts/labels.ts   run from the repo root; adds to $GATE_RESULT
 //
 // A PR carries at most one of snapshot-update, spec-change and gate-change, and a labelled PR
-// changes only the files its label allows. The PR's labels and base commit come from the event
-// file GitHub provides. Outside a PR there are no labels, so the rules have nothing to check.
+// changes only the files its label allows. Every PR, labelled or not, leaves chain.pin.json
+// unchanged once it is on master (ADR-0077). The PR's labels and base commit come from the event
+// file GitHub provides. Outside a PR there are no labels, and the base is where the branch left
+// master.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
@@ -55,11 +57,19 @@ const GATE_CHANGE = [
   'tests/bdd/steps/stop-hook.steps.ts',
   'docs/whitepaper.md',
   'docs/plan.md',
-  // The owner-controlled parts of publication (D-24).
+  // The owner-controlled code of publication (D-24). The pin is in no label's scope.
   'signer/',
   'ops/ledger-repo/',
-  'chain.pin.json',
 ];
+
+/** The chain's identity (R-CRY-05). Once it is on master, no PR may change it (ADR-0077). */
+export const PIN = 'chain.pin.json';
+
+/** The PIN problem, when the changed paths touch a pin that is on the base. */
+function pinProblems(root: string, base: string, paths: string[]): string[] {
+  if (!paths.includes(PIN) || git(root, ['cat-file', '-e', `${base}:${PIN}`]) === null) return [];
+  return [`${PIN}: it is on master, and no PR may change, rename or delete it (ADR-0077).`];
+}
 
 const matches = (patterns: string[], path: string) =>
   patterns.some((p) => (p.endsWith('/') ? path.startsWith(p) : path === p));
@@ -141,25 +151,36 @@ export function addToResult(
   writeFileSync(file, JSON.stringify(result, null, 2));
 }
 
+/** Changed paths outside the scope of the PR's label. */
+function scopeProblems(
+  root: string,
+  labels: string[],
+  base: string | null,
+  paths: string[] | null,
+): string[] {
+  if (paths === null) {
+    return ['no base to compare with: neither the PR event nor a master branch gives one.'];
+  }
+  // The one-time refresh of G-VIS's baselines (ADR-0066) is outside every label's scope.
+  const refresh = refreshAllowed(root, base);
+  return labelProblems(
+    labels,
+    paths.filter((p) => !(refresh && p.startsWith(BASELINES))),
+  );
+}
+
 /** Checks the PR's labels against its changes. Returns the exit code: 0 pass, 1 fail. */
 export function labelGate(io: GateIo): number {
   const pr = readPullRequest(io.env.GITHUB_EVENT_PATH);
   const labels = pr?.labels ?? [];
   const labelled = labels.filter((l) => Object.hasOwn(RULES, l));
-  let problems: string[] = [];
-  if (labelled.length > 0) {
-    const base = baseCommit(io.root, pr?.baseSha ?? null);
-    const paths = base === null ? null : changedPaths(io.root, base);
-    // The one-time refresh of G-VIS's baselines (ADR-0066) is outside every label's scope.
-    const refresh = refreshAllowed(io.root, base);
-    problems =
-      paths === null
-        ? ['no base to compare with: neither the PR event nor a master branch gives one.']
-        : labelProblems(
-            labels,
-            paths.filter((p) => !(refresh && p.startsWith(BASELINES))),
-          );
-  }
+  const base = baseCommit(io.root, pr?.baseSha ?? null);
+  const paths = base === null ? null : changedPaths(io.root, base);
+  const problems = [
+    ...(labelled.length > 0 ? scopeProblems(io.root, labels, base, paths) : []),
+    // Every PR, labelled or not: the pin never changes once it is on master.
+    ...(base !== null && paths !== null ? pinProblems(io.root, base, paths) : []),
+  ];
   const value = labelled.length === 0 ? 'no scoped label' : `labels ${labelled.join(', ')}`;
   const status = problems.length === 0 ? 'PASS' : 'FAIL';
   io.write(`\nlabels: ${status}. ${value}.\n${problems.map((p) => `  - ${p}\n`).join('')}`);

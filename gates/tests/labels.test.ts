@@ -73,7 +73,6 @@ describe('labelProblems', () => {
     // The owner-controlled parts of publication (D-24).
     'signer/sign.ts',
     'ops/ledger-repo/verify.yml',
-    'chain.pin.json',
   ])('gate-change allows %s', (path) => {
     expect(labelProblems(['gate-change'], [path])).toEqual([]);
   });
@@ -91,7 +90,8 @@ describe('labelProblems', () => {
     'gatesx/a.ts',
     'signerx/a.ts',
     'ops/other/a.yml',
-    'sub/chain.pin.json',
+    // The pin belongs to no label's scope (ADR-0077).
+    'chain.pin.json',
   ])('gate-change refuses %s', (path) => {
     expect(labelProblems(['gate-change'], [path])).toHaveLength(1);
   });
@@ -147,8 +147,13 @@ describe('changedPaths', () => {
   });
 });
 
-function prRepo(labels: string[], change: Record<string, string>) {
-  const root = gitRepo({ 'docs/plan.md': 'plan\n', 'src/a.ts': 'a\n' });
+/** A PR over a base with `onBase` files that makes `change`; a null text deletes the file. */
+function prRepo(
+  labels: string[],
+  change: Record<string, string | null>,
+  onBase: Record<string, string> = {},
+) {
+  const root = gitRepo({ 'docs/plan.md': 'plan\n', 'src/a.ts': 'a\n', ...onBase });
   const run = (...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
       cwd: root,
@@ -156,8 +161,12 @@ function prRepo(labels: string[], change: Record<string, string>) {
     }).trim();
   run('commit', '-qm', 'base');
   const base = run('rev-parse', 'HEAD');
-  for (const [path, text] of Object.entries(change)) writeFileSync(join(root, path), text);
-  run('commit', '-qam', 'change');
+  for (const [path, text] of Object.entries(change)) {
+    if (text === null) run('rm', '-q', path);
+    else writeFileSync(join(root, path), text);
+  }
+  run('add', '-A');
+  run('commit', '-qm', 'change');
   const event = join(root, '.event.json');
   writeFileSync(
     event,
@@ -188,6 +197,31 @@ describe('labelGate', () => {
     expect(code).toBe(1);
     expect(out).toContain('src/a.ts');
     expect(result.problems).toHaveLength(1);
+  });
+
+  const PIN = { 'chain.pin.json': '{"pin":1}\n' };
+
+  it.each([[[]], [['gate-change']], [['spec-change']], [['snapshot-update']]])(
+    'refuses a change to chain.pin.json once it is on master, with labels %j (ADR-0077)',
+    (labels) => {
+      const { code, out, result } = prRepo(labels, { 'chain.pin.json': '{"pin":2}\n' }, PIN);
+      expect(code).toBe(1);
+      expect(out).toContain('chain.pin.json');
+      expect(result.problems).toContain(
+        'chain.pin.json: it is on master, and no PR may change, rename or delete it (ADR-0077).',
+      );
+    },
+  );
+
+  it('refuses deleting or renaming chain.pin.json once it is on master', () => {
+    expect(prRepo([], { 'chain.pin.json': null }, PIN).code).toBe(1);
+    const renamed = prRepo([], { 'chain.pin.json': null, 'pin.json': '{"pin":1}\n' }, PIN);
+    expect(renamed.code).toBe(1);
+  });
+
+  it('allows creating chain.pin.json in an unlabelled PR, and changing what is around it', () => {
+    expect(prRepo([], { 'chain.pin.json': '{"pin":1}\n' }).code).toBe(0);
+    expect(prRepo([], { 'src/a.ts': 'b\n' }, PIN).code).toBe(0);
   });
 
   it('passes outside a pull request, where there are no labels', () => {
