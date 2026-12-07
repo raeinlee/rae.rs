@@ -80,24 +80,34 @@ If no human attention is needed byeond reviewing and merging, indicate: "none".
 ## Owner-controlled files
 
 `gates/`, `.github/`, `CODEOWNERS`, `CLAUDE.md`, `.claude/`, `docs/whitepaper.md`,
-`docs/requirements.yml`, `ledger/key.json`, `features/`, and `lefthook.yml`.
+`docs/requirements.yml`, `features/`, `lefthook.yml`, `signer/`, `ops/ledger-repo/` and
+`chain.pin.json`.
 
 You may create these on a branch (M0 builds the gates this way). Once a file is on `master`,
 it is locked: a hook blocks edits, and the owner reviews every merge (CODEOWNERS will enforce it once the repository is public, OD-7). Don't try another route
 (Bash, scripts, renames, deleting and recreating). If a locked file should change, say what
 and why in the PR description; the owner opens a `gate-change` or `spec-change` PR.
 
+## Accounts (whitepaper §2.5)
+
+Coding agents run only in the Engineering account, which holds this repository: code, mock
+content and sample sites. The owner's editorial store and the signing key live in other accounts
+that you can't reach. Don't try, and don't ask for access.
+
 ## Content is human-owned (whitepaper §2.3)
 
 Every word a visitor reads as the owner's is written by the owner: posts, work entries, the log,
-`src/content/site.yml` (bio, intro, captions, 404 copy, empty states) and `ledger/genesis.txt`.
+`site.yml` (bio, intro, captions, 404 copy, empty states, labels) and the genesis message. Real
+content and drafts live only in the owner's editorial store, outside this repository.
 
-- Never create, edit, rewrite, translate or polish real content, even for typos. Point problems
-  out in the PR description instead. A hook blocks these files on every branch.
-- You may write mock content, only under `src/content/_mock/`, marked `mock: true`. Make it
-  creative and layout-stressing (long titles, CJK, math, code), never something that could pass
-  as the owner's words.
-- Components read copy from `site.yml`. Tests never hard-code copy.
+- Never read, create, edit, move, rewrite, translate or polish real content, drafts or real site
+  copy, even for typos, and never look for the editorial store. Point out problems the owner shows
+  you in the PR description instead. A hook blocks `src/content/` outside `_mock/` on every branch.
+- You may write mock content, only under `src/content/_mock/` (mock drafts under
+  `src/content/_mock/drafts/`), marked `mock: true`. Make it creative and layout-stressing (long
+  titles, CJK, math, code), never something that could pass as the owner's words.
+- Every visible word comes from committed content: components read copy from `site.yml`, and
+  code renders data only in locale-neutral forms (G-COPY, R-CNT-12). Tests never hard-code copy.
 
 ## Never
 
@@ -105,7 +115,11 @@ Every word a visitor reads as the owner's is written by the owner: posts, work e
 - Add `.skip`, `.only` or `.todo`, or delete or weaken a test or scenario.
 - Update snapshots without the `snapshot-update` label and a one-line reason each.
 - Suppress a type or lint error without an `ADR-NNNN` reference on the same line.
-- Change the ledger except through the `chain:*` scripts.
+- Create a production ledger record, a genesis, the pin (`chain.pin.json`) or an adoption, or
+  publish anything. Only the owner does these (whitepaper §4.6).
+- Touch signing material, the Signer account, Cloudflare credentials, the ledger repository's
+  deploy key or backups. The only key you create is the labelled TEST key under
+  `tests/fixtures/chain/`.
 - Hand-roll production cryptography. Use `@noble/*`.
 - Change Claude Code settings or hooks, or disable hooks.
 - Bypass git hooks (`--no-verify`, `-n`, `core.hooksPath`, `LEFTHOOK=0` or similar).
@@ -125,9 +139,7 @@ pnpm test             # unit + property + known-answer tests
 pnpm test:mut         # mutation testing (incremental)
 pnpm test:bdd         # Gherkin acceptance tests on the built site
 pnpm gauntlet         # every gate, in CI order
-pnpm chain:mint <slug>
-pnpm chain:amend <slug> --note "<reason>"
-pnpm chain:verify
+pnpm gauntlet:quick   # every gate but G-LH, the browser gates and G-SELF; before each PR
 pnpm gauntlet:nightly  # full mutation run + G-SELF (what CI runs nightly)
 pnpm gauntlet:selftest # G-SELF alone; only when the owner asks
 ```
