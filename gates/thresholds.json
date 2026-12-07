@@ -1,5 +1,5 @@
 {
-  "$comment": "Every numeric pass/fail limit in whitepaper §3 and §6 (ADR-0004). direction \"min\": a measurement passes at or above value, so raising value is stricter. direction \"max\": it passes at or below value, so lowering value is stricter. blocking false: the limit only warns. G-RATCHET (S0.6a) rejects any change that loosens a limit compared with master, shrinks trace.enforcedMilestones, or turns mock.enforceOnRepo back off. Owner-controlled: change it only through a gate-change PR.",
+  "$comment": "Every numeric pass/fail limit in whitepaper §3 and §6 (ADR-0004). direction \"min\": a measurement passes at or above value, so raising value is stricter. direction \"max\": it passes at or below value, so lowering value is stricter. blocking false: the limit only warns. G-RATCHET (S0.6a) rejects any change that loosens a limit compared with master, or shrinks trace.enforcedMilestones. Owner-controlled: change it only through a gate-change PR.",
   "limits": {
     "codesize.fileLines": {
       "value": 300,
@@ -233,8 +233,5 @@
   },
   "trace": {
     "enforcedMilestones": ["M0"]
-  },
-  "mock": {
-    "enforceOnRepo": false
   }
 }

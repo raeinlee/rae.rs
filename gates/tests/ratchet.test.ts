@@ -24,7 +24,6 @@ function thresholds(over: Partial<Thresholds> = {}): Thresholds {
       'bench.torusTarget': { value: 4, direction: 'max', unit: 'ms', source: 's', blocking: false },
     },
     trace: { enforcedMilestones: ['M0'] },
-    mock: { enforceOnRepo: false },
     ...over,
   };
 }
@@ -99,15 +98,11 @@ describe('thresholdProblems', () => {
     expect(thresholdProblems(thresholds(), head)).toEqual([]);
   });
 
-  it('fails when mock.enforceOnRepo goes back to false', () => {
-    const base = thresholds({ mock: { enforceOnRepo: true } });
-    expect(thresholdProblems(base, thresholds())).toHaveLength(1);
-  });
-
-  it('passes when mock.enforceOnRepo turns on', () => {
-    expect(thresholdProblems(thresholds(), thresholds({ mock: { enforceOnRepo: true } }))).toEqual(
-      [],
-    );
+  it('fails when trace.enforcedMilestones loses a milestone', () => {
+    const base = thresholds({ trace: { enforcedMilestones: ['M0', 'M1'] } });
+    expect(thresholdProblems(base, thresholds())).toEqual([
+      'trace.enforcedMilestones no longer lists M1.',
+    ]);
   });
 });
 
@@ -200,8 +195,8 @@ describe('metricsFromReports', () => {
 
 const THRESHOLDS = JSON.stringify(thresholds(), null, 2);
 
-function repoWithThresholds(headText: string) {
-  const root = gitRepo({ 'gates/thresholds.json': THRESHOLDS });
+function repoWithThresholds(headText: string, baseText = THRESHOLDS) {
+  const root = gitRepo({ 'gates/thresholds.json': baseText });
   const run = (...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
       cwd: root,
@@ -301,6 +296,36 @@ describe('ratchetGate', () => {
 
   it('fails when the thresholds file does not parse', () => {
     expect(runGate('{', BASELINE).code).toBe(1);
+  });
+
+  /** G-RATCHET's thresholds step, with master's file holding `baseText`. */
+  function thresholdsStep(headText: string, baseText: string) {
+    const { root, event } = repoWithThresholds(headText, baseText);
+    const out: string[] = [];
+    const code = ratchetGate(
+      {
+        root,
+        env: { GITHUB_EVENT_PATH: event },
+        resultFile: undefined,
+        write: (t) => out.push(t),
+        fetchBaseline: () => null,
+      },
+      'thresholds',
+    );
+    return { code, out: out.join('') };
+  }
+
+  it("reads only the limits and milestones of master's thresholds, so a retired section passes", () => {
+    const retired = JSON.stringify({ ...thresholds(), mock: { enforceOnRepo: false } });
+    expect(thresholdsStep(THRESHOLDS, retired).code).toBe(0);
+    const lowered = JSON.stringify(withLimit('coverage.lib.lines', { value: 97 }));
+    expect(thresholdsStep(lowered, retired).code).toBe(1);
+  });
+
+  it("still fails when master's limits or milestones are malformed", () => {
+    const { code, out } = thresholdsStep(THRESHOLDS, JSON.stringify({ limits: {}, trace: {} }));
+    expect(code).toBe(1);
+    expect(out).toContain('enforcedMilestones');
   });
 
   it('checks only the thresholds when asked, without reading master’s scores', () => {
