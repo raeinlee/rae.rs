@@ -1,6 +1,7 @@
-# Requirements: every R-ID in docs/whitepaper.md §3 (v0.6), one line each.
+# Requirements: every R-ID in docs/whitepaper.md §3 (v0.10.0), one line each.
 #
-# Total: 51 requirements (R-CNT 11, R-CRY 16, R-ASC 10, R-EXP 4, R-NFR 10).
+# Total: 60 requirements (R-CNT 12, R-CRY 18, R-ASC 10, R-EXP 4, R-NFR 10, R-PUB 6).
+# R-CRY-08 (amendments) was removed in v0.10.0; its ID is not reused.
 #
 # Source for G-TRACE. Owner-controlled: locked once this file is on master (whitepaper §2.4).
 # Change it only through a spec-change PR.
@@ -13,29 +14,29 @@
 #              with the ID (§8). G-TRACE enforces coverage for the milestones listed in
 #              gates/thresholds.json (trace.enforcedMilestones). See ADR-0003.
 #
-# Per milestone: M1 19, M2 12, M3 11, M4 2, M5 2, M6 1, MX 4. No requirement belongs to M0.
+# Per milestone: M1 19, M2 9, M3 11, M4 8, M5 8, M6 1, MX 4. No requirement belongs to M0.
 
 version: 1
-source: docs/whitepaper.md v0.6 §3
-total: 51
+source: docs/whitepaper.md v0.10.0 §3
+total: 60
 
 requirements:
   # 3.1 Content and pages
   - id: R-CNT-01
     title: "Collections"
-    summary: "The posts, work and log collections are validated by schema at build time, and any violation fails the build."
+    summary: "The posts, work and log collections are validated by schema at build time, and any violation fails the build. From M2, posts and work entries are Markdown only and no collection has a draft field (R-PUB-05)."
     milestone: M1
   - id: R-CNT-02
     title: "Routes"
-    summary: "The site serves every route in the §3.1 table (home, posts, work, about, chain, verify, key, search, 404, feeds) with only the client JS listed there."
+    summary: "The site serves every route in the §3.1 table (home, posts, work, about, published documents, manifest, chain, verify, key, search, 404, feeds) with only the client JS listed there."
     milestone: M1
   - id: R-CNT-03
-    title: "Post block footer"
-    summary: "Every published post ends with a Block section: fingerprint, height, hashes, nonce, bits, time, signature and timestamp status, amendments, Merkle proof and a verify-it-yourself command."
-    milestone: M2
+    title: "Post verification section"
+    summary: "Every published post ends with a verification section: content hash, a link to its published document, the snapshot root and inclusion proof in details, a link to its block on /chain/, and a verify-it-yourself command; block fields appear only under /chain*."
+    milestone: M4
   - id: R-CNT-04
     title: "Drafts"
-    summary: "Drafts never appear in routes, feeds, the sitemap, the ledger or the search index."
+    summary: "A draft is never published: it never appears in routes, feeds, the sitemap, any block or the search index. Where drafts live is R-PUB-05."
     milestone: M1
   - id: R-CNT-05
     title: "Feeds and metadata"
@@ -43,8 +44,8 @@ requirements:
     milestone: M1
   - id: R-CNT-06
     title: "OG images"
-    summary: "Each post gets a 1200×630 image generated at build time showing its fingerprint, title and block height; the tool is chosen by ADR."
-    milestone: M2
+    summary: "Each post gets a 1200×630 image generated at build time showing its title and no block data; the tool is chosen by ADR."
+    milestone: M4
   - id: R-CNT-07
     title: "Build-time rendering only"
     summary: "Math renders with KaTeX (remark-math, rehype-katex) and code with Shiki at build time, and neither ships client JS."
@@ -59,69 +60,69 @@ requirements:
     milestone: M1
   - id: R-CNT-10
     title: "Mock content"
-    summary: "Dev and preview builds fall back to src/content/_mock/ and mark it in the footer; production builds fail on any mock content or a missing site.yml string. G-MOCK is proven in M1 on sample content under tests/ and enforced on the repo's production build from S7.2."
+    summary: "Builds that aren't production builds use mock content from src/content/_mock/ where they have no real content and mark it in the footer; production builds fail on any mock content or a missing site.yml string. G-MOCK proves it on sample content under tests/."
     milestone: M1
   - id: R-CNT-11
     title: "Empty states"
-    summary: "With real content but empty collections, production still builds: the genesis-only chain and the no-posts line from site.yml show, and empty sections and their nav links are hidden."
+    summary: "With real content but empty collections, production still builds: the no-posts line from site.yml shows, empty sections and their nav links are hidden; a genesis-only chain is never deployed."
     milestone: M1
+  - id: R-CNT-12
+    title: "Copy coverage"
+    summary: "Every word a visitor can read or hear comes from a committed document: G-COPY builds the pseudo-localized mock site and fails on any visitor-readable word that is neither pseudo-localized nor on the owner-approved structural allowlist."
+    milestone: M2
 
   # 3.2 Cryptographic layer
   - id: R-CRY-01
-    title: "Canonical bytes"
-    summary: "Hashes are computed over canonical source bytes (§4.4.1), never over rendered HTML, so dependency upgrades never change hashes."
+    title: "Published documents"
+    summary: "Hashes are computed over each published document's bytes, produced from the owner's sources by a deterministic projection (§4.4), never over rendered HTML, so dependency upgrades never change hashes."
     milestone: M2
   - id: R-CRY-02
     title: "Content hash"
-    summary: "The content hash is the SHA-256 of the canonical bytes, encoded as lowercase hex."
+    summary: "The content hash is the SHA-256 of a published document's bytes, encoded as lowercase hex."
     milestone: M2
   - id: R-CRY-03
     title: "Ledger"
-    summary: "ledger/chain.json is an append-only array of block entries (§4.4.2); builds use ledger/fixtures/chain.json until the production ledger is created at launch."
-    milestone: M2
+    summary: "The ledger is an append-only sequence of block records, one per authorized state of the site, kept in a public ledger repository only the owner pushes to and mirrored under /chain*; engineering builds use a labelled TEST fixture chain."
+    milestone: M4
   - id: R-CRY-04
     title: "Proof of work"
-    summary: "Every block hash has at least `bits` leading zero bits (default 16, D-8), mined deterministically with the nonce counting up from 0."
+    summary: "Every block hash has at least 16 leading zero bits (D-8), mined deterministically with the nonce counting up from 0, before the block is signed once."
     milestone: M2
   - id: R-CRY-05
     title: "Genesis"
-    summary: "Block 0 has kind genesis, a prev of 64 zeros, and content equal to the SHA-256 of the genesis message in ledger/genesis.txt."
+    summary: "Block 0 establishes the chain's identity with the genesis message and public key, and commits to no content or software; block 1 is the first content state, and nothing is deployable at height 0."
     milestone: M2
   - id: R-CRY-06
     title: "Chain verification"
-    summary: "pnpm chain:verify runs in every build and in CI and checks heights, prev links, hash recomputation, proof of work, one post block per post, no content drift, and signatures."
+    summary: "Verifiers check contiguous heights, prev links, hash recomputation, proof of work, every signature under the genesis key, non-decreasing time and the pinned identity; G-CHAIN verifies the built site, and the build verifies nothing."
     milestone: M2
   - id: R-CRY-07
     title: "Append-only"
-    summary: "CI compares the ledger with the base branch: existing entries must be byte-identical, and only appends are allowed."
-    milestone: M2
-  - id: R-CRY-08
-    title: "Amendments"
-    summary: "Changing a published post requires pnpm chain:amend, which appends an amend block referring to the post; the post page shows its amendment count, notes and hashes."
-    milestone: M2
+    summary: "Accepted records never change: the ledger repository's CI rejects any push that modifies or removes a record, and the publication gate checks that the site's chain extends the ledger."
+    milestone: M5
   - id: R-CRY-09
     title: "Raw verification"
-    summary: "/posts/<slug>.md serves the canonical bytes as text/plain; charset=utf-8, and their SHA-256 equals the content hash shown on the post page."
-    milestone: M2
+    summary: "Every published document is served at its public path with its exact bytes, Markdown as text/plain; charset=utf-8, and the SHA-256 of /posts/<slug>.md equals the content hash shown on the post page."
+    milestone: M4
   - id: R-CRY-10
     title: "Fingerprint"
-    summary: "A 16×16 inline SVG of the block hash bits (§4.4.4), rendered at build time with zero JS, full size on the post page and 16 to 24 px in lists."
-    milestone: M2
+    summary: "A 16×16 inline SVG of a block hash's bits (§4.4.4), rendered at build time with zero JS, shown only under /chain*, beside each block on /chain/."
+    milestone: M4
   - id: R-CRY-11
-    title: "Merkle tree"
-    summary: "An RFC 6962 tree over block hashes in height order; the root appears in the footer and on /chain/, and each post page includes its inclusion proof."
+    title: "Snapshot tree"
+    summary: "Each block's root is an RFC 6962 tree over the documents of that state, one leaf per document bound to its path; each post page includes its inclusion proof and the root; no volatile hash in the footer."
     milestone: M4
   - id: R-CRY-12
     title: "/verify/"
-    summary: "In the browser, pasted text or a dropped .md file is canonicalized, hashed, matched to its block, checked for Merkle inclusion and signature, showing every step, using @noble."
+    summary: "In the browser, a document, the whole site (against /manifest.json) or a kept checkpoint is hashed and checked for inclusion, chain continuity and signatures, showing every step, using @noble, with same-origin requests only."
     milestone: M4
   - id: R-CRY-13
-    title: "Signatures (M5)"
-    summary: "Ed25519 signatures over block hashes in ledger/sigs/<height>.sig, signed locally only; the public key is in ledger/key.json and on /key/; unsigned blocks show as unsigned."
+    title: "Signatures"
+    summary: "Every record carries one Ed25519 signature over its mined block hash, made only in the Signer account after the owner approves; the public key is in genesis, pinned by chain.pin.json and shown on /key/; no block is unsigned."
     milestone: M5
   - id: R-CRY-14
-    title: "OpenTimestamps (M5)"
-    summary: "chain:stamp and chain:upgrade anchor the tip in Bitcoin via OpenTimestamps; /chain/ shows none, pending or confirmed; only these scripts touch the network."
+    title: "OpenTimestamps"
+    summary: "The ledger repository's CI stamps each accepted record and upgrades pending proofs; anchored needs 2 or more agreeing sources; /chain/ shows statuses as of the last publication; builds, tests and browsers never contact calendars."
     milestone: M5
   - id: R-CRY-15
     title: "Bloom filter search (M6)"
@@ -131,6 +132,18 @@ requirements:
     title: "404 is 𝒪"
     summary: "The 404 page shows the 𝔽ₚ field scene walking k·G until it reaches 𝒪, the point at infinity, with its caption from site.yml."
     milestone: M3
+  - id: R-CRY-17
+    title: "Website verification"
+    summary: "/manifest.json lists every document of the current state with its path, hash and inclusion proof; its leaves rebuild the tip's root, and every listed document hashes to its entry."
+    milestone: M4
+  - id: R-CRY-18
+    title: "Independent verification"
+    summary: "A Python reference verifier, written from the whitepaper alone with established, hash-pinned libraries, verifies chain, website and documents and generates fixtures byte-identical to the TypeScript implementation's; each verifies the other's."
+    milestone: M2
+  - id: R-CRY-19
+    title: "Software provenance"
+    summary: "Every content block records the eligible, owner-adopted commit that built it; the signer shows any change of code, the ledger repository's CI re-checks eligibility, and /chain/ links each block's commit."
+    milestone: M5
 
   # 3.3 ASCII engine
   - id: R-ASC-01
@@ -233,3 +246,29 @@ requirements:
     title: "Themes"
     summary: "Light and dark themes follow prefers-color-scheme, with no toggle required."
     milestone: M1
+
+  # 3.6 Publication
+  - id: R-PUB-01
+    title: "Publication and no-op"
+    summary: "vpw publish turns the owner's publishable tree into a new state block through prepare and rehearse, authorize, assemble, accept, deploy and live check; an unchanged state with unchanged code creates no block and deploys nothing."
+    milestone: M5
+  - id: R-PUB-02
+    title: "Authorization"
+    summary: "Only the owner authorizes a block, in the Signer account, after a summary and diff the signer derives from its own copy, with invisible characters shown; the owner types the height; the signer mines, signs once and records the authorization durably first."
+    milestone: M5
+  - id: R-PUB-03
+    title: "Lifecycle and recovery"
+    summary: "Authorized, accepted and deployed are separate states; at most one authorization is pending; void only before acceptance; canonicity by first acceptance; every failure is retryable or terminal with its resolution; recovery is fail-closed."
+    milestone: M5
+  - id: R-PUB-04
+    title: "Private preview"
+    summary: "In private mode the owner previews the publishable tree and drafts from a clean extract of the adopted code, served only on 127.0.0.1 under an unguessable base path and never deployed; drafts are marked and byte-identical to what would be published."
+    milestone: M2
+  - id: R-PUB-05
+    title: "Editorial boundary and publishable tree"
+    summary: "A document is published if and only if it sits at an allowlisted path outside drafts/; production never opens drafts/ and fails on any other path, a draft key, mock content or an id in both; the repository holds no real content."
+    milestone: M2
+  - id: R-PUB-06
+    title: "Adopting a software version"
+    summary: "Production builds use only the code version the owner adopted after an eligibility check and a private preview; publishing reports newer eligible versions but never adopts them."
+    milestone: M5
