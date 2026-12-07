@@ -63,6 +63,13 @@ At M1's close the owner appends `"M1"` to `trace.enforcedMilestones` (Owner acti
 
 ## Status
 
+**M1 is paused (owner, 2026-12-07).** The site's direction changed in whitepaper 0.10.0: a chain
+of authorized states of the whole website, with real content kept outside the repository. S1.8
+and S1.9 resume once that spec-change and the harness gate-change that follows it have merged, so
+that they run against the new specification and nothing is done twice. Until then, no M1 slice
+starts. The code doesn't change meanwhile, and every M1 scenario stays green. R-CNT-04 keeps its
+M1 meaning ("a draft is never published"), and S1.7's scenarios still hold.
+
 | Slice | Branch | Gates | Status |
 |---|---|---|---|
 | S1.0 M1 plan | `m1/s1.0-plan` | none | done (PR #5) |
@@ -83,9 +90,9 @@ At M1's close the owner appends `"M1"` to `trace.enforcedMilestones` (Owner acti
 | S1.4b Page metadata and JSON-LD | `m1/s1.4b-metadata` | G-BDD, G-LH | done (PR #41) |
 | S1.6 Redaction | `m1/s1.6-redaction` | G-REDACT, G-BDD | done (PR #43) |
 | G-VIS on a mock-only build, and G-FIT (`gate-change`) | `gate/g-vis-mock-build` | G-VIS, G-FIT (new), G-SELF | done (PR #44) |
-| S1.7 Drafts and no-JS on every route | `m1/s1.7-drafts-nojs` | G-BDD, G-NOJS | in review |
-| S1.8 Performance, JS and privacy scenarios | `m1/s1.8-nfr-scenarios` | G-BDD, G-LH, G-JS | planned |
-| S1.9 M1 QA run | `m1/s1.9-qa` | none | planned |
+| S1.7 Drafts and no-JS on every route | `m1/s1.7-drafts-nojs` | G-BDD, G-NOJS | done (PR #45) |
+| S1.8 Performance, JS and privacy scenarios | `m1/s1.8-nfr-scenarios` | G-BDD, G-LH, G-JS | paused |
+| S1.9 M1 QA run | `m1/s1.9-qa` | none | paused |
 
 Slices run in this order. S1.5 runs before S1.3a so that post pages get their baselines once,
 with math and code already rendered. S1.5b runs before S1.3a and S1.3b (owner, 2026-12-04): it
