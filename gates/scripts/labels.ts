@@ -21,9 +21,12 @@ export const OWNER_CONTROLLED = [
   '.claude/',
   'docs/whitepaper.md',
   'docs/requirements.yml',
-  'ledger/key.json',
   'features/',
   'lefthook.yml',
+  // The signer, the ledger repository's workflows and the pinned genesis (D-24).
+  'signer/',
+  'ops/ledger-repo/',
+  'chain.pin.json',
 ];
 
 const SPEC_CHANGE = [
@@ -52,6 +55,10 @@ const GATE_CHANGE = [
   'tests/bdd/steps/stop-hook.steps.ts',
   'docs/whitepaper.md',
   'docs/plan.md',
+  // The owner-controlled parts of publication (D-24).
+  'signer/',
+  'ops/ledger-repo/',
+  'chain.pin.json',
 ];
 
 const matches = (patterns: string[], path: string) =>

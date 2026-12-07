@@ -34,8 +34,8 @@ function ownersOf(path: string): string[] {
   return matching.at(-1)?.owners ?? [];
 }
 
-/** §6.3's list: the owner-controlled files, plus real content and the genesis message. */
-const OWNED = [...OWNER_CONTROLLED, 'src/content/', 'ledger/genesis.txt'];
+/** §6.3's list: the owner-controlled files, plus real content. */
+const OWNED = [...OWNER_CONTROLLED, 'src/content/'];
 
 describe('CODEOWNERS', () => {
   it('starts with the one catch-all "*", so every PR requests the owner\'s review', () => {
@@ -72,6 +72,10 @@ describe('CODEOWNERS', () => {
     'package.json',
   ])('gives %s to the owner through the catch-all', (path) => {
     expect(ownersOf(path)).toEqual([OWNER]);
+  });
+
+  it('names no path under ledger/, which this repository no longer holds (ADR-0077)', () => {
+    expect(rules.filter(({ pattern }) => pattern.startsWith('/ledger/'))).toEqual([]);
   });
 
   it('is the only CODEOWNERS file GitHub would read', () => {
