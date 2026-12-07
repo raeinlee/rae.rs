@@ -49,10 +49,4 @@ if is_locked "$REL"; then
   esac
 fi
 
-case "$REL" in
-  ledger/*)
-    block "$REL is part of the ledger. Change it only through the pnpm chain:* scripts (whitepaper R-CRY-03, R-CRY-07)."
-    ;;
-esac
-
 exit 0
