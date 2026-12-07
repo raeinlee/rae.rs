@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.9.0 |
-| Date | 2026-12-06 |
+| Version | 0.10.0 |
+| Date | 2026-12-07 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.10.0: The direction of the snapshot ledger. The site becomes a chain of authorized states of the whole website, not of individual posts (Abstract). Three macOS accounts separate coding agents, the owner's content and the signing key (§2.5, ADR-0068). Real content lives in an editorial store outside the repository. A document is published if and only if it sits at an allowlisted path of the publishable tree, outside `drafts/`, and the `draft` field is removed (§2.3, R-PUB-05, ADR-0072). Editorial text and structural output are defined, and G-COPY checks that every visible word comes from committed content (§2.3, R-CNT-12, ADR-0075). The boundary gate replaces G-HUMAN (§6.1, ADR-0074). A new §4.6 describes the build modes `production`, `private` and `preview` (ADR-0073), the publication stages, the lifecycle (authorized, accepted, deployed; void only before acceptance; canonicity by first acceptance) and its failure classes (ADR-0069), explicit adoption of software versions (ADR-0070), and the hosting split (ADR-0071). A new §4.7 holds the threat model. Requirements: R-CRY-08 (amendments) is removed; R-PUB-01 to R-PUB-06, R-CRY-17 to R-CRY-19 and R-CNT-12 are added; the affected R-IDs are reworded; R-CNT-04 keeps its meaning. Markdown only (D-23, ADR-0076). Owner decisions D-13 to D-24 (§9). §8's M2, M4, M5 and M7 get new contents; §10 gets the new risks. The publishing flow of §4.3, `chain:mint`, amendments and D-8's alternative are removed. Protocol v1's byte formats replace §4.3's pipeline and §4.4 in the next minor version.
 - 0.9.0: G-VIS screenshots a build made from mock content only, so the owner's words never change a baseline, and the repository's `dist/` is left to the other gates (§2.3, §6.1). A new gate, G-FIT, checks the real build without baselines: no page scrolls sideways and no text spills out of its box at 375 and 1280 px, in every engine (§6.1). It is a browser gate, so `pnpm gauntlet:quick` leaves it out (§6.7). The gate-change PR that brings this may replace G-VIS's baselines once (§6.3). ADR-0066.
 - 0.8.5: A JSON-LD data block, `<script type="application/ld+json">`, is structured data, not client JS (ADR-0064). "Client JS" and "script" in requirements and scenarios mean script a browser runs; a data block is allowed on any page, isn't counted by G-JS, and must not contain a `<` that could close the element (§4.5). R-CNT-05's JSON-LD is written as such a block (§3.1).
 - 0.8.4: Brought the spec in line with the current CI layout (ADR-0060, ADR-0061). CI runs the gates in parallel jobs, with G-SELF's patches split across several of them, and one `gauntlet` check merges their reports; the workflow and its test own the list of jobs (§6.1). `pnpm gauntlet:quick` leaves out G-SELF as well as G-LH and the browser gates (§6.1, §6.7).
@@ -31,11 +32,11 @@
 
 ## Abstract
 
-This is the plan for a personal website that works as a tech blog, a portfolio of past work and achievements, and a home page for a software engineer. Its concept is that every piece of published writing is cryptographically accounted for. Each post is a block in an append-only hash chain, mined to a small proof of work, and drawn as a fingerprint generated from its block hash. All blocks are committed to a Merkle tree. The chain tip is anchored in Bitcoin through OpenTimestamps, and anyone can check a post with nothing more than `curl` and `sha256sum`.
+This is the plan for a personal website that works as a tech blog, a portfolio of past work and achievements, and a home page for a software engineer. Its concept is that everything the site publishes is cryptographically accounted for. The website is a chain of authorized states. Each time the owner publishes, the whole public state of the site (every post, work entry, log entry and line of site copy) is committed to one block: a Merkle root over its documents, mined to a small proof of work, drawn as a fingerprint of its hash, and signed once by the owner's key in a separate macOS account. Only documents in the publishable tree are ever published; drafts and editorial history stay private. Each block is recorded in a public ledger and anchored in Bitcoin through OpenTimestamps, automatically. Anyone can check a document with nothing more than `curl` and `sha256sum`, and the whole site with an independent verifier.
 
 The page itself is quiet: text, two typefaces, one accent color. The one loud object is a live ASCII rendering of the curve y² = x³ + 7 (the secp256k1 equation) over the complex numbers, where it is a torus.
 
-The site is built by AI agents whose code the owner does not read. Confidence comes from a gauntlet of executable constraints defined in §2 and §6. **Those two sections are binding. Everything else is specification.**
+The site is built by AI agents whose code the owner does not read. The agents work in an account of their own and never see real content or the key. Confidence comes from a gauntlet of executable constraints defined in §2 and §6. **Those two sections are binding. Everything else is specification.**
 
 ---
 
@@ -133,7 +134,7 @@ Robert C. Martin ("Uncle Bob") describes not reading the code his agents write. 
 
 | ID | Principle | What it means here |
 |---|---|---|
-| P1 | Constraints before code | M0 builds the full gauntlet around an empty site. No feature work starts until every gate whose target exists runs and is proven to fail on bad input (G-SELF). G-CHAIN, G-MOCK and G-BENCH land with their targets, each with its self-test patch in the same slice. |
+| P1 | Constraints before code | M0 builds the full gauntlet around an empty site. No feature work starts until every gate whose target exists runs and is proven to fail on bad input (G-SELF). G-CHAIN, G-MOCK, G-BENCH, G-BOUNDARY and G-COPY land with their targets, each with its self-test patch in the same slice or in the `gate-change` PR that comes before it. |
 | P2 | Behavior lives in Gherkin | Feature files are the contract and the owner's main review surface. |
 | P3 | Test first | Every behavior change starts with a failing test: unit, property or acceptance. The PR SHOULD show the new tests failing before the implementation (the failing run in its evidence). |
 | P4 | Tests must bite | Coverage shows code ran. Mutation testing shows tests notice when it's wrong. Both are gated. |
@@ -151,7 +152,8 @@ Robert C. Martin ("Uncle Bob") describes not reading the code his agents write. 
 2. The preview deployment of the PR.
 3. The gate report (§6.5).
 4. ADRs.
-5. Real content, which he writes himself (§2.3).
+5. Real content, which the owner writes in the editorial store, outside the repository (§2.3, §2.5).
+6. Each publication: the owner previews it privately, and authorizes it in the Signer account after reading the summary and the diff the signer shows (§4.6, R-PUB-02).
 
 **The owner does not review source code.** Write PR descriptions about behavior and evidence, not implementation.
 
@@ -159,15 +161,25 @@ Robert C. Martin ("Uncle Bob") describes not reading the code his agents write. 
 
 The gauntlet covers code. Content is different: **every word a visitor reads as the owner's is written by the owner.** That includes posts, work entries, the log, the bio, the one-line intro, scene captions, the 404 copy, the genesis message, and any other site copy.
 
-- Agents MUST NOT create, edit, rewrite, translate, summarize or "polish" real content, even for typos. They MAY point out problems in the PR description.
-- Agents MAY write **mock content**, but only under `src/content/_mock/`, and every mock file MUST be marked `mock: true`. Mock content should be creative, plausible placeholders that exercise the layout (long titles, CJK text, math, code blocks), never text that could pass as the owner's.
-- All site copy lives in one owner-written file, `src/content/site.yml`, with a mock twin at `src/content/_mock/site.yml`. Components read strings from it. This includes accessible labels, such as `aria-label`, and status words shown to visitors. Tests assert on structure, or read expected strings from the same file, never on hard-coded copy.
-- Dev and preview builds use mock content when real content is missing. Production builds MUST NOT contain any mock content (G-MOCK). G-VIS screenshots a build made from mock content only, so the owner's words never change a visual baseline (ADR-0066).
-- The edit hook blocks agents from `src/content/**` (except `_mock/`) and `ledger/genesis.txt` on every branch (§6.7). CI rejects agent-authored commits that touch real content (G-HUMAN).
+**Where content lives.** Real content and drafts live only in the owner's editorial store, `~/vpw/content/`, in the Owner account (§2.5, ADR-0072). They never enter the engineering repository. The repository holds code, mock content and sample sites only.
+
+- Agents MUST NOT read, create, edit, move, rewrite, translate, summarize or "polish" real content, drafts or real site copy, even for typos, and MUST NOT look for the editorial store. They MAY point out problems the owner shows them.
+- Agents MAY write **mock content**, but only under `src/content/_mock/` (mock drafts under `src/content/_mock/drafts/`), and every mock file MUST be marked `mock: true`. Mock content should be creative, plausible placeholders that exercise the layout (long titles, CJK text, math, code blocks), never text that could pass as the owner's.
+- All site copy lives in one owner-written file, `site.yml`, in the publishable tree, with a mock twin at `src/content/_mock/site.yml`. Components read strings from it. This includes accessible labels, such as `aria-label`, and status words shown to visitors. Tests assert on structure, or read expected strings from the same file, never on hard-coded copy.
+- Engineering builds (`preview` mode) read mock content only. Production builds MUST NOT contain any mock content (G-MOCK). G-VIS screenshots a build made from mock content only, so the owner's words never change a visual baseline (ADR-0066).
+- The edit hook blocks agents from `src/content/**` (except `_mock/`) on every branch (§6.7). The boundary gate fails any PR whose tree holds content outside `src/content/_mock/`, or an unmarked mock file (G-BOUNDARY, ADR-0074).
+
+**The publishable tree** (R-PUB-05, ADR-0072). A content root holds the publishable tree, an allowlist of exactly `site.yml`, `posts/<id>.md`, `work/<id>.md` and `log/<id>.yml`, and `drafts/`, with the same layout. A document is published **if and only if** it sits at an allowlisted path outside `drafts/`. No field grants or withholds eligibility: there is no `draft` field, and a `draft` key fails the build. Production builds read only allowlisted paths, never open `drafts/`, and fail on any other path. Publishing a new document is a move from `drafts/` into the tree. Editing a published document is plain editing; the next publication commits the new state.
+
+**Editorial text and structural output** (R-CNT-12, ADR-0075).
+- **Editorial text** is every natural-language word a visitor can read or hear: text nodes, `alt`, `title`, `aria-label` and `aria-description`, `placeholder`, `<title>`, the meta description, Open Graph and Twitter tags, string values in JSON-LD, and feed text. It includes labels, navigation, headings, captions, descriptions of ASCII scenes, empty states, error pages, and the prose of verification instructions. It MUST come from a committed document: the collections, `site.yml` (templates with placeholders such as `{height}`), or the genesis message.
+- **Structural output** is derived by code from committed data or from the protocol, and is not content: hashes, heights, numbers, ISO dates, URLs and paths; HTML, CSS and SVG structure, fingerprints and ASCII glyphs; markup for math and code generated from committed Markdown; JSON keys, `@type` and language codes; and command lines and protocol names from a short, owner-approved allowlist kept in `gates/`.
+- Code MUST render data in locale-neutral forms only (ISO dates, digits). Any word comes from committed content. G-COPY enforces this (§6.1). A new content type needs its own rules in this whitepaper, or its words fail G-COPY.
+- Completeness (nothing rendered comes from outside the committed state) is an engineering guarantee, checked on every PR. It is never presented as cryptographic (§4.7).
 
 ### 2.4 Rules agents MUST NOT break
 
-**Owner-controlled files** are `gates/`, `.github/`, `CODEOWNERS`, `CLAUDE.md`, `.claude/`, `docs/whitepaper.md`, `docs/requirements.yml`, `ledger/key.json`, `features/` and `lefthook.yml`. An agent MAY create them on a branch; that is how M0 builds the gauntlet. **Once a file exists on `master`, it is locked.** Hooks block changes during the session (§6.7), and CODEOWNERS blocks the merge wherever GitHub enforces it (§6.3).
+**Owner-controlled files** are `gates/`, `.github/`, `CODEOWNERS`, `CLAUDE.md`, `.claude/`, `docs/whitepaper.md`, `docs/requirements.yml`, `features/`, `lefthook.yml`, `signer/`, `ops/ledger-repo/` and `chain.pin.json` (D-24). An agent MAY create them on a branch; that is how M0 builds the gauntlet. **Once a file exists on `master`, it is locked.** Hooks block changes during the session (§6.7), and CODEOWNERS blocks the merge wherever GitHub enforces it (§6.3).
 
 An agent MUST NOT:
 
@@ -178,11 +190,55 @@ An agent MUST NOT:
 - Add `.skip`, `.only` or `.todo` to tests, or delete or weaken an existing test or scenario.
 - Update visual or golden snapshots without the `snapshot-update` label and a one-line reason per snapshot.
 - Suppress a type or lint error inline (`@ts-ignore`, `@ts-expect-error`, `biome-ignore`) without an ADR reference such as `ADR-0007` on the same line.
-- Modify or delete existing entries in `ledger/chain.json`, or existing files in `ledger/sigs/`.
+- Read, create, edit or move real content, drafts or real site copy, or look for the editorial store (§2.3).
+- Create a production ledger record, a genesis, the pin (`chain.pin.json`) or an adoption, or publish anything. Only the owner does these (§4.6).
+- Touch signing material, the Signer account, Cloudflare credentials, the ledger repository's deploy key or backups. The only key an agent creates is the clearly labelled TEST key under `tests/fixtures/chain/`.
 - Mark a mutant as equivalent without an entry in `gates/equivalent-mutants.md` explaining why.
-- Edit an accepted feature file. Behavior changes go in a separate PR labeled `spec-change`.
+- Edit an accepted feature file. Behavior changes go in a separate PR labeled `spec-change`. One exception: when a change to an accepted feature file needs step definitions or code, which a `spec-change` PR can't carry, the feature file changes in the implementing slice's own PR, in a session the owner starts with the harness unlock (§6.7), and the owner reviews that PR.
 
 Proposals to change a gate go in a separate PR labeled `gate-change`, with an ADR. Only the owner merges these.
+
+### 2.5 Accounts, stores and trust boundaries
+
+Three macOS accounts on the owner's Mac separate the three trust domains. The operating system enforces the separation, so it holds for every process, whatever started it (ADR-0068, D-13).
+
+| Account | Kind | Holds | Runs |
+|---|---|---|---|
+| **Engineering** | standard user | a clone of the engineering repository: code, mock content, sample sites | coding agents of any vendor; their hooks, servers and dependencies |
+| **Owner** | admin | the editorial store `~/vpw/` | private previews and publication, from clean extracts of adopted code |
+| **Signer** | standard user | the signing seed and the signing history | the signer, `vpw-sign`, and nothing else |
+
+- Coding agents MUST run only in the Engineering account. The Owner account never runs a coding agent and never builds from an agent's working tree.
+- The owner's home folder and the store are mode `700`, so no other account can read them.
+- Code reaches the Owner account only as a clean extract, from public GitHub, of the adopted commit (§4.6) or of a commit being evaluated for adoption.
+- The Owner and Signer accounts exchange files through one folder, in a group of exactly those two accounts (mode `2770`).
+- The owner enters the Signer account at the login window, so each approval happens on the system's secure input path.
+- The agents' GitHub account can't reach the ledger repository. Only the owner pushes to it.
+- Before anything relies on this separation, and again after each macOS upgrade, the owner checks it: the Engineering account can't read the owner's home, the store or the exchange folder.
+
+**The editorial store** (ADR-0072):
+
+| Path | Holds |
+|---|---|
+| `~/vpw/content/` | the owner's publishable tree and `drafts/` (§2.3) |
+| `~/vpw/release.json` | the adopted code version, `{code}` (§4.6) |
+| `~/vpw/workspace/<sha>/` | clean extracts of code, with their caches |
+| `~/vpw/journal/`, `~/vpw/outbox/` | publication state, and the public files waiting to be accepted |
+| `~/vpw/secrets/` | the deploy token and the ledger repository's deploy key |
+
+**Backups** (D-19): the content and the journal go to two encrypted destinations, one of them off site, with a restore test every quarter. The signing seed is backed up offline only, from the Signer account (paper or an encrypted USB drive), apart from every other backup, and never in Time Machine or a cloud service.
+
+**Trust boundaries:**
+
+| Process | Real content | Key | Deploy token, ledger push | Network | Enforced by |
+|---|---|---|---|---|---|
+| Coding agents | no | no | no | yes | the account boundary (§2.5) |
+| Engineering CI and the engineering Worker | mock only | no | no | yes | the boundary gate (§6.1) |
+| Private preview (owner) | the store, drafts included | no | no | denied | a clean extract; `127.0.0.1`; an unguessable base path (§4.6) |
+| Prepare and assemble (owner) | the store, read only | no | no | denied | network denial for every step that reads the store |
+| Signer | its own copy of the public candidate | yes | no | no | a separate account; the login window; it parses no content |
+| Accept and deploy (owner) | the outbox (public files) only | no | yes | yes | the Owner account |
+| Ledger repository CI | public records | no | its own token | yes | a separate repository; code pinned by commit |
 
 ---
 
@@ -190,11 +246,11 @@ Proposals to change a gate go in a separate PR labeled `gate-change`, with an AD
 
 ### 3.1 Content and pages (R-CNT)
 
-**R-CNT-01 Collections.** Three content collections, validated by schema at build time. Any violation fails the build.
+**R-CNT-01 Collections.** Three content collections, validated by schema at build time. Any violation fails the build. Log entries are YAML. Posts and work entries are Markdown (`.md`) only, and no collection has a `draft` field: whether a document is published depends only on where it is (R-PUB-05). Both arrive with the editorial boundary in M2 (D-23, ADR-0076, ADR-0072).
 
 | Collection | Fields |
 |---|---|
-| `posts` | `title`, `summary` (≤ 160 chars), `date`, `tags` (string[]), `draft` (bool), `lang` (default `"en"`) |
+| `posts` | `title`, `summary` (≤ 160 chars), `date`, `tags` (string[]), `lang` (default `"en"`) |
 | `work` | `title`, `role`, `org`, `orgVisibility` (`"named"` or `"redacted"`), `orgDescriptor` (required when redacted, for example "European mobile games studio"), `period` `{ start: "YYYY-MM", end?: "YYYY-MM" }`, `stack` (string[]), `outcomes` (string[], at most 5), `links` (`{ label, url }[]`), `featured` (bool), `order` (int) |
 | `log` | `date`, `kind` (`"talk"`, `"release"`, `"publication"`, `"award"`, `"oss"`, `"milestone"`), `title`, `url?`, `note?` |
 
@@ -204,15 +260,16 @@ Every collection item MAY set `mock: true`. Mock items live only under `src/cont
 
 | Route | Content | Client JS |
 |---|---|---|
-| `/` | Hero, one-line intro, latest 5 blocks, 3 featured work entries, contact links | Hero island |
-| `/posts/` | All posts as a block explorer: height, mini fingerprint, title, date, hash prefix | None |
-| `/posts/<slug>/` | Post plus block footer (R-CNT-03) | None |
-| `/posts/<slug>.md` | Canonical bytes (R-CRY-09) | n/a |
+| `/` | Hero, one-line intro, latest 5 posts, 3 featured work entries, contact links | Hero island |
+| `/posts/` | All posts, newest first, with title and date | None |
+| `/posts/<slug>/` | Post plus its verification section (R-CNT-03) | None |
+| `/posts/<slug>.md`, `/work/<slug>.md`, `/log/<id>.json`, `/site.json` | Each published document's exact bytes (R-CRY-09) | n/a |
+| `/manifest.json` | The current state's documents, hashes and inclusion proofs (R-CRY-17) | n/a |
 | `/work/` | Work entries, featured first, then newest period first | None |
 | `/work/<slug>/` | Work entry detail | None |
 | `/about/` | Bio, log timeline, globe scene (D-1) | Globe island |
-| `/chain/` | Ledger explorer: tip, Merkle root, every block, timestamp status | None |
-| `/chain.json` | Ledger plus derived data, used by `/verify/` | n/a |
+| `/chain/` | Ledger explorer: every block, newest first, with its fingerprint, hash, time, code version and timestamp status; genesis shown as the chain's identity, with its message | None |
+| `/chain.json`, `/chain/<h>.json`, `/chain/<h>.ots` | The ledger's records, timestamp proofs and statuses, used by `/verify/` | n/a |
 | `/verify/` | Client-side verification tool (R-CRY-12) | Verify island |
 | `/key/` | Public key and its fingerprint | None |
 | `/search/` | Bloom filter search (R-CRY-15) | Search island |
@@ -221,64 +278,69 @@ Every collection item MAY set `mock: true`. Mock items live only under `src/cont
 
 Every address that is not a route above answers with the not-found page and status 404. No address serves the not-found page with status 200, its own addresses (`/404`, `/404.html`) included. No ADR can accept a 200 here (OD-10, ADR-0028).
 
-**R-CNT-03 Post block footer.** Every published post ends with a block section, headed from `site.yml`, showing: full-size fingerprint, height, block hash, previous block hash (linked), content hash, nonce, difficulty bits, time, signature status, timestamp status, amendments if any, the Merkle inclusion proof inside `<details>`, and a command for verifying it yourself, labelled from `site.yml`:
+**R-CNT-03 Post verification section.** Every published post ends with a verification section, headed from `site.yml`, showing: its content hash, a link to its published document, the snapshot root and its inclusion proof inside `<details>`, "block h" (worded in `site.yml`) linking to `/chain/#h`, and a command for verifying it yourself, labelled from `site.yml`:
 
 ```sh
 curl -s https://<domain>/posts/<slug>.md | sha256sum
 ```
 
-**R-CNT-04 Drafts.** Drafts never appear in routes, feeds, the sitemap, the ledger or the search index.
+Block hashes, fingerprints and other block fields appear only under `/chain*` (D-20), so a new block never changes a post page except for its proof, root and height.
+
+**R-CNT-04 Drafts.** A draft is never published: it never appears in routes, feeds, the sitemap, any block or the search index. Where drafts live, and how production never reads them, is R-PUB-05.
 
 **R-CNT-05 Feeds and metadata.** Full-content RSS, sitemap, canonical URLs, a unique title and description per page, Open Graph and Twitter cards, and JSON-LD (`BlogPosting`, `Person`). JSON-LD is written as a data block, `<script type="application/ld+json">`, which is structured data, not client JS (§4.5).
 
-**R-CNT-06 OG images.** Each post gets a 1200×630 image generated at build time, showing its fingerprint, title and block height. The tool is chosen by ADR.
+**R-CNT-06 OG images.** Each post gets a 1200×630 image generated at build time, showing its title and no block data (D-20), so publishing a later block never changes it. The tool is chosen by ADR.
 
 **R-CNT-07 Build-time rendering only.** Math uses KaTeX via `remark-math` and `rehype-katex`, and renders as MathML only, with no KaTeX stylesheet or fonts (R-NFR-03). Math is on in every Markdown file, with no per-post flag: `$…$` and `$$…$$` are math, and a literal dollar sign is written `\$`. The build fails, naming the file and line, when inline math is followed directly by a digit, as in `$5 and then $10`. Code uses Shiki. Neither ships client JS.
 
 **R-CNT-08 Redaction.** When `orgVisibility` is `"redacted"`, the org name MUST NOT appear anywhere in build output: HTML, JSON, feeds, OG images or source maps. Gate G-REDACT searches `dist/` for it.
 
-**R-CNT-10 Mock content.** Dev and preview builds fall back to `src/content/_mock/` for any collection or copy that has no real content, and show a small mock-content marker in the footer, worded in `site.yml`. Production builds (`SITE_ENV=production`) MUST fail if any page, feed, sitemap entry, OG image or ledger block comes from mock content, or if `src/content/site.yml` is missing a required string. G-MOCK is proven in M1 against sample content kept under `tests/`, and enforced on the repo's own production build from S7.2, when real content exists.
+**R-CNT-10 Mock content.** Builds that aren't production builds use mock content from `src/content/_mock/` where they have no real content (in `preview` mode, everywhere; §4.6), and show a small mock-content marker in the footer, worded in `site.yml`. Production builds (`SITE_ENV=production`) MUST fail if any page, feed, sitemap entry, OG image or block comes from mock content, or if `site.yml` is missing a required string. G-MOCK proves this on sample content kept under `tests/`; from M5, the publication gate also checks the owner's real candidate (§4.6).
 
-**R-CNT-11 Empty states.** With real content but empty collections, production still builds: `/posts/` and the home page show the chain with only its genesis block and the line from `site.yml` for "no posts yet"; the work and log sections are hidden; nav links to empty sections are hidden.
+**R-CNT-11 Empty states.** With real content but empty collections, production still builds: `/posts/` and the home page show the line from `site.yml` for "no posts yet"; the work and log sections are hidden; nav links to empty sections are hidden. A site whose chain holds only genesis is never deployed (R-CRY-05).
+
+**R-CNT-12 Copy coverage.** Every word a visitor can read or hear comes from a committed document (§2.3). G-COPY builds the mock site with every editorial string pseudo-localized (each letter replaced by a look-alike letter, keeping its length) and fails on any visitor-readable word, in `dist/`, the feeds or the JSON-LD, that is neither pseudo-localized nor matched by the owner-approved structural allowlist in `gates/` (ADR-0075).
 
 **R-CNT-09 No-JS.** Every route shows its main content with JavaScript disabled. `/verify/` instead shows instructions for verifying with command-line tools.
 
 ### 3.2 Cryptographic layer (R-CRY)
 
-**R-CRY-01 Canonical bytes.** Hashes are computed over source content, never over rendered HTML, so dependency upgrades never change hashes. The format is specified in §4.4.1.
+The site commits to states, not to individual posts. Each publication makes one block over the whole public state of the site: its snapshot (every published document) and the code that built it. Protocol v1 specifies the byte formats (§4.4). R-CRY-08 (amendments) was removed in 0.10.0: an edit is plain editing, and the next block commits the new state. Its ID is not reused.
 
-**R-CRY-02 Content hash.** `contentHash = SHA-256(canonical bytes)`, encoded as lowercase hex.
+**R-CRY-01 Published documents.** Hashes are computed over each published document's bytes, never over rendered HTML, so dependency upgrades never change hashes. A deterministic projection turns the owner's sources into those bytes (§4.4); it is the only normalization step, and the build reads only its output.
 
-**R-CRY-03 Ledger.** `ledger/chain.json` is an append-only array of block entries, specified in §4.4.2. Until launch, builds use `ledger/fixtures/chain.json` with sample posts. The production ledger is created at launch, starting from its genesis block (S7.2).
+**R-CRY-02 Content hash.** `contentHash = SHA-256(document bytes)`, encoded as lowercase hex.
 
-**R-CRY-04 Proof of work.** A block hash MUST have at least `bits` leading zero bits. The default is 16 bits (D-8). Mining is deterministic: the nonce search starts at 0 and counts up.
+**R-CRY-03 Ledger.** The ledger is an append-only sequence of block records, one per authorized state of the site. Its canonical copy is a public ledger repository, separate from the engineering repository, to which only the owner pushes; the site mirrors it under `/chain*`. Engineering builds use a fixture chain mined and signed at build time with a TEST key, labelled as a TEST chain. The engineering repository never holds a production record (§4.6).
 
-**R-CRY-05 Genesis.** Block 0 has kind `genesis`, `prev` of 64 zeros, and `content` set to the SHA-256 of the genesis message (D-4), which is stored in `ledger/genesis.txt`.
+**R-CRY-04 Proof of work.** Every block hash MUST have at least 16 leading zero bits (D-8). Mining is deterministic: the nonce search starts at 0 and counts up. The proof of work is symbolic. A block is mined first and then signed once, so the signature covers the mined hash.
 
-**R-CRY-06 Chain verification.** `pnpm chain:verify` runs in every build and in CI. It checks that:
+**R-CRY-05 Genesis.** Block 0 establishes the chain's identity: it carries the owner's genesis message (D-4) and public key, and commits to no website content and no software. Block 1 is the first authorized content state. Nothing is deployable at height 0, and verifying a genesis-only chain reports that no content is committed. After genesis, `chain.pin.json` in the engineering repository pins the chain's identity (owner-controlled).
+
+**R-CRY-06 Chain verification.** A verifier checks that:
 - heights run contiguously from 0;
-- each `prev` equals the previous block's hash;
-- every hash recomputes from its header;
-- every block meets its proof of work;
-- every non-draft post has exactly one `post` block;
-- every post's current content hash equals the `content` of its latest `post` or `amend` block ("no drift");
-- every signature present verifies.
+- each block links to the previous block's hash;
+- every hash recomputes from its header and meets the proof of work;
+- every record's signature verifies under the genesis key;
+- time never decreases;
+- genesis and its key equal the pin, where the pin is available.
 
-**R-CRY-07 Append-only.** CI compares the ledger with the base branch. Existing entries MUST be byte-identical. Only appends are allowed.
+The build itself verifies nothing. G-CHAIN verifies the built site with the TypeScript verifier and the reference verifier (R-CRY-18).
 
-**R-CRY-08 Amendments.** Changing a published post requires `pnpm chain:amend <slug> --note "<reason>"`. This appends a block of kind `amend` with `ref` set to the original post's height. The post page shows how many times it was amended, worded in `site.yml`, and lists each amendment's note and hash.
+**R-CRY-07 Append-only.** Accepted records never change. The ledger repository's CI rejects any push that modifies or removes a record, and the publication gate checks that the site's chain extends the ledger, with its tip equal to the ledger's tip.
 
-**R-CRY-09 Raw verification.** `/posts/<slug>.md` serves the canonical bytes as `text/plain; charset=utf-8`. Running `curl -s <url> | sha256sum` MUST equal the content hash shown on the post page.
+**R-CRY-09 Raw verification.** Every published document is served at its public path (R-CNT-02) with its exact bytes, as `text/plain; charset=utf-8` for Markdown. Running `curl -s https://<domain>/posts/<slug>.md | sha256sum` MUST equal the content hash shown on the post page.
 
-**R-CRY-10 Fingerprint.** Specified in §4.4.4. It is inline SVG rendered at build time, with zero JS. It appears full size on the post page and as a 16 to 24 px mini version in lists. At 16 bits of proof of work, the top row is always empty. This is intended, and `/chain/` explains it.
+**R-CRY-10 Fingerprint.** A 16×16 drawing of a block hash's bits, specified in §4.4.4. It is inline SVG rendered at build time, with zero JS, and appears only under `/chain*` (D-20): beside each block on `/chain/`. At 16 bits of proof of work, the top row is always empty. This is intended, and `/chain/` explains it.
 
-**R-CRY-11 Merkle tree.** An RFC 6962 tree over block hashes in height order (§4.4.3). The root appears in the site footer (first 16 hex characters, linking to `/chain/`) and in full on `/chain/`. Each post page includes its inclusion proof.
+**R-CRY-11 Snapshot tree.** Each block's root is the root of an RFC 6962 tree over the documents of that state, one leaf per document, bound to its path (§4.4). Each post page includes its document's inclusion proof and the root inside `<details>` (R-CNT-03). No volatile hash appears in the site footer.
 
-**R-CRY-12 `/verify/`.** The visitor pastes text or drops a `.md` file. The page canonicalizes and hashes it in the browser, finds the matching block in `/chain.json`, checks Merkle inclusion against the published root, and verifies the signature. It shows the input and output of every step. It uses `@noble/hashes` and `@noble/curves`.
+**R-CRY-12 `/verify/`.** Three modes: a single document (dropped or pasted), the whole website against `/manifest.json`, and a checkpoint the visitor kept. The page hashes in the browser, checks inclusion against the tip's root and the chain up to the tip (or the checkpoint), and verifies the signatures. It shows the input and output of every step, makes same-origin requests only, and uses `@noble/hashes` and `@noble/curves`.
 
-**R-CRY-13 Signatures (M5).** Ed25519 over the 32-byte block hash, stored as `ledger/sigs/<height>.sig`. Signing is local-only, via `pnpm chain:sign <height>`, with the private key path read from an environment variable. The private key is never committed and never available in CI. The public key lives in `ledger/key.json` (protected by CODEOWNERS) and on `/key/`. Unsigned blocks are allowed and shown as unsigned, worded in `site.yml`.
+**R-CRY-13 Signatures.** Every record carries one Ed25519 signature over its mined block hash. Only the owner signs, in the Signer account, after approving the state (R-PUB-02). The key never leaves that account: it is never in a repository, in CI or in the Owner account. The public key is in genesis, pinned by `chain.pin.json`, and shown on `/key/`. There are no unsigned blocks.
 
-**R-CRY-14 OpenTimestamps (M5).** `pnpm chain:stamp` submits the tip block hash to OpenTimestamps calendars and writes `ledger/ots/<height>.ots`. Stamping the tip commits to every earlier block through the hash chain. `pnpm chain:upgrade` upgrades pending proofs once they have a Bitcoin attestation. `/chain/` shows each block's status (none, pending, or confirmed with the Bitcoin block height), worded in `site.yml`. `/chain.json` keeps the values in §4.4.5. Network calls happen only in these scripts, run locally or in a scheduled workflow that opens a PR. Builds and tests use committed files and fixtures and never touch the network.
+**R-CRY-14 OpenTimestamps.** The ledger repository's CI stamps each accepted record with OpenTimestamps, and upgrades pending proofs on a schedule. A proof counts as anchored only when its attestation matches block headers from at least 2 independent sources. `/chain/` shows each record's status (not yet submitted, pending, or anchored in Bitcoin block N), worded in `site.yml`, as of the evidence snapshot taken at the last publication. Statuses refresh at the next publication. Builds, tests and visitors' browsers never contact calendars or block explorers.
 
 **R-CRY-15 Bloom filter search (M6).** Each post gets a Bloom filter over its normalized tokens: NFKC, lowercased, split on anything that isn't a letter or digit, dropping tokens shorter than 2 characters. Each filter is sized for a target false-positive rate of p = 1%:
 
@@ -288,6 +350,12 @@ curl -s https://<domain>/posts/<slug>.md | sha256sum
 The k indices come from double hashing (Kirsch–Mitzenmacher) over the SHA-256 of the token. The index ships as one binary file. The UI says that results are probabilistic and shows the expected false-positive rate. Optionally, it visualizes the bit array, lighting up the k bits for each query token.
 
 **R-CRY-16 404 is 𝒪.** The 404 page shows the 𝔽ₚ field scene (§3.3) walking k·G until it reaches 𝒪, the point at infinity and the group's identity element. Its caption comes from `site.yml` (§2.3).
+
+**R-CRY-17 Website verification.** `/manifest.json` lists every document of the current state with its path, hash and inclusion proof. Rebuilding the tree from it gives the tip's root, and every listed document, fetched from its path, hashes to its entry. The manifest describes the current state only; it is derived, and never part of a block or the ledger.
+
+**R-CRY-18 Independent verification.** A reference verifier in Python, written from this whitepaper alone and using only established libraries pinned with hashes, verifies the chain, the website and any single document, and generates the protocol fixtures. Its fixtures are byte-identical to those of the TypeScript implementation, and each implementation verifies the other's. A written procedure lets anyone verify with standard command-line tools alone.
+
+**R-CRY-19 Software provenance.** Every content block records the commit of the code that built that state. That commit is eligible (reachable from `master` with a green `gauntlet` check) and adopted by the owner (R-PUB-06). The signer shows any change of code prominently, the ledger repository's CI re-checks eligibility publicly, and `/chain/` links each block's commit.
 
 ### 3.3 ASCII engine (R-ASC)
 
@@ -374,6 +442,20 @@ The k indices come from double hashing (Kirsch–Mitzenmacher) over the SHA-256 
 
 **R-NFR-10 Themes.** Light and dark, following `prefers-color-scheme`. No toggle required.
 
+### 3.6 Publication (R-PUB)
+
+**R-PUB-01 Publication and no-op.** `vpw publish`, run by the owner in the Owner account, turns the owner's publishable tree into a new state block through the stages in §4.6: prepare and rehearse, authorize, assemble, accept, deploy, and check live. A state equal to the tip's, with the same code, creates no block and deploys nothing.
+
+**R-PUB-02 Authorization.** Only the owner authorizes a block, in the Signer account. The signer copies the candidate, accepts only regular files at publishable-tree paths (never a draft path), and checks their bytes. It derives the height and `prev` from its own history and the time from its own clock. It shows a summary (chain, height, time, code, document count; added, changed and removed paths) and a diff against its own copy of the last published state, with every invisible, bidirectional or zero-width character shown as `<U+XXXX>`. The owner approves by typing the height. The signer then mines, signs once, and records the authorization durably before it emits anything.
+
+**R-PUB-03 Lifecycle and recovery.** A block is authorized, accepted or deployed, each a separate state (§4.6, ADR-0069). At most one authorization is pending. A pending authorization may be voided; an accepted block never can. The canonical block at each height is the one accepted into the ledger repository. Every failure is retryable or terminal and has a defined resolution (§4.6). A signer whose history is missing refuses to authorize until the owner completes recovery.
+
+**R-PUB-04 Private preview.** The owner previews the publishable tree together with `drafts/` in `private` mode (§4.6, ADR-0073): built in the Owner account from a clean extract of the adopted code, served only on `127.0.0.1` under an unguessable base path that never appears on a command line, and never deployed. Drafts are marked, worded in `site.yml`, and their documents are byte-identical to what would be published.
+
+**R-PUB-05 Editorial boundary and publishable tree.** A document is published if and only if it sits at an allowlisted path of the publishable tree outside `drafts/` (§2.3). Production builds read only those paths and never open `drafts/`. They fail on any other path, on a `draft` key, on mock content, and on an id used both in the tree and in `drafts/`. The engineering repository holds no real content (G-BOUNDARY).
+
+**R-PUB-06 Adopting a software version.** Production builds use only the code version the owner adopted (§4.6, ADR-0070). Adopting checks that the commit is eligible and renders a private preview with it. Publishing reports newer eligible versions but never adopts them, so engineering activity never changes production.
+
 ---
 
 ## 4. Architecture
@@ -385,13 +467,13 @@ Versions checked on npm on 2026-11-27, and `@astrojs/markdown-remark` on 2026-12
 | Concern | Choice | Version |
 |---|---|---|
 | Framework | Astro, static output | 7.x |
-| Content | Astro content collections, MDX via `@astrojs/mdx` | 8.x |
+| Content | Astro content collections over Markdown only (D-23, ADR-0076) | n/a |
 | Feeds | `@astrojs/rss`, `@astrojs/sitemap` | 4.x, 3.x |
 | Islands | Vanilla TypeScript. A UI framework needs an ADR showing it fits the budget. | n/a |
 | Hashing and signatures | `@noble/hashes`, `@noble/curves` | 2.x |
 | Math | `remark-math`, `rehype-katex`, `katex`, run through `unified()` from `@astrojs/markdown-remark`, because Astro 7's default processor (Sätteri) doesn't take remark or rehype plugins | 6.x, 7.x, 0.19.x, 7.x |
 | Code highlighting | Shiki (built into Astro), css-variables theme, colored by the design tokens (§5.2) | bundled |
-| Timestamps | `opentimestamps` (scripts only) | 0.4.x |
+| Timestamps | OpenTimestamps, run only by the ledger repository's CI (R-CRY-14); the tool is chosen by ADR | n/a |
 | Language | TypeScript, strict | current |
 | Package manager | pnpm, Node LTS | current |
 | Lint and format | Biome | 2.x |
@@ -405,7 +487,7 @@ Versions checked on npm on 2026-11-27, and `@astrojs/markdown-remark` on 2026-12
 | Link checking | `linkinator` | 8.x |
 | Secrets | gitleaks | current |
 | CI | GitHub Actions | n/a |
-| Hosting | Cloudflare Workers Static Assets (no Worker code), deployed by Cloudflare's Git integration with preview URLs per branch (D-5). No deploy secrets in GitHub. | n/a |
+| Hosting | Cloudflare Workers Static Assets (no Worker code). Production: the Worker `personal`, by direct upload from the owner's publication workflow only. Engineering: the Worker `personal-engineering`, connected to Git, with mock-only previews per branch (D-5, §4.6, ADR-0071). No deploy secrets in GitHub. | n/a |
 
 ### 4.2 Repository layout
 
@@ -424,6 +506,7 @@ Versions checked on npm on 2026-11-27, and `@astrojs/markdown-remark` on 2026-12
 │   ├── plan.md                   # current milestone slices
 │   ├── adr/                      # 0001-stack.md, 0002-gauntlet.md, ...
 │   └── qa/                       # verifier reports per milestone
+├── chain.pin.json                # the chain's identity, after genesis (owner-controlled)
 ├── features/                     # Gherkin, tagged @R-*
 ├── gates/                        # owner-controlled
 │   ├── thresholds.json
@@ -436,18 +519,16 @@ Versions checked on npm on 2026-11-27, and `@astrojs/markdown-remark` on 2026-12
 │   ├── scripts/                  # gate scripts, gate-report, ratchet
 │   ├── tests/                    # tests of the gate scripts
 │   └── selftest/*.patch          # known-bad changes that must fail CI
-├── ledger/
-│   ├── chain.json                # production ledger (append-only, from launch)
-│   ├── genesis.txt
-│   ├── key.json                  # public key (owner-controlled)
-│   ├── sigs/<height>.sig         # append-only
-│   ├── ots/<height>.ots
-│   └── fixtures/chain.json       # pre-launch and test ledger
-├── scripts/                      # chain:mint, chain:amend, chain:sign,
-│                                 # chain:stamp, chain:upgrade, chain:verify,
-│                                 # globe:bitmask
+├── ops/ledger-repo/              # the ledger repository's template and CI (owner-controlled)
+├── scripts/
+│   ├── publish/                  # vpw: resolve, prepare, rehearse, assemble, accept,
+│   │                             # deploy, adopt, journal (§4.6)
+│   └── …                         # globe:bitmask
+├── signer/                       # vpw-sign, the signer (owner-controlled)
+├── tools/reference-verifier/     # the Python verifier and fixture generator (R-CRY-18)
 ├── src/
-│   ├── content/{posts,work,log}/
+│   ├── content/_mock/            # the mock publishable tree; mock drafts in drafts/
+│   │                             # (real content lives in the editorial store, §2.5)
 │   ├── lib/
 │   │   ├── crypto/               # jcs, canonicalize, hash, fingerprint
 │   │   ├── chain/                # header, mine, ledger, verify, merkle
@@ -460,9 +541,14 @@ Versions checked on npm on 2026-11-27, and `@astrojs/markdown-remark` on 2026-12
 │   ├── styles/
 │   └── generated/                # build output, gitignored
 └── tests/{unit,property,kat,golden,bench}/
+    └── fixtures/chain/           # the fixture chain and its clearly labelled TEST key
 ```
 
+The production ledger is not in this repository. It lives in the ledger repository (R-CRY-03).
+
 ### 4.3 Build pipeline
+
+> **Note (0.10.0).** This pipeline still describes per-post blocks and canonical post bytes. Protocol v1 replaces it, and §4.4, in the next minor version of this whitepaper. Until then, where it disagrees with §2.3, §2.5, §3 or §4.6, those sections govern, and no code implements it.
 
 ```
 content (md/mdx)
@@ -475,17 +561,13 @@ content (md/mdx)
   → post-build gates
 ```
 
-Derived data is generated into `src/generated/` at build time and is gitignored. The only committed cryptographic state is the ledger, signatures and timestamp proofs.
+Derived data is generated into `src/generated/` at build time and is gitignored.
 
-**Publishing flow:**
-
-1. Write the post with `draft: true` and open a PR. The owner reviews copy on the preview.
-2. When it's ready, set `draft: false` and run `pnpm chain:mint <slug>`. This appends a block and prints the fingerprint in the terminal.
-3. Optionally, the owner signs locally: `pnpm chain:sign <height>`.
-4. Merge, which deploys.
-5. Run `pnpm chain:stamp`, locally or through the scheduled workflow, which opens a PR with the `.ots` file.
+Publishing is the owner's local workflow, never a merge (§4.6).
 
 ### 4.4 Data formats
+
+> **Note (0.10.0).** §4.4.1 to §4.4.3 and §4.4.5 still describe per-post blocks, amendments, canonical post bytes and a tree over block hashes. Protocol v1 (state blocks, the projection of the publishable tree, a tree over each state's documents) replaces them in the next minor version of this whitepaper. Until then, §3.2 and §4.6 govern where they disagree, and no code implements them.
 
 #### 4.4.1 Canonical post bytes (v1)
 
@@ -564,6 +646,115 @@ Islands exist only where R-CNT-02 lists them. Hero, globe and 404 load with `cli
 
 "Client JS" and "script" in requirements and scenarios mean script a browser runs: classic or module scripts, inline or loaded. A JSON-LD data block, `<script type="application/ld+json">`, is structured data, not client JS. Browsers never run it and the CSP doesn't apply to it. It is allowed on any page, G-JS doesn't count it, and it MUST NOT contain a `<` that could close the element (ADR-0064).
 
+### 4.6 Publication
+
+#### 4.6.1 Build modes
+
+`SITE_ENV` sets the mode (ADR-0073). Unset means `preview`, and any other value stops the build. Each build reads a single content root, which a preparation step fills with what its mode allows; the build never chooses between real and mock folders itself.
+
+| Mode | Reads | Built in | Served |
+|---|---|---|---|
+| `production` | the publishable tree only (R-PUB-05) | the Owner account, from a clean extract of the adopted code | the production Worker |
+| `private` | the publishable tree and `drafts/`; a missing type falls back to `src/content/_mock/`, with the mock marker | the Owner account, from a clean extract | `127.0.0.1` only, under an unguessable base path that never appears on a command line, with a host check; never deployed (R-PUB-04) |
+| `preview` | `src/content/_mock/` only | engineering CI and the Engineering account | the engineering Worker, as a TEST chain, with `X-Robots-Tag: noindex` |
+
+In `private` mode, drafts are listed in a sidecar, `preview.json`, and rendered with a marker worded in `site.yml`; the documents themselves are byte-identical to what would be published. A build outside `private` mode MUST refuse `preview.json`.
+
+#### 4.6.2 Publication stages
+
+The owner runs `vpw publish` in the Owner account (R-PUB-01). Validation happens before anything is signed.
+
+1. **Resolve and prepare.** Read the adopted version and the ledger tip; prepare the candidate root from the publishable tree. Unknown paths, controls, mock content and redacted names fail here. A candidate equal to the tip's state, with the same code, ends the run: nothing is published.
+2. **Rehearse.** Build the candidate with the current ledger plus a placeholder block of the same shape, and run the whole publication gate on it, without network access.
+3. **Authorize.** The owner switches to the Signer account and approves, or declines, the summary and diff the signer shows (R-PUB-02). The signer mines, signs once, records the authorization durably, and only then writes the record.
+4. **Assemble.** Build again with the real record. The result MUST be byte-identical to the rehearsal outside the block's own slots, and both verifiers MUST accept it.
+5. **Accept.** Push the record to the ledger repository. The push is refused unless the remote tip equals the block's `prev`.
+6. **Deploy.** Upload exactly the assembled build to the production Worker. A tip at height 0 is never deployed.
+7. **Check live.** The live tip equals the ledger's tip, and the live site verifies.
+
+#### 4.6.3 Lifecycle and failure classes
+
+```
+ CANDIDATE ──gate fails──► nothing authorized; fix the content
+     │ the owner approves in the Signer account
+     ▼
+ AUTHORIZED (private; at most one; durable in the signer's history)
+     │ assembly passes                 │ assembly fails terminally, the owner withdraws,
+     ▼                                 ▼ or it must not become public
+ ACCEPTED (in the ledger repository)   VOIDED (record erased, hash kept; the height can be used again)
+     │ deployment passes
+     ▼
+ DEPLOYED (the live tip, verified)
+```
+
+- **Authorized, accepted and deployed are separate states** (ADR-0069). A block certifies authorization, not deployment: an accepted block that is never deployed is legitimate, and the owner fixes forward with the next height.
+- **Void only before acceptance.** An accepted block can never be voided.
+- **Canonicity.** The canonical block at a height is the record accepted into the ledger repository at that height, and accepted records never change. Any other validly signed record at that height is non-canonical, whether it was voided, lost with a machine or replayed from a backup.
+- **Recovery is fail-closed.** A signer whose history is missing refuses to authorize until the owner has entered the public tip (checked on another device) and has either handed over any surviving pending record, to complete or void it, or typed an attestation that none exists.
+
+| Stage | Retryable | Terminal | Resolution |
+|---|---|---|---|
+| Prepare and rehearse | a crash, a flaky browser | the content fails a check | fix the content; nothing is signed |
+| Authorize | a crash before the durable write (no output) | the owner declines | nothing is signed; after the durable write, the signer emits the same record again |
+| Assemble | a crash | the output differs outside the block's slots, or verification fails | void, fix the code, adopt it, publish again |
+| Accept | a network or GitHub outage; authentication | the remote tip isn't `prev`; the ledger was tampered with | retry; investigate. Voiding is still possible |
+| Deploy | a Cloudflare outage | a defect found after acceptance | retry; or leave the block accepted and not deployed, and fix forward (the site stays at the previous height) |
+| Live check | propagation delay | the served bytes differ | upload the saved build again; investigate the host |
+
+#### 4.6.4 Software version adoption
+
+Production uses only the code version the owner adopted (R-PUB-06, ADR-0070).
+
+- **Eligible** means reachable from `master` with a green `gauntlet` check. It is necessary, and never sufficient.
+- **Adopted** means recorded as `{code}` in `~/vpw/release.json`. `vpw adopt <sha>` checks eligibility, renders a private preview with the new code, and updates `release.json`.
+- `vpw publish` reports newer eligible commits, for information only, and never adopts them. After an adoption, publishing makes a block in which only `code` changed.
+- The signer shows any change of `code` prominently, and the ledger repository's CI re-checks eligibility publicly (R-CRY-19).
+
+#### 4.6.5 Hosting
+
+Two Workers on the owner's Cloudflare account (D-5, ADR-0071):
+
+- **`personal` (production):** direct upload only, from the owner's publication workflow, with a token scoped to Workers kept in `~/vpw/secrets/`. Preview URLs are off, and the `workers.dev` address is turned off once a domain exists. Hosting rollbacks are forbidden: a rollback is a new block.
+- **`personal-engineering`:** connected to Git; it serves `preview` builds of every branch and of `master`.
+
+The production check (ADR-0026) runs after each deploy, daily and on demand, against the live sitemap's routes. The daily check also compares the live tip with the ledger's tip.
+
+### 4.7 Threat model
+
+Boundaries are of four types: **C** cryptographic, **O** enforced by the operating system, **P** procedural or operational, **E** editorial policy. Tests are never a boundary.
+
+| Threat | Type | Mitigation | Residual |
+|---|---|---|---|
+| A draft published by accident | O/P | The publishable tree: production never opens `drafts/`, and the signer's path allowlist can't express a draft path. A planted canary draft, leak scans, the signer's diff | The owner moves a document into the tree without reading the diff |
+| Drafts or secrets reaching agents | O | The Engineering account; home and store `700`; the exchange folder restricted to its group | An admin or root compromise |
+| Drafts on the private preview | O/P | An unguessable base path kept off the command line; `127.0.0.1`; a host check | none material |
+| A draft read by a compromised dependency in the Owner account | O/P | Network denied for steps that read the store; dependency install scripts denied; G-DEPS | Exfiltration if network denial fails |
+| Leak of historical content | E/P | Blocks carry roots only. No old manifests are published. The ledger holds records and proofs only. Voided records are erased | Third-party archives; guessable roots |
+| Leak through a root accepted but never deployed | C/P | Validation runs before signing; voiding is possible until acceptance; acceptance happens only after assembly | A low-entropy secret in an accepted root |
+| Key theft | O | The Signer account (seed `0600`, excluded from Time Machine); a separate offline seed backup | A root compromise |
+| Malicious or defective agent code | O/P | The signer is owner-controlled and parses no content. Publication runs adopted code from clean extracts. The boundary gate. G-COPY | Adopted code mishandling drafts in the Owner account |
+| Unauthorized signing | O/C | The login window for every approval; a typed height; the signer derives everything it shows | none material |
+| Display spoofing (escapes, bidirectional text) | O/C | Preparation rejects controls; the signer checks bytes and shows invisible characters | none material |
+| Content changed after authorization | C | The signer's own copy; assembly equal to the rehearsal outside the block's slots; the verifiers; the deploy uploads exactly the gated build; the live check | none material |
+| Rendered output differs from what was committed, or copy that isn't committed | P | The build reads only prepared documents. G-COPY. A text-containment check at publication. A daily public rebuild | An engineering guarantee, not a cryptographic one |
+| Truncation, replacement or equivocation | C/P | The pin; append-only checks in the ledger's CI and the gate; the signer's invariants; canonicity by acceptance; OpenTimestamps; checkpoints | First-time visitors without a checkpoint |
+| Replay of an older state, or rollback | P | The live tip must equal the ledger's tip; hosting rollbacks are forbidden; the daily check | Undetectable by a first-time visitor |
+| Concurrent publications | O/C | A lock on the store; at most one pending authorization; the push is refused unless the remote tip equals `prev`; one signing machine | none |
+| Interrupted or failed publication | P | The failure classes (§4.6.3); the journal; the signer emits the same record again; void before acceptance; the saved build | The ledger ahead of the live site for a while (flagged) |
+| Unintended software upgrade | P | Explicit adoption; the signer shows any change of `code` | none |
+| Signing history lost | P | The history is written durably and copied to the journal; fail-closed recovery; the canonicity rule | A stale authorization may surface (it is non-canonical) |
+| Timestamp failures or pending proofs | P/C | The ledger's CI stamps again; checks against 2 or more sources; an offline re-check in the gate | Visitors who don't run `ots verify` trust the label |
+| Deploy token theft | O/P | Kept only in the Owner account; scoped to Workers. Signatures make tampering evident | Defacement until detected |
+| Old deployments reachable | P | Production preview URLs off; `workers.dev` off once a domain exists; G-HEADERS checks both Worker configurations | Cloudflare's internal retention |
+| The engineering site taken for the real one | P | The mock marker; the TEST chain label; `X-Robots-Tag: noindex` | none |
+
+**What each kind of boundary guarantees:**
+- **Cryptographic:** a document matches its hash; a document belongs to a state; the pinned key authorized a record; the chain is continuous; a record existed before its Bitcoin anchor.
+- **Enforced by the operating system:** the key's isolation; the isolation of agents from content and secrets.
+- **Engineering:** rendering fidelity; completeness of the copy (§2.3).
+- **Operational:** freshness; the confidentiality of drafts against adopted code.
+- **Editorial:** human authorship.
+
 ---
 
 ## 5. Design system
@@ -609,9 +800,10 @@ All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate
 | G-HTML | HTML validity | `html-validate` | 0 errors in `dist/**/*.html` | PR |
 | G-LINK | Links | `linkinator` | 0 broken internal links. External links are checked weekly, as a non-blocking report. | PR |
 | G-NOJS | Works without JS | Playwright, JS disabled | Main content visible on every route | PR |
-| G-CHAIN | Ledger | `pnpm chain:verify` | R-CRY-06 and R-CRY-07 | PR + every build |
+| G-CHAIN | Chain and website | the TypeScript verifier and the reference verifier (R-CRY-18), over the built site | R-CRY-06 and R-CRY-17 hold for the built site and its chain | PR |
 | G-MOCK | No mock in production | script over a production build | A production build of the sample content under `tests/` has 0 mock items, 0 mock strings and doesn't use the fixtures ledger. From S7.2 (`mock.enforceOnRepo`), so does the repo's own production build. | PR |
-| G-HUMAN | Human-owned content | script over the PR's commits | No commit with a Claude co-author trailer (or other agent signature) touches `src/content/**` outside `_mock/`, or `ledger/genesis.txt` | PR |
+| G-BOUNDARY | Editorial boundary | script over the tree being merged | No file under `src/content/` outside `src/content/_mock/`, and every content file under `_mock/` is marked `mock: true`: the repository holds no real content, whoever committed it (§2.3, ADR-0074). Replaces G-HUMAN | PR |
+| G-COPY | Copy coverage | script over pseudo-localized mock builds | Every visitor-readable word in `dist/`, the feeds and the JSON-LD of a full and an empty mock build is pseudo-localized, or matched by the owner-approved structural allowlist in `gates/` for its position (R-CNT-12, ADR-0075) | PR |
 | G-REDACT | Redaction | script over `dist/` | 0 occurrences of redacted org names | PR |
 | G-REPRO | Reproducible build | script | Two clean builds produce identical output | PR (nightly if slow) |
 | G-BENCH | Frame benchmark | Vitest bench | Torus at 64×32: median ≤ 8 ms fails the build, ≤ 4 ms is the target and warns above it | PR |
@@ -627,7 +819,7 @@ All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate
 
 ### 6.3 Tamper protection
 
-- `CODEOWNERS` requires owner approval for `gates/**`, `.github/**`, `CODEOWNERS`, `CLAUDE.md`, `.claude/**`, `docs/whitepaper.md`, `docs/requirements.yml`, `features/**`, `lefthook.yml`, `src/content/**` (except `_mock/`), `ledger/genesis.txt` and `ledger/key.json`.
+- `CODEOWNERS` requires owner approval for `gates/**`, `.github/**`, `CODEOWNERS`, `CLAUDE.md`, `.claude/**`, `docs/whitepaper.md`, `docs/requirements.yml`, `features/**`, `lefthook.yml`, `signer/**`, `ops/ledger-repo/**`, `chain.pin.json` and `src/content/**` (except `_mock/`).
 - Claude Code hooks enforce the lock-on-master rule during the session (§6.7), before CI runs.
 - Branch protection on `master`: the `gauntlet` check, which runs every gate and fails if any blocking gate fails, is required, no force pushes, linear history. Wherever GitHub doesn't enforce branch protection or CODEOWNERS (for example, a private repository on the free plan, or before the owner turns the rulesets on), the owner merges only PRs with a green `gauntlet` check, and the repository allows rebase merging only. The owner, the repository's only admin and only human, may bypass these rules; agents work through an account without admin rights, so the rules bind them (OD-11).
 - Label rules: `snapshot-update`, `spec-change` and `gate-change` PRs are each limited to their own kind of change. A `snapshot-update` PR changes snapshots and baselines and the code that causes them, but no owner-controlled file. A `spec-change` PR changes only `features/`, `docs/whitepaper.md`, `docs/requirements.yml`, `docs/plan.md` and `docs/adr/`. A `gate-change` PR changes only `gates/`, `.github/`, `CODEOWNERS`, `CLAUDE.md`, `.claude/`, `docs/adr/`, `package.json` and the lockfile, plus what a harness change needs with them: `lefthook.yml`, `pnpm-workspace.yaml`, `.gitignore`, `features/harness/`, the harness steps (`tests/bdd/steps/stop-hook.steps.ts`), `docs/whitepaper.md` and `docs/plan.md`. A PR carries at most one of these labels. Once only, the `gate-change` PR that brings ADR-0066 may also replace G-VIS's baselines (ADR-0066).
@@ -651,6 +843,8 @@ Gates are code too, so they get tested. `gates/selftest/` holds known-bad patche
 | Add a requirement ID with no scenario | G-TRACE |
 | Add `@ts-ignore` without an ADR reference | G-SUPPRESS |
 | A production build that includes a `mock: true` post | G-MOCK |
+| Add a post under `src/content/posts/` that isn't marked `mock: true` | G-BOUNDARY |
+| Hard-code a visible word in a component | G-COPY |
 | A busy loop that pushes the torus frame past 8 ms | G-BENCH |
 
 Every gate except G-SELF has at least one patch.
@@ -671,7 +865,7 @@ CI aggregates every gate's output into one Markdown comment on the PR. This repo
 | ...         |        |            |         |
 
 Surviving mutants (top 10): …
-Traceability: 51/51 requirements covered
+Traceability: 60/60 requirements covered
 Visual diffs: none
 Preview: https://<preview-url>
 ```
@@ -735,11 +929,11 @@ These are starting points. Agents expand them in each slice. Once the owner appr
 @R-CRY-10 @R-CRY-04
 Feature: Block fingerprint
 
-  Scenario: Every published post shows a fingerprint of its block hash
-    Given a published post "merkle-trees-for-humans"
-    When I open its page
-    Then I see a 16 by 16 fingerprint labelled with the post's block hash
-    And the fingerprint's first row is empty because the block was mined at 16 bits
+  Scenario: Every block on the chain page shows a fingerprint of its hash
+    Given a chain of 3 blocks
+    When I open "/chain/"
+    Then each block shows a 16 by 16 fingerprint labelled with its block hash
+    And each fingerprint's first row is empty because the block was mined at 16 bits
 
   Scenario: The same block always draws the same fingerprint
     Given a block hash
@@ -748,20 +942,24 @@ Feature: Block fingerprint
 ```
 
 ```gherkin
-@R-CRY-06 @R-CRY-08
-Feature: Content drift is caught
+@R-PUB-01 @R-PUB-05
+Feature: Publishing commits the whole state
 
-  Scenario: Editing a published post without an amendment fails the build
+  Scenario: An edit is published as a new state
     Given a published post whose body changed by one character
-    And no amend block exists for it
-    When the site is built
-    Then the build fails with "content drift" naming the post
+    When the owner publishes
+    Then a new block commits to the new state
+    And the post's page shows the new content hash
 
-  Scenario: An amendment is recorded and shown
-    Given a published post whose body changed
-    When I run "chain:amend" with the note "fix typo"
-    Then a new block of kind "amend" refers to the post's height
-    And the post page shows 1 amendment, worded from site.yml, with the note "fix typo"
+  Scenario: Nothing changed, nothing is published
+    Given the publishable tree equals the tip's state and the code is unchanged
+    When the owner publishes
+    Then no block is created and nothing is deployed
+
+  Scenario: A draft is never read by a production build
+    Given a draft in "drafts/posts/"
+    When a production build runs
+    Then the build never opens "drafts/"
 ```
 
 ```gherkin
@@ -769,9 +967,9 @@ Feature: Content drift is caught
 Feature: Append-only ledger
 
   Scenario: Rewriting history is rejected
-    Given the production ledger on master has 12 blocks
-    When a change modifies block 7
-    Then CI fails with "ledger is append-only"
+    Given the ledger repository has 12 accepted blocks
+    When a push modifies block 7
+    Then the ledger's CI rejects it as not append-only
 ```
 
 ```gherkin
@@ -870,20 +1068,20 @@ Each milestone ends with the verifier's QA report and an owner review of the pre
 
 **Exit criteria:** all M1 features pass and every Lighthouse budget is met on the G-LH routes that exist.
 
-### M2: Cryptographic core
+### M2: Editorial boundary and protocol core
 
-- S2.1 JCS and canonical bytes (R-CRY-01, R-CRY-02).
-- S2.2 Header, block hash and proof-of-work miner (R-CRY-04).
-- S2.3 Ledger file, genesis and the mint CLI, using the fixtures ledger (R-CRY-03, R-CRY-05).
-- S2.4 `chain:verify` and build integration (R-CRY-06).
-- S2.5 Append-only check in CI (R-CRY-07).
-- S2.6 Amend CLI and amendment display (R-CRY-08).
-- S2.7 Fingerprint SVG and text form (R-CRY-10).
-- S2.8 Post block footer and `/posts/` explorer (R-CNT-03).
-- S2.9 Raw endpoint and the `curl` parity test (R-CRY-09).
-- S2.10 OG images (R-CNT-06).
+Slices for M2, M4, M5 and M7 are planned in `docs/plan.md`. Each new or changed gate ships as its own `gate-change` PR, before or with the first slice it guards.
 
-**Exit criteria:** every post is a block, and the verifier's independent hash recomputation (§6.6 step 4) passes.
+- **Editorial boundary.** The owner sets up the three accounts (§2.5) and moves `site.yml` out of the repository. The preparation step and the publishable tree; the `draft` field and the render-time filter removed; MDX removed; a single content root for every build; `private` mode behind its token; per-mode `_headers`; Astro telemetry off (R-PUB-04, R-PUB-05, R-CNT-12). Its gate-change brings G-BOUNDARY (replacing G-HUMAN), G-COPY, and the changes to G-MOCK, G-REDACT and G-FIT. The feature files for drafts as a location, mock content and the single root, private preview and copy coverage come with these slices.
+- **Protocol core.** The libraries for protocol v1 (§4.4): projection, documents, tree and proofs, records, mining and verification (R-CRY-01, R-CRY-02, R-CRY-04 to R-CRY-06). The Python reference verifier and fixture generator, written from this whitepaper alone by an agent that has never seen the TypeScript implementation (R-CRY-18). Known-answer tests for JCS (RFC 8785), RFC 6962 and Wycheproof, and protocol fixtures produced by both implementations.
+
+**Exit criteria:**
+- the Engineering account can't read the owner's home, the store or the exchange folder (the owner's check, §2.5);
+- G-BOUNDARY and G-COPY are red on their self-test patches and green on `master`;
+- a production build of the sample site never opens `drafts/`, and fails on an unknown path and on a `draft` key;
+- `private` mode renders a marked draft only behind its token;
+- the fixtures of both implementations are byte-identical, and each implementation accepts the other's and rejects every adversarial case;
+- the mutation score of the protocol libraries is at least 90.
 
 ### M3: ASCII engine
 
@@ -900,22 +1098,29 @@ Each milestone ends with the verifier's QA report and an owner review of the pre
 
 **Exit criteria:** G-BENCH passes, and the home, about and 404 pages meet their R-NFR-02 budgets.
 
-### M4: Merkle tree, `/chain/` and `/verify/`
+### M4: Verifiable site and `/verify/`
 
-- S4.1 RFC 6962 tree and inclusion proofs (R-CRY-11).
-- S4.2 Root in the footer and proof on each post.
-- S4.3 `/chain/` explorer and `/chain.json`.
-- S4.4 `/verify/` island (R-CRY-12).
+- **Verifiable site, on the fixture chain.** The published-document endpoints, `/manifest.json`, `/chain/`, `/chain.json`, the record mirrors, `/key/`, and each post's verification section (R-CNT-03, R-CNT-06, R-CRY-03, R-CRY-09 to R-CRY-11, R-CRY-17). G-CHAIN runs the TypeScript verifier and the Python reference verifier over the built site on every PR. G-VIS masks `/chain*`. Its gate-change brings G-CHAIN, the G-VIS mask, the new G-KAT vectors, and G-HEADERS for both Worker configurations.
+- **`/verify/`** in its three modes (R-CRY-12).
 
-**Exit criteria:** The verifier checks one inclusion proof by hand (§6.6), and `/verify/` accepts a post and rejects it with one byte changed.
+**Exit criteria:**
+- `curl -s <preview>/posts/<slug>.md | sha256sum` equals the content hash the post page shows;
+- the hash of each `/chain/<h>.json` record's header starts with `0000`;
+- G-CHAIN is green, and red on its self-test patches;
+- adding a mock post changes no G-VIS baseline outside `/chain*`;
+- `/verify/` accepts a document and the whole site, and rejects a one-byte change, a re-mined header and a forged record, within its JS budget; with JS off it shows the command-line procedure.
 
-### M5: Trust anchors
+### M5: Publication, signer, ledger and timestamps
 
-- S5.1 Key and `/key/` page.
-- S5.2 Sign CLI, signature files, and verification in `chain:verify` and `/verify/` (R-CRY-13).
-- S5.3 OpenTimestamps stamp and upgrade scripts, fixtures, and status display (R-CRY-14).
+- **Publication pipeline.** The `vpw` stages (§4.6.2), rehearsal and assembly, the journal, `vpw adopt`, the publication gate (the `publish` profile), the canary, and a test signer (R-PUB-01, R-PUB-03, R-PUB-06). Its gate-change brings the `publish` profile.
+- **Signer.** `vpw-sign` in `signer/`, its durable history and fail-closed recovery, installed in the Signer account, with a genesis rehearsal on a scratch chain (R-PUB-02, R-CRY-13).
+- **Ledger and timestamps.** The ledger repository's template and CI in `ops/ledger-repo/`: verification, append-only checks, the eligibility re-check, OpenTimestamps stamping and upgrades; timestamp statuses on the site; the daily public check (R-CRY-07, R-CRY-14, R-CRY-19).
 
-**Exit criteria:** A signed block verifies in `chain:verify` and `/verify/`, and committed `.ots` fixtures show as pending and confirmed, with no network access in builds or tests.
+**Exit criteria:**
+- every failure class in §4.6.3 has a passing scenario: retry, void before acceptance, refusal after acceptance, fixing forward;
+- a no-op publishes nothing; a resumed publication is byte-identical; the code changes only through adoption; assembly can't differ from the rehearsal unnoticed;
+- the Owner and Engineering accounts can't read the seed or the history; the login window is required; recovery is fail-closed; a genesis rehearsal verifies with the reference verifier;
+- a scratch ledger repository stamps on push; "anchored" appears only once 2 or more sources agree; the daily check is red on a tip mismatch or an ineligible `code`.
 
 ### M6: Search
 
@@ -926,12 +1131,12 @@ Each milestone ends with the verifier's QA report and an owner review of the pre
 
 ### M7: Content and launch
 
-- S7.1 The owner writes `site.yml`, the work entries, the log and the first posts. Agents only report schema errors (§2.3).
-- S7.2 Remove sample content. Create the production ledger with the genesis message (D-4), then mint the first real posts.
-- S7.3 Production domain, security headers, deploy pipeline.
-- S7.4 Launch checklist: Search Console verification, RSS validation, social card check, first OpenTimestamps stamp.
+- S7.1 The owner writes `site.yml`, the work entries, the log and the first posts in the editorial store. Agents only report schema errors the owner shows them (§2.3).
+- S7.2 Hosting cutover, after the trial on disposable Workers: `personal` becomes direct upload only, and `personal-engineering` serves previews (§4.6.5).
+- S7.3 Genesis ceremony in the Signer account with the genesis message (D-4); genesis accepted into the ledger repository; the owner's pin PR (`chain.pin.json`) merges; the owner adopts that commit; the first publication creates block 1.
+- S7.4 Production domain and launch checklist: Search Console verification, RSS validation, social card check, the first anchored timestamp, and the reference verifier run from a clean environment, one that never had the TypeScript code, against production.
 
-**Exit criteria:** G-MOCK passes on the repo's production build, the production ledger starts at genesis, and the owner has completed the S7.4 checklist.
+**Exit criteria:** the publication gate is green on real content, block 1 is deployed and verifies, the clean-environment run of the reference verifier passes against production, the first proof is anchored, and the owner has completed the S7.4 checklist.
 
 ### MX: Decrypt-on-read spike (after M3, in parallel)
 
@@ -946,22 +1151,34 @@ Each milestone ends with the verifier's QA report and an owner review of the pre
 
 ## 9. Open decisions
 
-Agents use the default until the owner decides.
+Agents use the default until the owner decides. A row marked "Decided" records the owner's choice.
 
 | ID | Decision | Default | Needed by |
 |---|---|---|---|
 | D-1 | Hero scene | Torus on `/`, globe on `/about/`, field on 404 | M3 |
 | D-2 | Domain name | Owner to choose | M7 |
 | D-3 | Typefaces | IBM Plex Mono and IBM Plex Sans (both OFL, designed as a family) | M1 |
-| D-4 | Genesis message | Owner writes one line. It can never change after launch. | M7 |
-| D-5 | Hosting | Cloudflare Workers Static Assets via Cloudflare's Git integration | M0 |
+| D-4 | Genesis message | Owner writes it, in the genesis ceremony. It is committed inline in genesis and can never change after launch. | M7 |
+| D-5 | Hosting | Cloudflare Workers Static Assets. Production (`personal`) by direct upload from the owner's publication workflow; engineering previews (`personal-engineering`) through Cloudflare's Git integration. The cutover happens at launch, after a trial on disposable Workers (ADR-0071) | M7 |
 | D-6 | Analytics | None | M7 |
-| D-7 | Signing key | Dedicated Ed25519 key | M5 |
-| D-8 | Proof-of-work difficulty | Fixed at 16 bits. Alternative: add 1 bit every 16 posts, so fingerprints visibly get "harder" over time. | M2 |
-| D-9 | Who mints | Agents mint in content PRs. Only the owner signs. | M2 |
+| D-7 | Signing key | A dedicated Ed25519 key, permanent for protocol v1. If it is lost or compromised, the owner publishes a statement and starts a new genesis whose message names the old tip | M5 |
+| D-8 | Proof-of-work difficulty | Fixed at 16 bits by the protocol version | M2 |
+| D-9 | Who publishes | Decided (owner, 2026-12-07): only the owner publishes, and authorizes each block in the Signer account. Agents never mint, sign or publish | M5 |
 | D-10 | Named or redacted orgs | Owner decides per entry. Default: redacted. | M7 |
 | D-11 | Comments | None | n/a |
 | D-12 | Languages | English at launch. The `lang` field is ready for more. | n/a |
+| D-13 | Account model | Decided (owner, 2026-12-07): three macOS accounts, Engineering, Owner and Signer (§2.5, ADR-0068). It stands once the owner's isolation check passes | M2 |
+| D-14 | Eligibility | Decided (owner, 2026-12-07): the publishable tree plus `drafts/`; the `draft` field is removed (§2.3, ADR-0072) | M2 |
+| D-15 | Software version | Decided (owner, 2026-12-07): explicit adoption through `release.json` (§4.6.4, ADR-0070) | M5 |
+| D-16 | Lifecycle | Decided (owner, 2026-12-07): authorized, accepted and deployed are separate states; void only before acceptance; canonicity by first acceptance; fail-closed recovery with an attestation (§4.6.3, ADR-0069) | M5 |
+| D-17 | Copy coverage | Decided (owner, 2026-12-07): G-COPY, with a short owner-approved structural allowlist; command lines in code, all prose in `site.yml` (§2.3, ADR-0075) | M2 |
+| D-18 | Key medium | Decided (owner, 2026-12-07): a software seed in the Signer account now; a hardware key may replace it later without a protocol change | M5 |
+| D-19 | Backups | Decided (owner, 2026-12-07): the seed offline only, from the Signer account; the content and the journal to 2 encrypted destinations, one off site, with a restore test every quarter. The tool is the owner's choice, made before the first real publication (§2.5) | M7 |
+| D-20 | Where block hashes appear | Decided (owner, 2026-12-07): only under `/chain*` (R-CNT-03, R-CRY-10) | M4 |
+| D-21 | Independent witness | Decided (owner, 2026-12-07): a Software Heritage save on each publication | M5 |
+| D-22 | `site.yml` history | Decided (owner, 2026-12-07): the git history is kept; the owner moves `src/content/site.yml` out of the repository | M2 |
+| D-23 | MDX | Decided (owner, 2026-12-07): Markdown (`.md`) only; MDX is removed (ADR-0076) | M2 |
+| D-24 | Ownership of `signer/` and `ops/ledger-repo/` | Decided (owner, 2026-12-07): owner-controlled, with `chain.pin.json` (§2.4) | M2 |
 
 ---
 
@@ -969,16 +1186,25 @@ Agents use the default until the owner decides.
 
 | Risk | Mitigation |
 |---|---|
-| Hashes change when tooling changes | Hash the canonical source, not HTML. The canonicalization spec is versioned through `v`. |
+| Hashes change when tooling changes | Hash the published documents, not HTML. The projection is versioned with the protocol. |
 | Agents game the gates | Tamper protection (§6.3), G-SELF, ratchet, mutation testing, a separate verifier agent |
 | Flaky gates (Lighthouse variance, screenshots) | Median of 3 runs, frozen animation frames. Flaky tests are fixed or quarantined with owner approval, never skipped. |
 | Mutation testing is slow | Incremental runs on PRs, full runs nightly |
-| OpenTimestamps calendars are unavailable | Stamping happens only in scripts. "Pending" is a normal state and never blocks a build. |
-| Private key exposure | Signing is local-only, the key is never in the repo or CI, and rotation is handled by ADR |
+| OpenTimestamps calendars are unavailable | Stamping happens only in the ledger repository's CI. "Pending" is a normal state and never blocks a build or a publication. |
+| Private key exposure | The key lives only in the Signer account and its offline seed backup, never in a repository, CI or the Owner account. Loss or compromise means a statement and a new genesis (D-7) |
 | Monospace prose is tiring to read | D-3 uses a text face for prose. Decrypt on read stays experimental. |
 | ASCII is slow on low-end phones | fps cap, pausing off screen, the benchmark gate, reduced motion |
 | Overengineering delays launch | M1 is publishable on its own, and each cryptographic feature is a separate milestone |
-| Placeholder posts end up in the real chain | Fixtures ledger until launch. The production ledger starts at S7.2. |
+| Placeholder posts end up in the real chain | Engineering builds read mock content only and use a labelled TEST chain. Production records exist only in the ledger repository, and production builds fail on mock content |
+| No cryptographic freshness for first-time visitors | A visitor without a checkpoint can't tell a replayed older state from the tip. The live tip is checked against the ledger daily, and `/verify/` accepts a checkpoint |
+| Adopted publication code, and its dependencies, can read drafts in the Owner account | Network denial for every step that reads the store; dependency install scripts denied; explicit adoption. Otherwise documented as a limit |
+| A root or admin compromise of the Mac | Defeats every local boundary. Out of scope; the accounts protect against everything short of it |
+| An accepted root containing a low-entropy secret can confirm a guess about it | Validation before signing, and voiding before acceptance. Reduced, not eliminated |
+| A stale authorization surfaces after a recovery | Non-canonical by rule (§4.6.3), but it still shows the key signed it |
+| Completeness and rendering fidelity rest on engineering checks | G-COPY, text containment, the daily public rebuild. Never presented as cryptographic (§4.7) |
+| `code` inherits git's SHA-1 | Git's collision detection; an accepted limit |
+| The earlier commits of `site.yml` stay in the public history | Accepted by the owner (D-22) |
+| Upkeep: the timestamp tool, three accounts across macOS upgrades, backup restore tests | The isolation check after each macOS upgrade; a restore test every quarter (§2.5) |
 
 ---
 
@@ -986,13 +1212,22 @@ Agents use the default until the owner decides.
 
 | Term | Meaning |
 |---|---|
-| Canonical bytes | The normalized byte form of a post that gets hashed (§4.4.1) |
-| Content hash | SHA-256 of the canonical bytes |
-| Block | A ledger entry committing to a post, an amendment or genesis |
+| Publishable tree | The allowlisted paths a content root publishes: `site.yml`, `posts/<id>.md`, `work/<id>.md`, `log/<id>.yml` (§2.3) |
+| Draft | A document under `drafts/`, which production never reads |
+| Editorial store | The owner's private store, `~/vpw/`, in the Owner account (§2.5) |
+| Editorial text | Every natural-language word a visitor can read or hear; it comes from committed documents (§2.3) |
+| Structural output | What code derives from committed data or the protocol: hashes, numbers, dates, markup (§2.3) |
+| Projection | The deterministic step that turns the owner's sources into published documents (§4.4) |
+| Content hash | SHA-256 of a published document's bytes |
+| Block | A ledger record committing to one authorized state of the whole site, or to the chain's identity (genesis) |
+| Authorized, accepted, deployed | A block approved in the Signer account; recorded in the ledger repository; live on the site (§4.6.3) |
+| Void | Withdrawing a pending authorization before acceptance (§4.6.3) |
+| Adopted version | The code version production builds use, chosen by the owner (§4.6.4) |
+| Build mode | `production`, `private` or `preview` (§4.6.1) |
 | Block hash | SHA-256 of the JCS-serialized block header |
 | JCS | JSON Canonicalization Scheme, RFC 8785 |
 | Proof of work (bits) | The number of leading zero bits a block hash must have |
-| Merkle root | The root of the RFC 6962 tree over all block hashes |
+| Merkle root | The root of the RFC 6962 tree over one state's documents (R-CRY-11) |
 | Inclusion proof | The sibling hashes needed to recompute the root from one leaf |
 | OTS | OpenTimestamps, a protocol that anchors hashes in Bitcoin |
 | E(ℂ) | The curve y² = x³ + 7 over the complex numbers, topologically a torus |
