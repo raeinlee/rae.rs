@@ -15,15 +15,18 @@
 /.claude/               @raeinlee
 /lefthook.yml           @raeinlee
 
+# The signer, the ledger repository's workflows and the pinned genesis (D-24)
+/signer/                @raeinlee
+/ops/ledger-repo/       @raeinlee
+/chain.pin.json         @raeinlee
+
 # The spec and the acceptance contract
 /docs/whitepaper.md     @raeinlee
 /docs/requirements.yml  @raeinlee
 /features/              @raeinlee
 
-# Human-owned content (§2.3) and the ledger's trust anchors
+# Human-owned content (§2.3)
 /src/content/           @raeinlee
-/ledger/genesis.txt     @raeinlee
-/ledger/key.json        @raeinlee
 
 # Mock content is the agents' to write (§2.3): a line with no owner leaves it unowned.
 /src/content/_mock/

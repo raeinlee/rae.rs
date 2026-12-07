@@ -70,6 +70,10 @@ describe('labelProblems', () => {
     'tests/bdd/steps/stop-hook.steps.ts',
     'docs/whitepaper.md',
     'docs/plan.md',
+    // The owner-controlled parts of publication (D-24).
+    'signer/sign.ts',
+    'ops/ledger-repo/verify.yml',
+    'chain.pin.json',
   ])('gate-change allows %s', (path) => {
     expect(labelProblems(['gate-change'], [path])).toEqual([]);
   });
@@ -85,6 +89,9 @@ describe('labelProblems', () => {
     'tests/unit/a.test.ts',
     'sub/package.json',
     'gatesx/a.ts',
+    'signerx/a.ts',
+    'ops/other/a.yml',
+    'sub/chain.pin.json',
   ])('gate-change refuses %s', (path) => {
     expect(labelProblems(['gate-change'], [path])).toHaveLength(1);
   });
@@ -105,6 +112,17 @@ describe('labelProblems', () => {
       expect(labelProblems(['snapshot-update'], [path])).toHaveLength(1);
     },
   );
+
+  it.each(['signer/sign.ts', 'ops/ledger-repo/verify.yml', 'chain.pin.json'])(
+    'treats %s as owner-controlled (D-24)',
+    (path) => {
+      expect(labelProblems(['snapshot-update'], [path])).toHaveLength(1);
+    },
+  );
+
+  it('no longer lists a ledger in this repository (ADR-0077)', () => {
+    expect(OWNER_CONTROLLED.filter((p) => p.startsWith('ledger/'))).toEqual([]);
+  });
 
   it('names every refused file, one problem each', () => {
     const problems = labelProblems(['spec-change'], ['docs/plan.md', 'src/a.ts', 'gates/b.ts']);
