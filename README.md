@@ -6,7 +6,11 @@ A verifiable personal website. An experiment in agentic software engineering.
 
 ## The website
 
-Every post will be a block in an append-only hash chain, mined to a modest proof of work, cryptographically signed, committed to a Merkle tree, and anchored in Bitcoin through OpenTimestamps.
+The website is a chain of authorized states. Each time the owner publishes, the whole public state of the site (every post, work entry, log entry and line of site copy) is committed to one block: a Merkle root over its documents, mined to a small proof of work, and signed once by the owner's key in a separate macOS account.
+
+Only documents in the publishable tree are ever published. Drafts and editorial history stay private.
+
+Each block is recorded in a public ledger repository and anchored in Bitcoin through OpenTimestamps, automatically. Anyone can check a document with nothing more than `curl` and `sha256sum`, and the whole site with an independent verifier.
 
 The ambition is to make the integrity, authorship and timestamp of published content independently verifiable, rather than matters of trust.
 
