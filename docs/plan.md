@@ -92,7 +92,7 @@ ADR-0003).
 
 | Slice | Branch | Gates | Status |
 |---|---|---|---|
-| S2.0 M2–M7 plan | `docs/plan-snapshot-ledger` | none | in review (PR #49) |
+| S2.0 M2–M7 plan | `docs/plan-snapshot-ledger` | none | done (PR #49) |
 | S2.1 G-BOUNDARY, the `snapshot` mutation area, the TEST-key allowlist (`gate-change`) | `gate-change/g-boundary` | G-BOUNDARY (new), G-MUT, G-SECRETS, G-SELF | todo |
 | S2.2 G-COPY (`gate-change`) | `gate-change/g-copy` | G-COPY (new), G-SELF | todo |
 | S2.3 Copy-coverage scenarios | `m2/s2.3-copy-coverage` | G-BDD | todo |
@@ -220,13 +220,14 @@ protocol v1. A later owner decision may change them without a minor version of t
 
 ## Open questions for the owner
 
-Agents use the default until the owner decides (§0.5).
+**Decided 2026-12-08:** the owner accepted all three defaults below (Q8 to Q10); Q9's is narrowed
+to the expected changes only. Each still gets its ADR in the named slice.
 
-| # | Question | Default | Slice |
+| # | Question | Decision | Slice |
 |---|---|---|---|
-| Q8 | §6.1 sets no mutation score for `signer/`, and G-UNIT, G-COV and G-MUT don't reach `signer/` or `ops/ledger-repo/`. | S5.9 brings both folders into G-UNIT and G-COV, and `signer/` into G-MUT at 90, like `chain` | S5.9 |
-| Q9 | "Adding a mock post changes no G-VIS baseline outside `/chain*`" (§8 M4): the pages that list posts (`/`, `/posts/`) show the new post by design. | The check covers every page except those that list or link the new post: no existing post page changes, though every proof and root does, because they sit in a closed `<details>` | S4.7 |
-| Q10 | S2.7 changes three locked feature files with the code that makes them pass, and may exceed 400 lines. Splitting it means two unlocked sessions. | Accept it as a P7 exception, as with Q7, stated under "Decisions you're locking in" | S2.7 |
+| Q8 | §6.1 sets no mutation score for `signer/`, and G-UNIT, G-COV and G-MUT don't reach `signer/` or `ops/ledger-repo/`. | **Accepted:** S5.9 brings both folders into G-UNIT and G-COV, and `signer/` into G-MUT at 90, like `chain` | S5.9 |
+| Q9 | "Adding a mock post changes no G-VIS baseline outside `/chain*`" (§8 M4): the pages that list posts (`/`, `/posts/`) show the new post by design. | **Accepted, narrowly:** besides `/chain*`, only the baselines of `/` and `/posts/` may change, and only where the new post's entry appears (on `/`, also the entry it moves out of the latest 5). The new post's own page adds a baseline (ADR-0007). Every other baseline, each existing post page included, is unchanged: their proofs and roots change, but sit in a closed `<details>`. Any other difference fails the check | S4.7 |
+| Q10 | S2.7 changes three locked feature files with the code that makes them pass, and may exceed 400 lines. Splitting it means two unlocked sessions. | **Accepted:** a P7 exception, as with Q7, stated under "Decisions you're locking in" | S2.7 |
 
 ## Slices
 
@@ -452,7 +453,7 @@ Agents use the default until the owner decides (§0.5).
 - **Feature:** `features/verification/post-section.feature`: the section's parts; the downloaded
   document hashes to the shown hash; its proof rebuilds the shown root.
 - **Exit criteria:** a mock post added on a throwaway branch changes no baseline outside
-  `/chain*` (Q9); the run is in the PR.
+  `/chain*`, except as Q9 allows; the run is in the PR.
 
 ### S4.8 OG images
 
