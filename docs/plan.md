@@ -801,7 +801,8 @@ hold until S2.7 changes them.
 | G-VIS on a mock-only build, and G-FIT (`gate-change`) | `gate/g-vis-mock-build` | G-VIS, G-FIT (new), G-SELF | done (PR #44) |
 | S1.7 Drafts and no-JS on every route | `m1/s1.7-drafts-nojs` | G-BDD, G-NOJS | done (PR #45) |
 | S1.8a Font-independent widths (`snapshot-update`) | `m1/s1.8a-font-widths` | G-UNIT, G-VIS | done (PR #54) |
-| S1.8 Performance, JS and privacy scenarios | `m1/s1.8-nfr-scenarios` | G-BDD, G-LH, G-JS | in review (PR #53) |
+| S1.8 Performance, JS and privacy scenarios | `m1/s1.8-nfr-scenarios` | G-BDD, G-LH, G-JS | done (PR #53) |
+| S1.8b Font timing in the layout-shift scenarios | `m1/s1.8b-font-timing` | G-BDD, G-UNIT | in review |
 | S1.9 M1 QA run | `m1/s1.9-qa` | none | todo |
 
 Slices run in this order. S1.5 runs before S1.3a so that post pages get their baselines once,
@@ -1053,6 +1054,18 @@ its ADR in the named slice.
   (R-NFR-02; G-JS measures the island budgets); no page sends a request to another origin
   (R-NFR-07).
 - **Exit criteria:** the M1 Lighthouse exit criterion, from the G-LH report.
+
+### S1.8b Font timing in the layout-shift scenarios
+
+- **R-IDs:** R-NFR-01. **Gates:** G-BDD, G-UNIT.
+- **Why:** after S1.8 merged, "Nothing moves while a page and its fonts load" failed in Firefox on
+  both CI runs of PR #55, on a different page each time: a title re-wrapped by whole lines on a
+  page counted as having its fonts on time. The step measured the page and counted its loaded
+  fonts in two calls into the browser, so a font that arrived between them was counted as on
+  time although the page had been measured with its fallback.
+- **Fixes:** both readings come from one call, at each moment, so whether the fonts were on time
+  is judged from the same instant as the layout. No rule, feature file or tolerance changes
+  (ADR-0084 §3).
 
 ### S1.9 M1 QA run
 
