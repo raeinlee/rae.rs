@@ -1,3 +1,691 @@
+# M2–M7 plan: the snapshot ledger
+
+Source: `docs/whitepaper.md` v0.11.0 (§2.3, §2.5, §3, §4.4, §4.6, §6.1, §8, §9). This file
+records current state and has the lowest authority (§0.8): feature files and gates win, then the
+whitepaper. M1's plan and the M0 plan follow below. Their "How each slice is built", Owner actions,
+Backlog and Assumptions still apply.
+
+These milestones turn M1's site into a chain of authorized states of the whole website (§4.4):
+the editorial boundary and the protocol core (M2), the verifiable site and `/verify/` (M4), the
+publication pipeline, the signer, the ledger and timestamps (M5), then content and launch (M7).
+M3 (ASCII), M6 (search) and MX keep their §8 contents. They can run any time after M2's editorial
+boundary (S2.10) and are planned when they start.
+
+**Order:** M1's S1.8 and S1.9 come first. Then M2a (editorial boundary) and M2b (protocol core),
+which may run side by side once S2.1 has merged. Then M4a, M4b and M5a in that order; M5b and
+M5c after M5a; M7 last.
+
+## Requirements
+
+25 R-IDs are due by the close of M2, M4 and M5 (`docs/requirements.yml`); none is due in M7. A
+requirement's milestone is when its first tagged scenario is due (ADR-0003); later slices add
+scenarios for its later parts.
+
+| R-ID | Due | Slices |
+|---|---|---|
+| R-CNT-12 Copy coverage | M2 | S2.2, S2.3 |
+| R-CRY-01 Published documents | M2 | S2.5, S2.13, S4.1 |
+| R-CRY-02 Content hash | M2 | S2.13, S4.7 |
+| R-CRY-04 Proof of work | M2 | S2.14, S4.5 |
+| R-CRY-05 Genesis | M2 | S2.14, S5.5, S5.13 |
+| R-CRY-06 Chain verification | M2 | S2.11, S2.12, S2.15, S4.3a |
+| R-CRY-18 Independent verification | M2 | S2.16 to S2.18, S4.3a |
+| R-PUB-04 Private preview | M2 | S2.6, S2.9, S5.7 |
+| R-PUB-05 Editorial boundary and publishable tree | M2 | S2.1, S2.5 to S2.8, S5.1 |
+| R-CNT-03 Post verification section | M4 | S4.6, S4.7 |
+| R-CNT-06 OG images | M4 | S4.8 |
+| R-CRY-03 Ledger | M4 | S4.1, S4.5 |
+| R-CRY-09 Raw verification | M4 | S4.1, S4.7 |
+| R-CRY-10 Fingerprint | M4 | S4.4, S4.5 |
+| R-CRY-11 Snapshot tree | M4 | S4.6, S4.7 |
+| R-CRY-12 `/verify/` | M4 | S4.9, S4.10 |
+| R-CRY-17 Website verification | M4 | S4.1, S4.10 |
+| R-CRY-07 Append-only | M5 | S5.5, S5.14 |
+| R-CRY-13 Signatures | M5 | S5.11, S5.13 |
+| R-CRY-14 OpenTimestamps | M5 | S5.15, S5.16 |
+| R-CRY-19 Software provenance | M5 | S5.10, S5.15, S5.16 |
+| R-PUB-01 Publication and no-op | M5 | S5.1 to S5.5 |
+| R-PUB-02 Authorization | M5 | S5.10, S5.11 |
+| R-PUB-03 Lifecycle and recovery | M5 | S5.3, S5.6, S5.11, S5.12 |
+| R-PUB-06 Adopting a software version | M5 | S5.7 |
+
+M1 requirements whose wording changed in v0.10.0 get new scenarios here: R-CNT-01 (Markdown only,
+no `draft` field; S2.4, S2.7), R-CNT-04 and R-CNT-10 (drafts as a location, a single root; S2.7),
+R-CNT-08 (no `org` in a redacted entry's document; S2.5, S2.8), R-CNT-02 (the new routes; S4.1,
+S4.5, S4.9) and R-NFR-06 (both Worker configurations; S4.2, S4.3b).
+
+At each milestone's close the owner appends it to `trace.enforcedMilestones` (Owner actions,
+ADR-0003).
+
+## Design rules for M2–M7
+
+1. **M0's and M1's rules still hold:** slices only add to owner-controlled files, one manifest per
+   gate, gate logic in `gates/`, a self-test patch for every new or changed gate, no owner words,
+   and changed baselines never share a PR with feature files (M1 design rule 2).
+2. **Gates land before or with what they guard** (§6.1). Each new or changed gate ships in a
+   `gate-change` PR of its own, merged by the owner, with its self-test patch proven once with
+   `node gates/run.mjs --only <gate>` ("How each slice is built"). G-SELF runs on that PR in CI.
+   A `gate-change` PR can't carry code under `src/`, `scripts/` or `tests/`, so a gate that needs
+   new code follows the slice that brings it, and that slice keeps the build interface the
+   current gates call (`pnpm build` with `SITE_ENV` and `CONTENT_ROOT`) working.
+3. **Feature files ship with the slice that makes them pass,** never in a `spec-change` (G-BDD
+   fails a scenario without steps). New feature files are new files on the slice's ordinary
+   branch. The one slice that changes locked feature files (S2.7) runs in a session the owner
+   starts with `CLAUDE_HARNESS_UNLOCK=1`; its PR is unlabelled and the owner reviews it (§2.4).
+4. **`signer/` and `ops/ledger-repo/` lock on merge** (D-24). Their first slice creates them; later
+   slices add files. A slice that must change a file already on `master` there runs in a session
+   the owner starts with `CLAUDE_HARNESS_UNLOCK=1`, and its PR carries `gate-change`, whose scope
+   covers both folders (§6.3). Their code and tests stay inside the folder, so such a PR needs
+   nothing outside it.
+5. **One protocol, two implementations.** The TypeScript libraries are written from §4.4 test
+   first. The Python reference verifier and fixture generator are written by a subagent whose
+   context holds the whitepaper and `tools/reference-verifier/` only, never the TypeScript code
+   (R-CRY-18). Both produce fixtures independently; neither copies the other's output.
+6. **Every new string is mock copy first.** A slice that adds a visible word adds its key to
+   `src/content/_mock/site.yml`. The owner writes the same key in the real `site.yml` before the
+   first publication; a production build fails while one is missing (R-CNT-10).
+7. **No real content, accounts or credentials.** Pipeline, signer and ledger tests run against
+   fixture stores, a TEST key and local bare repositories under a temporary folder. Only the owner
+   runs anything in the Owner or Signer account, the ledger repository or Cloudflare.
+
+## Status
+
+| Slice | Branch | Gates | Status |
+|---|---|---|---|
+| S2.0 M2–M7 plan | `docs/plan-snapshot-ledger` | none | in review (PR #49) |
+| S2.1 G-BOUNDARY, the `snapshot` mutation area, the TEST-key allowlist (`gate-change`) | `gate-change/g-boundary` | G-BOUNDARY (new), G-MUT, G-SECRETS, G-SELF | todo |
+| S2.2 G-COPY (`gate-change`) | `gate-change/g-copy` | G-COPY (new), G-SELF | todo |
+| S2.3 Copy-coverage scenarios | `m2/s2.3-copy-coverage` | G-BDD | todo |
+| S2.4 Markdown only | `m2/s2.4-markdown-only` | G-UNIT, G-DEPS, G-VIS | todo |
+| S2.5 Projection v1 | `m2/s2.5-projection` | G-UNIT, G-KAT, G-MUT | todo |
+| S2.6 Publishable tree and preparation | `m2/s2.6-prepare` | G-UNIT, G-COV | todo |
+| S2.7 Single root, drafts as a location (unlock) | `m2/s2.7-single-root` | G-BDD, G-MOCK, G-VIS | todo |
+| S2.8 G-MOCK, G-REDACT and G-FIT on the single root (`gate-change`) | `gate-change/single-root-gates` | G-MOCK, G-REDACT, G-FIT, G-VIS, G-SELF | todo |
+| S2.9 Private preview | `m2/s2.9-private-preview` | G-BDD, G-UNIT | todo |
+| S2.10 Per-mode headers, telemetry off | `m2/s2.10-mode-headers` | G-BDD, G-HEADERS | todo |
+| S2.11 JCS and the field grammar | `m2/s2.11-jcs-grammar` | G-UNIT, G-KAT, G-MUT | todo |
+| S2.12 Signatures and the point predicate | `m2/s2.12-signatures` | G-KAT, G-MUT | todo |
+| S2.13 Tree, proofs and manifest | `m2/s2.13-tree` | G-UNIT, G-KAT, G-MUT | todo |
+| S2.14 Mining, genesis and records | `m2/s2.14-mining` | G-UNIT, G-KAT, G-MUT | todo |
+| S2.15 Verification | `m2/s2.15-verify` | G-UNIT, G-MUT | todo |
+| S2.16 TEST key and TypeScript fixtures | `m2/s2.16-fixtures` | G-KAT, G-SECRETS | todo |
+| S2.17 Python reference verifier | `m2/s2.17-reference-verifier` | local `pytest` (CI from S4.3a) | todo |
+| S2.18 Python fixtures and cross-checks | `m2/s2.18-cross-fixtures` | G-KAT | todo |
+| S2.19 M2 QA run | `m2/s2.19-qa` | none | todo |
+| S4.1 Fixture chain and published documents | `m4/s4.1-fixture-chain` | G-BDD, G-REPRO, G-HTML | todo |
+| S4.2 Production Worker configuration | `m4/s4.2-production-config` | G-HEADERS | todo |
+| S4.3a G-CHAIN and the reference verifier in G-KAT (`gate-change`) | `gate-change/g-chain` | G-CHAIN (new), G-KAT, G-SELF | todo |
+| S4.3b G-VIS mask, G-HEADERS, G-MOCK, G-REPRO (`gate-change`) | `gate-change/verifiable-site-gates` | G-VIS, G-HEADERS, G-MOCK, G-REPRO, G-SELF | todo |
+| S4.4 Fingerprint | `m4/s4.4-fingerprint` | G-GOLD, G-UNIT, G-MUT | todo |
+| S4.5 `/chain/`, its records and `/key/` | `m4/s4.5-chain-pages` | G-BDD, G-LH, G-A11Y, G-VIS | todo |
+| S4.6 Post verification section (`snapshot-update`) | `m4/s4.6-verification-section` | G-VIS, G-UNIT | todo |
+| S4.7 Verification-section scenarios | `m4/s4.7-verification-scenarios` | G-BDD | todo |
+| S4.8 OG images | `m4/s4.8-og-images` | G-BDD, G-DEPS, G-REDACT | todo |
+| S4.9 `/verify/`: document mode, no-JS procedure | `m4/s4.9-verify-document` | G-BDD, G-JS, G-NOJS, G-A11Y | todo |
+| S4.10 `/verify/`: website and checkpoint modes | `m4/s4.10-verify-site` | G-BDD, G-JS | todo |
+| S4.11 M4 QA run | `m4/s4.11-qa` | none | todo |
+| S5.1 Resolve, prepare and the no-op | `m5/s5.1-resolve-prepare` | G-BDD, G-UNIT | todo |
+| S5.2 Rehearsal and the TEST signer | `m5/s5.2-rehearse` | G-BDD, G-UNIT | todo |
+| S5.3 Assembly | `m5/s5.3-assemble` | G-BDD, G-UNIT | todo |
+| S5.4 The `publish` profile (`gate-change`) | `gate-change/publish-profile` | the `publish` profile, G-SELF | todo |
+| S5.5 Accept, deploy and live check | `m5/s5.5-accept-deploy` | G-BDD, G-UNIT | todo |
+| S5.6 Failure classes, voiding and resume | `m5/s5.6-failure-classes` | G-BDD | todo |
+| S5.7 Adoption and clean extracts | `m5/s5.7-adopt` | G-BDD, G-UNIT | todo |
+| S5.8 Publishing runbooks | `m5/s5.8-ops-docs` | none | todo |
+| S5.9 `signer/` and `ops/ledger-repo/` under the gauntlet (`gate-change`) | `gate-change/signer-gates` | G-UNIT, G-COV, G-MUT, G-SELF | todo |
+| S5.10 Signer: reading and showing the candidate | `m5/s5.10-signer-review` | G-UNIT, G-BDD | todo |
+| S5.11 Signer: authorization and durable history | `m5/s5.11-signer-history` | G-UNIT, G-MUT, G-BDD | todo |
+| S5.12 Signer: fail-closed recovery | `m5/s5.12-signer-recovery` | G-UNIT, G-MUT, G-BDD | todo |
+| S5.13 Signer install and genesis rehearsal | `m5/s5.13-signer-install` | none (owner dry run) | todo |
+| S5.14 Ledger repository: verification and append-only | `m5/s5.14-ledger-template` | G-BDD, G-UNIT | todo |
+| S5.15 Ledger repository: eligibility and timestamps | `m5/s5.15-ledger-timestamps` | G-BDD, G-UNIT | todo |
+| S5.16 Timestamp statuses and code links on `/chain/` | `m5/s5.16-chain-statuses` | G-BDD | todo |
+| S5.17 The daily public check (`gate-change`) | `gate-change/daily-check` | G-HEADERS, G-SELF | todo |
+| S5.18 M5 QA run | `m5/s5.18-qa` | none | todo |
+| S7.1 Content (owner) | none | none | todo |
+| S7.2 Hosting cutover | `m7/s7.2-hosting-cutover` | G-HEADERS | todo |
+| S7.3 Genesis, pin, adoption, block 1 (owner) | the owner's pin PR | the publication gate | todo |
+| S7.4 Domain and launch checklist | `m7/s7.4-launch` | G-BDD, G-LINK | todo |
+| S7.5 M7 QA run | `m7/s7.5-qa` | none | todo |
+
+Sizes are estimates against P7's 400 lines (content, fixtures, baselines and lockfiles
+excluded); a slice that grows past it is split before its PR opens, except S2.7 (Q10).
+
+**Before S2.1** (owner): E3 has passed and the three accounts exist; agent sessions run only in the
+Engineering account from then on (§2.5). The owner has moved `src/content/site.yml` out of the
+repository (D-22), so G-BOUNDARY is green on `master`.
+
+## Exit criteria (§8) and where they are met
+
+Every milestone also needs: all its features pass, the gauntlet is green, and the verifier's
+report is in `docs/qa/M<n>.md`.
+
+| Milestone | Exit criterion | Met by |
+|---|---|---|
+| M2 | The Engineering account can't read the owner's home, the store or the exchange folder | Owner check (E3), before S2.1 |
+| M2 | G-BOUNDARY and G-COPY are red on their patches and green on `master` | S2.1, S2.2 |
+| M2 | A production build of the sample site never opens `drafts/`, and fails on an unknown path and on a `draft` key | S2.6 (unit, file-access probe), S2.7 (scenarios) |
+| M2 | `private` renders a marked draft only behind its token | S2.9 |
+| M2 | A redacted entry's document has no `org` | S2.5, S2.8 |
+| M2 | Both implementations' fixtures are byte-identical; each accepts the other's and rejects every adversarial case; known-answer tests pass | S2.16 to S2.18 |
+| M2 | Mutation score of the protocol libraries ≥ 90 | S2.5, S2.11 to S2.15 (G-MUT, `snapshot` and `chain`) |
+| M4 | `curl -s <preview>/posts/<slug>.md \| sha256sum` equals the hash the post page shows | S4.7 (scenario), S4.11 (on the preview) |
+| M4 | The hash of each `/chain/<h>.json` header starts with `0000` | S4.5 |
+| M4 | G-CHAIN is green, and red on its patches | S4.3a |
+| M4 | Adding a mock post changes no G-VIS baseline outside `/chain*` | S4.7 (Q9) |
+| M4 | `/verify/` accepts a document and the whole site, and rejects a one-byte change, a re-mined header and a forged record, within its JS budget; with JS off it shows the command-line procedure | S4.9, S4.10 |
+| M5 | Every failure class in §4.6.3 has a passing scenario: retry, void before acceptance, refusal after acceptance, fixing forward | S5.6 |
+| M5 | A no-op publishes nothing; a resume is byte-identical; code changes only through adoption; assembly can't differ from the rehearsal unnoticed | S5.1, S5.6, S5.7, S5.3 |
+| M5 | The Owner and Engineering accounts can't read the seed or the history; the login window is required; S1–S5 and crash cases hold; recovery is fail-closed; a genesis rehearsal verifies with the reference verifier | S5.11, S5.12, S5.13 (owner dry run) |
+| M5 | A scratch ledger repository stamps on push; "anchored" needs 2 or more agreeing sources; the daily check is red on a tip mismatch or an ineligible `code` | S5.15 (owner's scratch repository), S5.17 |
+| M7 | The publication gate is green on real content; the hosting trial (E2) passed before the cutover | S7.2, S7.3 |
+| M7 | Genesis, pin, adoption and block 1 are done, and block 1 verifies | S7.3 |
+| M7 | The reference verifier, run from a clean environment that never had the TypeScript code, passes against production | S7.5 |
+| M7 | The first proof is anchored; the launch checklist is done | S7.4 (owner) |
+
+## Decisions (whitepaper §9)
+
+The owner decided these on 2026-12-07 and 2026-12-08; the whitepaper states them. This table
+records their effect on the plan.
+
+| # | Decision | Effect on this plan |
+|---|---|---|
+| D-13 | Three macOS accounts: Engineering, Owner, Signer (ADR-0068) | Agents run only in Engineering from S2.1; E3 is the gate; S5.13's install is the owner's |
+| D-14 | Eligibility by location: the publishable tree plus `drafts/`; no `draft` field (ADR-0072) | S2.6, S2.7 |
+| D-15 | Explicit adoption through `release.json` (ADR-0070) | S5.7 |
+| D-16 | Authorized, accepted and deployed are separate; void only before acceptance; canonicity by first acceptance; fail-closed recovery (ADR-0069) | S5.3, S5.6, S5.11, S5.12 |
+| D-17 | G-COPY with an owner-approved structural allowlist (ADR-0075) | S2.2: the owner approves the allowlist in that PR |
+| D-18 | A software seed now; a hardware key later without a protocol change | S5.11 keeps the signing call behind one function |
+| D-19 | Seed offline from the Signer account; content and journal to 2 encrypted destinations | S5.8 and S5.13 document it; the tool is the owner's, before S7.3 |
+| D-20 | Block fields only under `/chain*` | S4.5, S4.6; S1.3a's "block columns" are dropped |
+| D-21 | A Software Heritage save on each publication | S5.5 (after the live check) |
+| D-22 | `site.yml`'s history is kept; the owner moves it out | Before S2.1 |
+| D-23 | Markdown only (ADR-0076) | S2.4 |
+| D-24 | `signer/`, `ops/ledger-repo/` and `chain.pin.json` are owner-controlled | Design rule 4; S7.3's pin PR is the owner's |
+| D-25 | Mine, then sign once (ADR-0078) | S2.12, S2.14 |
+| D-26 | Genesis is an identity-only exception; nothing deploys below height 1 | S2.14, S5.5 |
+| D-27 | The normative point predicate; adversarial vectors kept for both implementations | S2.12, S2.18 |
+| D-28 | Edge whitespace is rejected, not trimmed (ADR-0079) | S2.5 |
+| D-29 | The publication gate's operational parameters (below) | S5.4 |
+
+### Operational parameters (whitepaper D-29)
+
+These settings of the publication gate (the `publish` profile, whitepaper §6.1) are operational, not part of
+protocol v1. A later owner decision may change them without a minor version of the whitepaper.
+
+| Parameter | Value | Decided |
+|---|---|---|
+| Runtime budget of the rehearsal stage, on the owner's Mac | 5 minutes | owner, 2026-12-08 |
+| G-LH in the `publish` profile | home and one changed post, 3 runs each, judged on the median | owner, 2026-12-08 |
+
+## Open questions for the owner
+
+Agents use the default until the owner decides (§0.5).
+
+| # | Question | Default | Slice |
+|---|---|---|---|
+| Q8 | §6.1 sets no mutation score for `signer/`, and G-UNIT, G-COV and G-MUT don't reach `signer/` or `ops/ledger-repo/`. | S5.9 brings both folders into G-UNIT and G-COV, and `signer/` into G-MUT at 90, like `chain` | S5.9 |
+| Q9 | "Adding a mock post changes no G-VIS baseline outside `/chain*`" (§8 M4): the pages that list posts (`/`, `/posts/`) show the new post by design. | The check covers every page except those that list or link the new post: no existing post page changes, though every proof and root does, because they sit in a closed `<details>` | S4.7 |
+| Q10 | S2.7 changes three locked feature files with the code that makes them pass, and may exceed 400 lines. Splitting it means two unlocked sessions. | Accept it as a P7 exception, as with Q7, stated under "Decisions you're locking in" | S2.7 |
+
+## Slices
+
+### S2.0 M2–M7 plan
+
+- **Adds:** this section; M1's status.
+- **Exit criteria:** every M2, M4 and M5 R-ID and every §8 exit criterion maps to a slice; every
+  slice names its branch, R-IDs, gates, feature files and exit criteria.
+
+### S2.1 G-BOUNDARY, the `snapshot` mutation area, the TEST-key allowlist (`gate-change`)
+
+- **R-IDs:** R-PUB-05. **Gates:** G-BOUNDARY (new), G-MUT, G-SECRETS, G-SELF.
+- **Adds:** G-BOUNDARY (§6.1, ADR-0074) over the tree being merged; G-HUMAN's manifest, script,
+  tests and patch removed. G-MUT's `snapshot` area at 90 in `thresholds.json`. A gitleaks
+  allowlist entry for the one TEST-key file under `tests/fixtures/chain/`. Patch
+  `G-BOUNDARY--unmarked-post.patch` (§6.4).
+- **Needs:** `src/content/site.yml` gone from `master` (Before S2.1).
+- **Exit criteria:** one red `--only` run with the patch; green on `master`; G-SELF catches every
+  patch in CI.
+
+### S2.2 G-COPY (`gate-change`)
+
+- **R-IDs:** R-CNT-12. **Gates:** G-COPY (new), G-SELF.
+- **Adds:** G-COPY (ADR-0075): a full and an empty pseudo-localized mock build, scanned in
+  `dist/`, the feeds and the JSON-LD; the structural allowlist in `gates/`, approved by the owner
+  in this PR. Patch `G-COPY--hard-coded-word.patch` (§6.4).
+- **Exit criteria:** red on its patch; green on `master` with no hard-coded copy to fix.
+
+### S2.3 Copy-coverage scenarios
+
+- **R-IDs:** R-CNT-12. **Gates:** G-BDD.
+- **Feature:** `features/content/copy-coverage.feature`: every visitor-readable word of a
+  pseudo-localized mock build is pseudo-localized or structural, in pages, feeds and JSON-LD;
+  hashes, dates, paths and allowlisted command lines pass as structure.
+
+### S2.4 Markdown only
+
+- **R-IDs:** R-CNT-01. **Gates:** G-UNIT, G-DEPS, G-VIS.
+- **Adds:** `@astrojs/mdx` removed (D-23); collections load `.md` only; the two mock `.mdx` files
+  become `.md`. Red commit: a unit test that the loaders accept `.md` only.
+- **Exit criteria:** no baseline changes; G-DEPS passes without the package.
+
+### S2.5 Projection v1
+
+- **R-IDs:** R-CRY-01, R-PUB-05, R-CNT-08. **Gates:** G-UNIT, G-KAT, G-MUT, G-COV.
+- **Adds:** `src/lib/snapshot/project.ts` (§4.4.5): published documents byte for byte, defaults
+  filled, no `org` in a redacted entry, edge whitespace rejected (D-28). Property tests over CRLF,
+  BOM, NFD, controls and U+2028, and idempotence; the §4.4.11 projection examples as known
+  answers. Patch `G-UNIT--trim-edge-whitespace.patch` (§6.4). Not yet wired into the build.
+- **Exit criteria:** `snapshot` mutation score ≥ 90; one red `--only` run with the patch.
+
+### S2.6 Publishable tree and preparation
+
+- **R-IDs:** R-PUB-05, R-PUB-04, R-CNT-10. **Gates:** G-UNIT, G-COV.
+- **Adds:** the preparation step (§4.6.1) that fills the single content root for each mode:
+  `production` reads the allowlist only, never opens `drafts/`, and fails on an unknown path, a
+  `draft` key, a mock item or an id in both; `private` adds `drafts/`, falls back to mock per
+  missing type and writes `preview.json`; `preview` reads `src/content/_mock/` only. Unit tests
+  over fixture roots, with a file-access probe for `drafts/`.
+
+### S2.7 Single root, drafts as a location (unlock)
+
+- **Session:** the owner starts it with `CLAUDE_HARNESS_UNLOCK=1`. Unlabelled PR, owner review.
+- **R-IDs:** R-PUB-05, R-CNT-01, R-CNT-04, R-CNT-10. **Gates:** G-BDD, G-UNIT, G-MOCK, G-VIS.
+- **Adds:** every build runs preparation, then projection, then Astro, from one root; the
+  loader's fallback moves into preparation; the `draft` field and its filter are removed, and a
+  `draft` key fails the build; the mock draft moves to `src/content/_mock/drafts/posts/`; the
+  sample site follows. `pnpm build` keeps reading `SITE_ENV` and `CONTENT_ROOT`.
+- **Changes:** `features/content/drafts.feature` (drafts are a location; production never opens
+  `drafts/`; an unknown path or a `draft` key fails), `mock-content.feature` (one root; preview
+  reads mock only; production fails on mock) and `collections.feature` (one root, `.md` only).
+- **Exit criteria:** every M1 scenario still passes; no baseline changes.
+
+### S2.8 G-MOCK, G-REDACT and G-FIT on the single root (`gate-change`)
+
+- **R-IDs:** R-CNT-10, R-CNT-08, R-PUB-05. **Gates:** G-MOCK, G-REDACT, G-FIT, G-VIS, G-SELF.
+- **Adds:** G-MOCK builds the sample site through preparation; G-VIS's and G-FIT's mock build is
+  a plain `preview` build; G-REDACT reads names from the mock and sample trees and checks every
+  build the gauntlet makes. Their patches updated where the single root moved their target.
+- **Exit criteria:** each red on its patch, green on `master`. Merges straight after S2.7.
+
+### S2.9 Private preview
+
+- **R-IDs:** R-PUB-04. **Gates:** G-BDD, G-UNIT.
+- **Adds:** `private` mode served on `127.0.0.1` only, under an unguessable base path read from a
+  file, never from the command line, with a host check; drafts marked from `site.yml`; a build
+  outside `private` refuses `preview.json`. The clean extract of the adopted code arrives in S5.7.
+- **Feature:** `features/publication/private-preview.feature`: a marked draft renders only under
+  the base path; another path or host answers 404; its document equals the one production would
+  publish.
+
+### S2.10 Per-mode headers, telemetry off
+
+- **R-IDs:** R-CNT-10, R-NFR-05, R-NFR-07. **Gates:** G-BDD, G-HEADERS.
+- **Adds:** `preview` builds send `X-Robots-Tag: noindex`, production builds don't;
+  `ASTRO_TELEMETRY_DISABLED=1` in every build.
+- **Feature:** `features/site/engineering-preview.feature`: a preview tells crawlers not to index
+  it; a production build of the sample site doesn't.
+
+### S2.11 JCS and the field grammar
+
+- **R-IDs:** R-CRY-06. **Gates:** G-UNIT, G-KAT, G-MUT.
+- **Adds:** `src/lib/chain/jcs.ts` and strict parsing of the §4.4.1 profile (ADR-0078): bytes
+  equal `JCS(parsed)`, integers in range. RFC 8785 test data in `tests/kat/`. Adversarial cases:
+  uppercase hex, a boolean height, floats, duplicate keys.
+
+### S2.12 Signatures and the point predicate
+
+- **R-IDs:** R-CRY-06. **Gates:** G-KAT, G-MUT.
+- **Adds:** signing and verifying `"vpw-block-v1\n" ‖ H` with `@noble/curves`, with the point
+  predicate on the key and R and S < ℓ (D-27), library functions only. Wycheproof and the
+  small-order, mixed-order, non-canonical and torsion cases. Patches
+  `G-KAT--no-point-predicate-on-r.patch` and `G-KAT--zip215-verification.patch` (§6.4).
+- **Exit criteria:** one red `--only` run per patch.
+
+### S2.13 Tree, proofs and manifest
+
+- **R-IDs:** R-CRY-01, R-CRY-02. **Gates:** G-UNIT, G-KAT, G-MUT.
+- **Adds:** `src/lib/snapshot/{merkle,manifest}.ts` (§4.4.3): leaves bound to paths, RFC 6962
+  roots and inclusion proofs, the manifest. RFC 6962 vectors; a property test of proofs for every
+  n up to 64; the §4.4.11 examples.
+
+### S2.14 Mining, genesis and records
+
+- **R-IDs:** R-CRY-04, R-CRY-05. **Gates:** G-UNIT, G-KAT, G-MUT.
+- **Adds:** `src/lib/chain/{mine,record}.ts` (§4.4.2, §4.4.6): headers, mining from nonce 0 to 16
+  bits with `pow.ts`, genesis as identity only, records `JCS({header, sig})`. The §4.4.11 block
+  examples as known answers.
+
+### S2.15 Verification
+
+- **R-IDs:** R-CRY-06. **Gates:** G-UNIT, G-MUT.
+- **Adds:** `src/lib/chain/verify.ts`, the §4.4.7 algorithms for chain, website and document.
+  Adversarial cases: flipped bits, a re-mined header with an old signature, a wrong `prev`,
+  truncation, a replaced genesis, time going backwards, two records at one height.
+
+### S2.16 TEST key and TypeScript fixtures
+
+- **R-IDs:** R-CRY-18. **Gates:** G-KAT, G-SECRETS.
+- **Adds:** the labelled TEST key in `tests/fixtures/chain/`; a generator writing the protocol
+  fixtures (trees and proofs over given document sets, a genesis and blocks from the TEST seed,
+  manifests); G-KAT checks they regenerate byte for byte.
+
+### S2.17 Python reference verifier
+
+- **R-IDs:** R-CRY-18. **Gates:** local `pytest`; CI from S4.3a.
+- **Adds:** `tools/reference-verifier/verify.py`: chain, website and document verification from
+  the whitepaper alone (design rule 5), with `hashlib` and PyNaCl, hash-pinned (ADR-0082).
+- **Exit criteria:** accepts the §4.4.11 examples and rejects every adversarial vector; the
+  `pytest` run is in the PR.
+
+### S2.18 Python fixtures and cross-checks
+
+- **R-IDs:** R-CRY-18. **Gates:** G-KAT, local `pytest`.
+- **Adds:** the Python fixture generator (design rule 5); a G-KAT test that the TypeScript
+  verifier accepts the Python fixtures and that both sets are byte-identical; the must-agree
+  adversarial vectors judged alike.
+- **Exit criteria:** byte-identical fixtures; each implementation verifies the other's.
+
+### S2.19 M2 QA run
+
+- **Gates:** none. The verifier runs §6.6 on the latest preview and writes `docs/qa/M2.md`.
+  Failures become slices S2.20 onward.
+
+### S4.1 Fixture chain and published documents
+
+- **R-IDs:** R-CRY-03, R-CRY-09, R-CRY-17, R-CNT-02. **Gates:** G-BDD, G-REPRO, G-HTML.
+- **Adds:** every `preview` build commits a TEST genesis and mines and signs block 1 with the TEST
+  key, `code` set to the commit (§4.3), deterministically; `/posts/<slug>.md`, `/work/<slug>.md`,
+  `/log/<id>.json`, `/site.json` (Markdown as `text/plain; charset=utf-8`) and `/manifest.json`.
+- **Feature:** `features/verification/raw-documents.feature` (§7 seed: the raw bytes hash to the
+  manifest's entry) and `features/verification/manifest.feature` (the leaves rebuild the tip's
+  root).
+
+### S4.2 Production Worker configuration
+
+- **R-IDs:** R-NFR-06. **Gates:** G-HEADERS.
+- **Adds:** `wrangler.production.jsonc` for `personal` (direct upload, preview URLs off, §4.6.5).
+  `wrangler.jsonc` stays as it is until S7.2.
+
+### S4.3a G-CHAIN and the reference verifier in G-KAT (`gate-change`)
+
+- **R-IDs:** R-CRY-06, R-CRY-18. **Gates:** G-CHAIN (new), G-KAT, G-SELF.
+- **Adds:** G-CHAIN runs both verifiers over the built site and requires them to agree; G-KAT
+  runs `pytest` and the Python side of the cross-checks, with the pinned Python dependencies
+  installed by the gate. Patches `G-CHAIN--block-1-byte-changed.patch` (§6.4) and the stand-in
+  `G-CHAIN--re-mined-header.patch`.
+- **Exit criteria:** G-CHAIN green on `master` and red on both patches.
+
+### S4.3b G-VIS mask, G-HEADERS, G-MOCK, G-REPRO (`gate-change`)
+
+- **R-IDs:** R-NFR-06, R-NFR-08, R-CNT-10. **Gates:** G-VIS, G-HEADERS, G-MOCK, G-REPRO, G-SELF.
+- **Adds:** G-VIS masks `/chain*` (ADR-0083); G-HEADERS checks both Worker configurations; G-MOCK
+  fails a production build that carries the TEST key; G-REPRO builds once without network on Linux,
+  and stops pnpm relinking `node_modules/.bin` in its copies. A patch for each change.
+- **Exit criteria:** each red on its patch. Lands before S4.5.
+
+### S4.4 Fingerprint
+
+- **R-IDs:** R-CRY-10. **Gates:** G-GOLD, G-UNIT, G-MUT.
+- **Adds:** `src/lib/chain/fingerprint.ts` (§4.4.4), a 16×16 SVG with its label from `site.yml`;
+  golden SVGs. Patch `G-GOLD--random-fingerprint.patch` (§6.4; G-GOLD and G-REPRO).
+
+### S4.5 `/chain/`, its records and `/key/`
+
+- **R-IDs:** R-CRY-03, R-CRY-04, R-CRY-10, R-CNT-02. **Gates:** G-BDD, G-LH, G-A11Y, G-VIS.
+- **Adds:** `/chain/` newest first (fingerprint, hash, time, code), genesis as identity with its
+  message, the TEST-chain label; `/chain.json` and `/chain/<h>.json`; `/key/`.
+- **Feature:** `features/verification/chain.feature` (§7 seed "Block fingerprint": each header
+  hash starts with `0000`, and its fingerprint's first row is empty).
+
+### S4.6 Post verification section (`snapshot-update`)
+
+- **R-IDs:** R-CNT-03, R-CRY-11 (scenarios in S4.7). **Gates:** G-VIS, G-UNIT.
+- **Adds:** the section (§3.1): content hash, document link, root and proof in a closed
+  `<details>`, "block h" linking to `/chain/#h`, the command labelled from `site.yml`. Red commit:
+  unit tests.
+- **Changes:** every post page's baselines, each with a one-line reason.
+
+### S4.7 Verification-section scenarios
+
+- **R-IDs:** R-CNT-03, R-CRY-09, R-CRY-11, R-CRY-02. **Gates:** G-BDD.
+- **Feature:** `features/verification/post-section.feature`: the section's parts; the downloaded
+  document hashes to the shown hash; its proof rebuilds the shown root.
+- **Exit criteria:** a mock post added on a throwaway branch changes no baseline outside
+  `/chain*` (Q9); the run is in the PR.
+
+### S4.8 OG images
+
+- **R-IDs:** R-CNT-06, R-CNT-08. **Gates:** G-BDD, G-DEPS, G-REDACT, G-REPRO.
+- **Adds:** a 1200×630 image per post, title only, no block data, its text also in PNG metadata
+  so G-REDACT sees it; the tool chosen by ADR.
+- **Feature:** `features/site/og-images.feature`.
+
+### S4.9 `/verify/`: document mode, no-JS procedure
+
+- **R-IDs:** R-CRY-12, R-CNT-09. **Gates:** G-BDD, G-JS, G-NOJS, G-A11Y.
+- **Adds:** the verify island: a document is hashed and checked for inclusion, chain continuity
+  and signatures, showing every step, with `@noble` and same-origin requests only; without JS,
+  the command-line procedure, worded in `site.yml`.
+- **Feature:** `features/verification/verify-document.feature`: accepts a document; rejects a
+  one-byte change, a re-mined header and a forged record.
+
+### S4.10 `/verify/`: website and checkpoint modes
+
+- **R-IDs:** R-CRY-12, R-CRY-17. **Gates:** G-BDD, G-JS.
+- **Feature:** `features/verification/verify-site.feature`: the whole site against
+  `/manifest.json`, and a kept checkpoint.
+- **Exit criteria:** `/verify/` within `js.verify`.
+
+### S4.11 M4 QA run
+
+- **Gates:** none. `docs/qa/M4.md`, including the `curl … | sha256sum` check on the preview.
+
+### S5.1 Resolve, prepare and the no-op
+
+- **R-IDs:** R-PUB-01, R-PUB-05. **Gates:** G-BDD, G-UNIT.
+- **Adds:** `scripts/publish/`: resolve (adopted version, ledger tip), prepare, the journal, and
+  the no-op. Tests use a fictional store under `tests/fixtures/` and a local bare ledger.
+- **Feature:** `features/publication/publish.feature` (§7 seed: nothing changed, nothing is
+  published; a production build never opens `drafts/`).
+
+### S5.2 Rehearsal and the TEST signer
+
+- **R-IDs:** R-PUB-01. **Gates:** G-BDD, G-UNIT.
+- **Adds:** the rehearsal build with a placeholder block at the next height; a TEST signer used
+  only by tests; network denial for every step that reads the store.
+
+### S5.3 Assembly
+
+- **R-IDs:** R-PUB-01, R-PUB-03. **Gates:** G-BDD, G-UNIT.
+- **Adds:** the rebuild with the real record, byte-identical to the rehearsal outside the block's
+  slots; both verifiers with the pin; the tree hash recorded.
+- **Feature:** `features/publication/assembly.feature`: a difference outside the slots stops the
+  publication.
+
+### S5.4 The `publish` profile (`gate-change`)
+
+- **R-IDs:** R-PUB-01, R-CNT-08, R-CNT-10. **Gates:** the `publish` profile, G-SELF.
+- **Adds:** the profile (§6.1), also run on the sample site in engineering CI; the canary; the
+  D-29 parameters. A patch per check it adds.
+- **Exit criteria:** each patch red; the rehearsal of the sample site within budget.
+
+### S5.5 Accept, deploy and live check
+
+- **R-IDs:** R-PUB-01, R-PUB-03, R-CRY-07, R-CRY-05. **Gates:** G-BDD, G-UNIT.
+- **Adds:** accept (refused unless the remote tip is `prev`), the deploy preconditions (tree hash,
+  records equal the ledger's, height ≥ 1), the upload, the live check and the Software Heritage
+  save. Tests use doubles for the host and the archive.
+
+### S5.6 Failure classes, voiding and resume
+
+- **R-IDs:** R-PUB-03. **Gates:** G-BDD.
+- **Feature:** `features/publication/failure-classes.feature`: each §4.6.3 row; void before
+  acceptance; refusal after it; fixing forward; a resume gives byte-identical output.
+
+### S5.7 Adoption and clean extracts
+
+- **R-IDs:** R-PUB-06, R-PUB-04. **Gates:** G-BDD, G-UNIT.
+- **Adds:** `vpw adopt <sha>` (eligibility, clean extract into `workspace/<sha>/`, private preview,
+  `release.json`); publishing reports newer eligible commits only; private previews run from the
+  clean extract.
+- **Feature:** `features/publication/adoption.feature`: code changes only through adoption.
+
+### S5.8 Publishing runbooks
+
+- **Adds:** `docs/ops/accounts.md`, `editorial-store.md` and `publishing.md`, with backups (D-19).
+
+### S5.9 `signer/` and `ops/ledger-repo/` under the gauntlet (`gate-change`)
+
+- **Gates:** G-UNIT, G-COV, G-MUT, G-SELF.
+- **Adds:** both folders in G-UNIT's and G-COV's scope, `signer/` in G-MUT at 90 (Q8). Lands before
+  S5.10.
+
+### S5.10 Signer: reading and showing the candidate
+
+- **R-IDs:** R-PUB-02, R-CRY-19. **Gates:** G-UNIT, G-BDD.
+- **Adds:** `signer/` (design rule 4): `vpw-sign` reads its own copy of the candidate, refusing
+  symlinks and oversized files, and shows the summary and diff with invisible characters, escapes
+  and bidi controls visible and any change of `code` prominent; the owner types the height.
+- **Feature:** `features/publication/authorization.feature`.
+
+### S5.11 Signer: authorization and durable history
+
+- **R-IDs:** R-PUB-02, R-CRY-13, R-PUB-03. **Gates:** G-UNIT, G-MUT, G-BDD.
+- **Adds:** mine, sign once, append to the history durably before any output; the history rules
+  S1–S5 (§4.4.9); void with typed confirmation. Crash between append and output; a truncated line.
+
+### S5.12 Signer: fail-closed recovery
+
+- **R-IDs:** R-PUB-03. **Gates:** G-UNIT, G-MUT, G-BDD.
+- **Adds:** recovery with and without a pending record, and with an attestation (§4.4.9).
+
+### S5.13 Signer install and genesis rehearsal
+
+- **R-IDs:** R-CRY-05, R-CRY-13. **Gates:** none.
+- **Adds:** `docs/ops/signer.md`: installing in the Signer account, the exchange folder, the seed
+  backup.
+- **Exit criteria** (the owner's dry run): the other accounts can't read the seed or history; the
+  login window is required; a genesis rehearsal on a scratch chain verifies with `verify.py`.
+
+### S5.14 Ledger repository: verification and append-only
+
+- **R-IDs:** R-CRY-07, R-CRY-06. **Gates:** G-BDD, G-UNIT.
+- **Adds:** `ops/ledger-repo/` (design rule 4): CI pinned by commit that runs both verifiers and
+  rejects any change to an accepted record.
+- **Feature:** `features/ledger/append-only.feature` (§7 seed).
+
+### S5.15 Ledger repository: eligibility and timestamps
+
+- **R-IDs:** R-CRY-14, R-CRY-19. **Gates:** G-BDD, G-UNIT.
+- **Needs:** E4's result (tool and pinning).
+- **Adds:** the eligibility re-check of `code`; stamping on push and upgrading; "anchored" only
+  with 2 or more agreeing sources. Tests parse fixture proofs offline.
+- **Exit criteria:** on the owner's scratch ledger repository, a push gets stamped.
+
+### S5.16 Timestamp statuses and code links on `/chain/`
+
+- **R-IDs:** R-CRY-14, R-CRY-19. **Gates:** G-BDD.
+- **Adds:** `/chain/<h>.ots`, statuses as of the last publication, each block's `code` linked. No
+  build, test or browser contacts a calendar.
+- **Feature:** `features/verification/timestamps.feature`.
+
+### S5.17 The daily public check (`gate-change`)
+
+- **R-IDs:** R-NFR-06, R-CRY-06, R-CRY-19. **Gates:** G-HEADERS, G-SELF.
+- **Adds:** `production.yml`, daily and on demand: headers, live verification, live tip against the
+  ledger's tip, and the public rebuild compared with the live site (§4.6.5).
+- **Exit criteria:** red on a tip mismatch and on an ineligible `code`, shown with fixtures.
+
+### S5.18 M5 QA run
+
+- **Gates:** none. `docs/qa/M5.md`.
+
+### S7.1 Content (owner)
+
+- The owner writes `site.yml` (every key mock `site.yml` has), the work entries, the log and the
+  first posts in the store. Agents only report schema errors the owner shows them (§2.3).
+
+### S7.2 Hosting cutover
+
+- **R-IDs:** R-NFR-06. **Gates:** G-HEADERS.
+- **Needs:** E2 passed.
+- **Adds:** `wrangler.jsonc` becomes `personal-engineering`; `docs/ops/hosting.md` rewritten. The
+  owner's dashboard steps are in the PR.
+
+### S7.3 Genesis, pin, adoption, block 1 (owner)
+
+- The owner runs the genesis ceremony, merges the pin PR, adopts that commit and publishes block 1
+  with the publication gate green on real content. No agent slice.
+
+### S7.4 Domain and launch checklist
+
+- **Gates:** G-BDD, G-LINK.
+- **Adds:** the domain in the one place Q4 set (D-2); the launch checklist in `docs/ops/`.
+- **Exit criteria** (owner): Search Console, RSS validation, the social card, the first anchored
+  proof.
+
+### S7.5 M7 QA run
+
+- **Gates:** none. The verifier runs §6.6 against production, and `verify.py` from a clean
+  environment that holds only `tools/reference-verifier/`. `docs/qa/M7.md`.
+
+## Coverage check
+
+### Gates and patches
+
+| Gate or patch | Slice |
+|---|---|
+| G-BOUNDARY, replacing G-HUMAN, and its §6.4 patch | S2.1 |
+| G-COPY and its §6.4 patch | S2.2 |
+| G-MUT `snapshot` at 90 | S2.1 |
+| G-UNIT: trim edge whitespace (§6.4) | S2.5 |
+| G-KAT: no point predicate on R; ZIP-215 (§6.4) | S2.12 |
+| G-KAT running the reference verifier | S4.3a |
+| G-MOCK, G-REDACT, G-FIT on the single root | S2.8 |
+| G-CHAIN and its patches | S4.3a |
+| G-VIS mask, G-HEADERS both configurations, G-MOCK TEST key, G-REPRO without network | S4.3b |
+| G-GOLD, G-REPRO: `Math.random()` in fingerprint rendering (§6.4) | S4.4 |
+| The `publish` profile | S5.4 |
+| `signer/` and `ops/ledger-repo/` in G-UNIT, G-COV, G-MUT | S5.9 |
+| The daily public check | S5.17 |
+| G-JS hero island; G-BDD reduced motion; G-BENCH (§6.4) | M3 |
+
+This replaces M0's "After M0" table, whose placements predate the snapshot ledger.
+
+### Earlier slice references
+
+Slices planned before whitepaper 0.10.0 are replaced as follows: S1.3a's "block columns" and
+M1 Q3's "S2.8 adds height, fingerprint and hash" are dropped (block fields only under `/chain*`,
+D-20); S1.4b's OG image is S4.8; M1 Q4's one-line address change is S7.4; G-MOCK's
+`mock.enforceOnRepo` (S7.2) was removed (ADR-0077); G-CHAIN's patches are in S4.3a, and there is
+no production ledger in this repository.
+
+## Spec conflicts
+
+None open.
+
+## Assumptions
+
+Each gets its ADR in the slice named.
+
+- **Three M2 `gate-change` PRs, not one** (S2.1, S2.2, S2.8). §8 names one gate-change for the
+  editorial boundary. G-COPY alone is near the 400-line target, and the single-root changes can
+  only follow S2.7 (design rule 2). ADR in S2.1.
+- **G-MUT's `snapshot` area lands in S2.1,** with the boundary, not with the protocol core
+  (§6.1), because the projection (S2.5) is the first code in `src/lib/snapshot/`. ADR in S2.1.
+- **G-MOCK, G-REDACT and G-FIT change right after S2.7, not before it.** Before S2.7 the changed
+  gates would be red, and a `gate-change` PR can't carry the code. S2.7 keeps the interface they
+  call, so both PRs stay green. ADR in S2.8.
+- **In M2 the Python side of the cross-checks runs locally,** with its output in the PR; CI runs
+  it from S4.3a, which §6.1 places in M4. ADR in S2.17.
+- **The fixture chain's block 1 is reproducible:** its time and `code` come from the commit
+  being built, never from the clock (P6, G-REPRO). ADR in S4.1.
+- **`wrangler.jsonc` keeps the name `personal` until the cutover,** so engineering deploys keep
+  working; `wrangler.production.jsonc` exists from S4.2 for G-HEADERS. ADR in S4.2.
+
+---
+
 # M1 plan: content skeleton
 
 Source: `docs/whitepaper.md` v0.8 (§3.1, §3.5, §5, §8 M1). This file records current state and
@@ -63,12 +751,12 @@ At M1's close the owner appends `"M1"` to `trace.enforcedMilestones` (Owner acti
 
 ## Status
 
-**M1 is paused (owner, 2026-12-07).** The site's direction changed in whitepaper 0.10.0: a chain
-of authorized states of the whole website, with real content kept outside the repository. S1.8
-and S1.9 resume once that spec-change and the harness gate-change that follows it have merged, so
-that they run against the new specification and nothing is done twice. Until then, no M1 slice
-starts. The code doesn't change meanwhile, and every M1 scenario stays green. R-CNT-04 keeps its
-M1 meaning ("a draft is never published"), and S1.7's scenarios still hold.
+**M1 resumed (2026-12-08).** The site's direction changed in whitepaper 0.10.0: a chain of
+authorized states of the whole website, with real content kept outside the repository. M1 paused
+on 2026-12-07 until that spec-change (PR #46) and the harness gate-change (PR #47) merged; both
+have, so S1.8 and S1.9 run next, against the new specification, before M2 starts (M2–M7 plan,
+above). R-CNT-04 keeps its M1 meaning ("a draft is never published"), and S1.7's scenarios still
+hold until S2.7 changes them.
 
 | Slice | Branch | Gates | Status |
 |---|---|---|---|
@@ -91,8 +779,8 @@ M1 meaning ("a draft is never published"), and S1.7's scenarios still hold.
 | S1.6 Redaction | `m1/s1.6-redaction` | G-REDACT, G-BDD | done (PR #43) |
 | G-VIS on a mock-only build, and G-FIT (`gate-change`) | `gate/g-vis-mock-build` | G-VIS, G-FIT (new), G-SELF | done (PR #44) |
 | S1.7 Drafts and no-JS on every route | `m1/s1.7-drafts-nojs` | G-BDD, G-NOJS | done (PR #45) |
-| S1.8 Performance, JS and privacy scenarios | `m1/s1.8-nfr-scenarios` | G-BDD, G-LH, G-JS | paused |
-| S1.9 M1 QA run | `m1/s1.9-qa` | none | paused |
+| S1.8 Performance, JS and privacy scenarios | `m1/s1.8-nfr-scenarios` | G-BDD, G-LH, G-JS | todo |
+| S1.9 M1 QA run | `m1/s1.9-qa` | none | todo |
 
 Slices run in this order. S1.5 runs before S1.3a so that post pages get their baselines once,
 with math and code already rendered. S1.5b runs before S1.3a and S1.3b (owner, 2026-12-04): it
@@ -109,16 +797,6 @@ files, baselines and lockfiles excluded); a slice that grows past it is split be
 | Every M1 R-ID has a tagged scenario | G-TRACE, once the owner adds `"M1"` to `trace.enforcedMilestones` |
 | The verifier's report is in `docs/qa/M1.md` | S1.9 |
 | The owner has reviewed the preview with the report | Owner check |
-
-## Operational parameters (whitepaper D-29)
-
-These settings of the publication gate (the `publish` profile, whitepaper §6.1) are operational, not part of
-protocol v1. A later owner decision may change them without a minor version of the whitepaper.
-
-| Parameter | Value | Decided |
-|---|---|---|
-| Runtime budget of the rehearsal stage, on the owner's Mac | 5 minutes | owner, 2026-12-08 |
-| G-LH in the `publish` profile | home and one changed post, 3 runs each, judged on the median | owner, 2026-12-08 |
 
 ## Open questions for the owner
 
