@@ -690,8 +690,8 @@ None open.
   said metric-matched fallbacks make font swapping cause no layout shift, but prose can re-wrap
   when a font arrives after the page is shown. The owner accepted that (2026-12-08, ADR-0084),
   and `features/site/performance.feature` enforces it. v0.11.1 restates R-NFR-03 to match and
-  says R-NFR-01's Lighthouse limits apply to a normal load. `docs/requirements.yml` still carries
-  the old R-NFR-03 summary; the owner updates it.
+  says R-NFR-01's Lighthouse limits apply to a normal load, and `docs/requirements.yml`'s
+  summaries follow.
 
 ## Assumptions
 
@@ -809,7 +809,7 @@ hold until S2.7 changes them.
 | S1.7 Drafts and no-JS on every route | `m1/s1.7-drafts-nojs` | G-BDD, G-NOJS | done (PR #45) |
 | S1.8a Font-independent widths (`snapshot-update`) | `m1/s1.8a-font-widths` | G-UNIT, G-VIS | done (PR #54) |
 | S1.8 Performance, JS and privacy scenarios | `m1/s1.8-nfr-scenarios` | G-BDD, G-LH, G-JS | done (PR #53) |
-| S1.8b Font timing in the layout-shift scenarios | `m1/s1.8b-font-timing` | G-BDD, G-UNIT | in review |
+| S1.8b Font timing in the layout-shift scenarios | `m1/s1.8b-font-timing` | G-BDD, G-UNIT | done (PR #56) |
 | S1.9 M1 QA run | `m1/s1.9-qa` | none | todo |
 
 Slices run in this order. S1.5 runs before S1.3a so that post pages get their baselines once,
