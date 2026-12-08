@@ -1,0 +1,8 @@
+// E2 disposable Worker: direct upload, production-like settings proposed for `personal` after the cutover (S7.2).
+{
+  "name": "vpw-e2-direct",
+  "compatibility_date": "2026-11-27",
+  "assets": { "directory": "./dist-current", "not_found_handling": "404-page" },
+  "workers_dev": true,
+  "preview_urls": false
+}

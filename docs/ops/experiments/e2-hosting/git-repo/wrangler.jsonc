@@ -1,0 +1,7 @@
+// E2 disposable Git-connected Worker, configured like today's `personal` (previews from branches).
+{
+  "name": "vpw-e2-git",
+  "compatibility_date": "2026-11-27",
+  "assets": { "directory": "./dist", "not_found_handling": "404-page" },
+  "previews": {}
+}

@@ -1,0 +1,7 @@
+;; E3: network-deny profile for the store-reading steps (prepare, rehearsal, assemble, private preview).
+;; Denies every outbound connection except to the loopback interface, so a compromised build
+;; dependency can't send the store anywhere. Inbound on loopback stays allowed for the preview.
+(version 1)
+(allow default)
+(deny network-outbound)
+(allow network-outbound (remote ip "localhost:*"))
