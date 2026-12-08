@@ -19,7 +19,7 @@
 .tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 2ch;
+  gap: 0 1.2em;
 }
 
 .post-list li {
