@@ -155,6 +155,20 @@ excluded); a slice that grows past it is split before its PR opens, except S2.7 
 Engineering account from then on (§2.5). The owner has moved `src/content/site.yml` out of the
 repository (D-22), so G-BOUNDARY is green on `master`.
 
+**Owner trials.** Three slices wait on a trial only the owner can run. The kits, with their steps,
+expected observations and results templates, are in `docs/ops/experiments/` (its README says how
+results are recorded). A slice that needs a result reads it there.
+
+| Trial | Kit | Status | Needed by |
+|---|---|---|---|
+| E3: account isolation, Signer login, network-deny sandbox, private preview (D-13) | `docs/ops/experiments/e3-accounts/` | todo | Before S2.1; S5.13 |
+| E4: OpenTimestamps in a disposable public repository (R-CRY-14) | `docs/ops/experiments/e4-timestamps/` | todo | S5.15 |
+| E2: hosting on disposable Cloudflare Workers (§4.6.5) | `docs/ops/experiments/e2-hosting/` | todo | S7.2 |
+
+The agent-run experiments behind this plan (E1, E5, E7, E8, E9) are finished. Their results are in
+the whitepaper and the ADRs, and E9's design input for G-COPY is in
+`docs/ops/experiments/e9-copy-coverage.md`.
+
 ## Exit criteria (§8) and where they are met
 
 Every milestone also needs: all its features pass, the gauntlet is green, and the verifier's
@@ -220,14 +234,17 @@ protocol v1. A later owner decision may change them without a minor version of t
 
 ## Open questions for the owner
 
-**Decided 2026-12-08:** the owner accepted all three defaults below (Q8 to Q10); Q9's is narrowed
-to the expected changes only. Each still gets its ADR in the named slice.
+**Decided 2026-12-08:** the owner accepted the defaults of Q8 to Q10; Q9's is narrowed to the
+expected changes only. Each still gets its ADR in the named slice. Q11 and Q12 are open; each is
+decided in the PR of its slice.
 
 | # | Question | Decision | Slice |
 |---|---|---|---|
 | Q8 | §6.1 sets no mutation score for `signer/`, and G-UNIT, G-COV and G-MUT don't reach `signer/` or `ops/ledger-repo/`. | **Accepted:** S5.9 brings both folders into G-UNIT and G-COV, and `signer/` into G-MUT at 90, like `chain` | S5.9 |
 | Q9 | "Adding a mock post changes no G-VIS baseline outside `/chain*`" (§8 M4): the pages that list posts (`/`, `/posts/`) show the new post by design. | **Accepted, narrowly:** besides `/chain*`, only the baselines of `/` and `/posts/` may change, and only where the new post's entry appears (on `/`, also the entry it moves out of the latest 5). The new post's own page adds a baseline (ADR-0007). Every other baseline, each existing post page included, is unchanged: their proofs and roots change, but sit in a closed `<details>`. Any other difference fails the check | S4.7 |
 | Q10 | S2.7 changes three locked feature files with the code that makes them pass, and may exceed 400 lines. Splitting it means two unlocked sessions. | **Accepted:** a P7 exception, as with Q7, stated under "Decisions you're locking in" | S2.7 |
+| Q11 | Two pieces of punctuation are written by code, not by `site.yml`: the `", "` between role and org (`src/lib/page/meta.ts`) and the ellipsis on shortened titles (`src/lib/page/title.ts`). G-COPY scans words, so it doesn't require moving them (E9). | **Open.** Suggested: keep them in code; the alternative is `site.yml` templates such as `"{role}, {org}"`. Asked in S2.2's PR | S2.2 |
+| Q12 | G-A11Y dominates the rehearsal and grows with the site: about 0.4 s per page, so about 6 to 7 minutes at 200 posts, past the 5-minute budget (E5). Not needed at launch. | **Open.** Options: (a) in the `publish` profile, run G-A11Y on the changed pages plus every listing page, home and 404, since engineering CI already covers the templates; (b) keep every page and raise the budget. Decided in S5.4's PR | S5.4 |
 
 ## Slices
 
@@ -254,6 +271,8 @@ to the expected changes only. Each still gets its ADR in the named slice.
 - **Adds:** G-COPY (ADR-0075): a full and an empty pseudo-localized mock build, scanned in
   `dist/`, the feeds and the JSON-LD; the structural allowlist in `gates/`, approved by the owner
   in this PR. Patch `G-COPY--hard-coded-word.patch` (§6.4).
+- **Design input:** `docs/ops/experiments/e9-copy-coverage.md`: the starting allowlist (6 rules,
+  10 entries), the gate's design rules, and Q11.
 - **Exit criteria:** red on its patch; green on `master` with no hard-coded copy to fix.
 
 ### S2.3 Copy-coverage scenarios
@@ -508,7 +527,7 @@ to the expected changes only. Each still gets its ADR in the named slice.
 
 - **R-IDs:** R-PUB-01, R-CNT-08, R-CNT-10. **Gates:** the `publish` profile, G-SELF.
 - **Adds:** the profile (§6.1), also run on the sample site in engineering CI; the canary; the
-  D-29 parameters. A patch per check it adds.
+  D-29 parameters. A patch per check it adds. Settles Q12.
 - **Exit criteria:** each patch red; the rehearsal of the sample site within budget.
 
 ### S5.5 Accept, deploy and live check
@@ -579,7 +598,8 @@ to the expected changes only. Each still gets its ADR in the named slice.
 ### S5.15 Ledger repository: eligibility and timestamps
 
 - **R-IDs:** R-CRY-14, R-CRY-19. **Gates:** G-BDD, G-UNIT.
-- **Needs:** E4's result (tool and pinning).
+- **Needs:** E4's result (tool and pinning), in `docs/ops/experiments/e4-timestamps/results.md`, and
+  its synthetic proofs as fixtures.
 - **Adds:** the eligibility re-check of `code`; stamping on push and upgrading; "anchored" only
   with 2 or more agreeing sources. Tests parse fixture proofs offline.
 - **Exit criteria:** on the owner's scratch ledger repository, a push gets stamped.
@@ -610,7 +630,7 @@ to the expected changes only. Each still gets its ADR in the named slice.
 ### S7.2 Hosting cutover
 
 - **R-IDs:** R-NFR-06. **Gates:** G-HEADERS.
-- **Needs:** E2 passed.
+- **Needs:** E2 passed (`docs/ops/experiments/e2-hosting/results.md`).
 - **Adds:** `wrangler.jsonc` becomes `personal-engineering`; `docs/ops/hosting.md` rewritten. The
   owner's dashboard steps are in the PR.
 
