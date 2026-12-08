@@ -1,0 +1,95 @@
+# Builds the CI image for the browser gates and pushes it to ghcr.io (ADR-0086). Owner-controlled.
+#
+# It runs only on master: on a push that changes the image or this workflow, or by hand. Never on
+# a pull request, so no PR can publish an image; and a run by hand from another branch does
+# nothing. Each image is tagged with the commit it was built from, and the job summary prints its
+# digest, which the gauntlet pins.
+name: ci-image
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - .github/ci-image/**
+      - .github/workflows/ci-image.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ci-image
+  cancel-in-progress: false
+
+jobs:
+  image:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-26.04
+    env:
+      IMAGE: ghcr.io/raeinlee/rae.rs-ci
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Exact versions only: the image must match what the gates install.
+      - name: Read Node's and Playwright's versions from package.json
+        id: versions
+        run: |
+          node="$(jq -er '.devEngines.runtime.version' package.json)"
+          playwright="$(jq -er '.devDependencies["@playwright/test"]' package.json)"
+          for v in "$node" "$playwright"; do
+            if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::package.json pins \"$v\", not an exact version."
+              exit 1
+            fi
+          done
+          echo "node=$node" >> "$GITHUB_OUTPUT"
+          echo "playwright=$playwright" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to ghcr.io
+        env:
+          ACTOR: ${{ github.actor }}
+          TOKEN: ${{ github.token }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+
+      - name: Build the image
+        env:
+          NODE_VERSION: ${{ steps.versions.outputs.node }}
+          PLAYWRIGHT_VERSION: ${{ steps.versions.outputs.playwright }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          docker build --pull --platform linux/amd64 \
+            --build-arg NODE_VERSION="$NODE_VERSION" \
+            --build-arg PLAYWRIGHT_VERSION="$PLAYWRIGHT_VERSION" \
+            --label org.opencontainers.image.source="$SOURCE" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            --label org.opencontainers.image.description="CI image for the browser gates (ADR-0086)" \
+            --label rs.rae.ci.node="$NODE_VERSION" \
+            --label rs.rae.ci.playwright="$PLAYWRIGHT_VERSION" \
+            --tag "$IMAGE:$GITHUB_SHA" \
+            .github/ci-image
+
+      - name: Push the image, and print its digest
+        run: |
+          docker push "$IMAGE:$GITHUB_SHA"
+          ref="$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")"
+          if ! [[ "$ref" =~ ^"$IMAGE"@sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::Could not read the pushed digest (got \"$ref\")."
+            exit 1
+          fi
+          {
+            echo "## CI image"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Tag | \`$IMAGE:$GITHUB_SHA\` |"
+            echo "| Digest | \`${ref#*@}\` |"
+            echo "| Pin | \`$ref\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Log out of ghcr.io
+        if: always()
+        run: docker logout ghcr.io
