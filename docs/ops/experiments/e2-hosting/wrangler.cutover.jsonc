@@ -1,0 +1,9 @@
+// E2 cutover rehearsal: the disposable Git-connected Worker, after Git is disconnected, taken over by
+// direct upload with version preview URLs off. This is what S7.2 will do to `personal`.
+{
+  "name": "vpw-e2-git",
+  "compatibility_date": "2026-11-27",
+  "assets": { "directory": "./dist-current", "not_found_handling": "404-page" },
+  "workers_dev": true,
+  "preview_urls": false
+}

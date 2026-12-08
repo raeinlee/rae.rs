@@ -1,0 +1,8 @@
+// E2 disposable Worker: control with version preview URLs ON, to show the test can see old versions.
+{
+  "name": "vpw-e2-control",
+  "compatibility_date": "2026-11-27",
+  "assets": { "directory": "./dist-current", "not_found_handling": "404-page" },
+  "workers_dev": true,
+  "preview_urls": true
+}

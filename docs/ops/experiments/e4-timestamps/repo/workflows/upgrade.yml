@@ -1,0 +1,41 @@
+name: upgrade
+# Every 6 hours: upgrade pending proofs, fetch the attested headers from 2 sources, check online,
+# then re-check offline from the saved snapshot inside a network namespace with no network.
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --require-hashes -r requirements.txt
+      - name: Upgrade and check
+        run: |
+          mkdir -p evidence
+          for p in ots/*.ots; do
+            h=$(basename "$p" .ots)
+            ots upgrade "$p" || echo "upgrade $h: not complete yet"
+            rm -f "$p.bak"
+            rc=0; python check_ots.py "blocks/$h.json" "$p" --online "evidence/$h.json" || rc=$?
+            echo "online check $h: rc=$rc"
+            if [ "$rc" = 0 ]; then
+              if sudo unshare -n "$(command -v python)" check_ots.py "blocks/$h.json" "$p" --offline "evidence/$h.json"; then
+                echo "offline check $h (no network): anchored"
+              else
+                echo "offline check $h (no network): FAILED"
+              fi
+            fi
+          done
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ots evidence
+          git diff --cached --quiet || { git commit -m "Upgrade proofs and save header evidence"; git push; }

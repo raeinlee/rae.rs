@@ -1,0 +1,4 @@
+# The not-found page never answers 200 at its own address (R-CNT-02, ADR-0028): both send the
+# visitor to an address no page has, which Cloudflare answers with 404.html and status 404.
+/404 /no-page-lives-here/ 302
+/404.html /no-page-lives-here/ 302

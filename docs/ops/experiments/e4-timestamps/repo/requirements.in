@@ -1,0 +1,4 @@
+# Top-level pins for E4. The lock workflow turns this into requirements.txt with hashes.
+opentimestamps-client==0.8.0
+opentimestamps==0.5.0
+python-bitcoinlib==0.12.2

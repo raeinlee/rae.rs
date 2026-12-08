@@ -1,0 +1,21 @@
+name: lock
+# Run once by hand: resolves requirements.in to a hash-pinned requirements.txt and commits it.
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  lock:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pip-tools==7.7.0
+      - run: pip-compile --generate-hashes --allow-unsafe --strip-extras -o requirements.txt requirements.in
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add requirements.txt
+          git diff --cached --quiet || { git commit -m "Lock dependencies with hashes"; git push; }
