@@ -208,7 +208,7 @@ requirements:
   # 3.5 Non-functional requirements
   - id: R-NFR-01
     title: "Performance"
-    summary: "Lighthouse mobile, median of 3 runs: Performance ≥ 95, LCP ≤ 1.5 s, TBT ≤ 50 ms, CLS ≤ 0.01."
+    summary: "Lighthouse mobile, median of 3 runs, on a normal load: Performance ≥ 95, LCP ≤ 1.5 s, TBT ≤ 50 ms, CLS ≤ 0.01. Late fonts are governed by R-NFR-03."
     milestone: M1
   - id: R-NFR-02
     title: "JS budgets (gzipped)"
@@ -216,7 +216,7 @@ requirements:
     milestone: M1
   - id: R-NFR-03
     title: "Fonts"
-    summary: "Self-hosted subset WOFF2, at most 2 families, with metric-matched fallbacks so font swapping causes no layout shift."
+    summary: "Self-hosted subset WOFF2, at most 2 families, each with a metric-matched fallback. Preloaded fonts usually arrive before the page is shown, and then nothing moves; a font that arrives later may re-wrap prose, but the header, navigation and column don't move and no line changes height."
     milestone: M1
   - id: R-NFR-04
     title: "Accessibility"
