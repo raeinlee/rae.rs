@@ -110,6 +110,16 @@ files, baselines and lockfiles excluded); a slice that grows past it is split be
 | The verifier's report is in `docs/qa/M1.md` | S1.9 |
 | The owner has reviewed the preview with the report | Owner check |
 
+## Operational parameters (whitepaper D-29)
+
+These settings of the publication gate (the `publish` profile, whitepaper §6.1) are operational, not part of
+protocol v1. A later owner decision may change them without a minor version of the whitepaper.
+
+| Parameter | Value | Decided |
+|---|---|---|
+| Runtime budget of the rehearsal stage, on the owner's Mac | 5 minutes | owner, 2026-12-08 |
+| G-LH in the `publish` profile | home and one changed post, 3 runs each, judged on the median | owner, 2026-12-08 |
+
 ## Open questions for the owner
 
 Agents use the default until the owner decides (§0.5). Each default gets its ADR in the named
