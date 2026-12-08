@@ -5,11 +5,23 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.10.1 |
+| Version | 0.11.0 |
 | Date | 2026-12-08 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.11.0: Protocol v1, frozen (D-25, ADR-0078). §4.4 states it normatively, with worked examples computed from a TEST seed (§4.4.11). It covers:
+  - the JSON profile, JCS and strict parsing (§4.4.1);
+  - blocks and records, mined and then signed once, with the field grammar and a point predicate that makes every Ed25519 implementation agree (§4.4.2, D-27);
+  - the snapshot tree over each state's documents, inclusion proofs and the manifest (§4.4.3);
+  - projection v1 and the publishable tree, which rejects edge whitespace rather than trimming it (§4.4.5, D-28, ADR-0079);
+  - genesis as an identity-only exception, and the pin (§4.4.6, D-26);
+  - the verification algorithms (§4.4.7);
+  - the ledger repository, canonicity, `/chain.json` and the site's mirrors (§4.4.8);
+  - the signer's history and fail-closed recovery (§4.4.9, ADR-0080);
+  - timestamps (§4.4.10, ADR-0081).
+
+  §4.3 describes the build from the projection, including the fixture chain of engineering builds. Canonical post bytes, per-post blocks, the tree over block hashes and the old `/chain.json` are removed. The reference verifier uses `hashlib` and PyNaCl (§4.1, ADR-0082). §6.1 separates the engineering gauntlet from the publication gate (the `publish` profile, D-29) and says when each gate change lands. G-KAT gains RFC 6962, the Ed25519 edge cases and fixtures produced by both implementations, G-MUT gains `snapshot`, and G-VIS masks `/chain*` (ADR-0083). §6.4 and §6.6 step 4 follow the new formats. The daily production check rebuilds the live site from public inputs (§4.6.5). Owner decisions D-25 to D-29 (§9).
 - 0.10.1: The harness follows 0.10.0 (ADR-0077). The `gate-change` label's scope gains `signer/` and `ops/ledger-repo/` (§6.3, D-24). `chain.pin.json` is in no label's scope, and once it is on `master`, G-RATCHET fails any PR that changes, renames or deletes it (§6.3). The edit hook no longer guards a ledger in this repository (§6.7). G-MOCK builds only the sample site: the repository holds no real content, and the publication gate checks the owner's real candidate, so `mock.enforceOnRepo` and its ratchet rule are removed (§6.1).
 - 0.10.0: The direction of the snapshot ledger. The site becomes a chain of authorized states of the whole website, not of individual posts (Abstract). Three macOS accounts separate coding agents, the owner's content and the signing key (§2.5, ADR-0068). Real content lives in an editorial store outside the repository. A document is published if and only if it sits at an allowlisted path of the publishable tree, outside `drafts/`, and the `draft` field is removed (§2.3, R-PUB-05, ADR-0072). Editorial text and structural output are defined, and G-COPY checks that every visible word comes from committed content (§2.3, R-CNT-12, ADR-0075). The boundary gate replaces G-HUMAN (§6.1, ADR-0074). A new §4.6 describes the build modes `production`, `private` and `preview` (ADR-0073), the publication stages, the lifecycle (authorized, accepted, deployed; void only before acceptance; canonicity by first acceptance) and its failure classes (ADR-0069), explicit adoption of software versions (ADR-0070), and the hosting split (ADR-0071). A new §4.7 holds the threat model. Requirements: R-CRY-08 (amendments) is removed; R-PUB-01 to R-PUB-06, R-CRY-17 to R-CRY-19 and R-CNT-12 are added; the affected R-IDs are reworded; R-CNT-04 keeps its meaning. Markdown only (D-23, ADR-0076). Owner decisions D-13 to D-24 (§9). §8's M2, M4, M5 and M7 get new contents; §10 gets the new risks. The publishing flow of §4.3, `chain:mint`, amendments and D-8's alternative are removed. Protocol v1's byte formats replace §4.3's pipeline and §4.4 in the next minor version.
 - 0.9.0: G-VIS screenshots a build made from mock content only, so the owner's words never change a baseline, and the repository's `dist/` is left to the other gates (§2.3, §6.1). A new gate, G-FIT, checks the real build without baselines: no page scrolls sideways and no text spills out of its box at 375 and 1280 px, in every engine (§6.1). It is a browser gate, so `pnpm gauntlet:quick` leaves it out (§6.7). The gate-change PR that brings this may replace G-VIS's baselines once (§6.3). ADR-0066.
@@ -339,7 +351,7 @@ The build itself verifies nothing. G-CHAIN verifies the built site with the Type
 
 **R-CRY-12 `/verify/`.** Three modes: a single document (dropped or pasted), the whole website against `/manifest.json`, and a checkpoint the visitor kept. The page hashes in the browser, checks inclusion against the tip's root and the chain up to the tip (or the checkpoint), and verifies the signatures. It shows the input and output of every step, makes same-origin requests only, and uses `@noble/hashes` and `@noble/curves`.
 
-**R-CRY-13 Signatures.** Every record carries one Ed25519 signature over its mined block hash. Only the owner signs, in the Signer account, after approving the state (R-PUB-02). The key never leaves that account: it is never in a repository, in CI or in the Owner account. The public key is in genesis, pinned by `chain.pin.json`, and shown on `/key/`. There are no unsigned blocks.
+**R-CRY-13 Signatures.** Every record carries one Ed25519 signature over its mined block hash. Only the owner signs, in the Signer account, after approving the state (R-PUB-02). The key never leaves that account: it is never in a repository, in CI or in the Owner account. The public key is in genesis, pinned by `chain.pin.json`, and shown on `/key/`. There are no unsigned blocks. Signatures are verified strictly, with the point predicate on the key and on R, so that every implementation accepts exactly the same signatures (§4.4.2, D-27).
 
 **R-CRY-14 OpenTimestamps.** The ledger repository's CI stamps each accepted record with OpenTimestamps, and upgrades pending proofs on a schedule. A proof counts as anchored only when its attestation matches block headers from at least 2 independent sources. `/chain/` shows each record's status (not yet submitted, pending, or anchored in Bitcoin block N), worded in `site.yml`, as of the evidence snapshot taken at the last publication. Statuses refresh at the next publication. Builds, tests and visitors' browsers never contact calendars or block explorers.
 
@@ -471,10 +483,11 @@ Versions checked on npm on 2026-11-27, and `@astrojs/markdown-remark` on 2026-12
 | Content | Astro content collections over Markdown only (D-23, ADR-0076) | n/a |
 | Feeds | `@astrojs/rss`, `@astrojs/sitemap` | 4.x, 3.x |
 | Islands | Vanilla TypeScript. A UI framework needs an ADR showing it fits the budget. | n/a |
-| Hashing and signatures | `@noble/hashes`, `@noble/curves` | 2.x |
+| Hashing and signatures | `@noble/hashes`, `@noble/curves`; strict Ed25519 only (§4.4.2) | 2.x |
+| Reference verifier | Python, with `hashlib` and PyNaCl (libsodium), pinned with hashes (R-CRY-18, ADR-0082) | 3.13, 1.6.x |
 | Math | `remark-math`, `rehype-katex`, `katex`, run through `unified()` from `@astrojs/markdown-remark`, because Astro 7's default processor (Sätteri) doesn't take remark or rehype plugins | 6.x, 7.x, 0.19.x, 7.x |
 | Code highlighting | Shiki (built into Astro), css-variables theme, colored by the design tokens (§5.2) | bundled |
-| Timestamps | OpenTimestamps, run only by the ledger repository's CI (R-CRY-14); the tool is chosen by ADR | n/a |
+| Timestamps | OpenTimestamps, run only by the ledger repository's CI (R-CRY-14, §4.4.10); the client is chosen by ADR before M5 | n/a |
 | Language | TypeScript, strict | current |
 | Package manager | pnpm, Node LTS | current |
 | Lint and format | Biome | 2.x |
@@ -531,8 +544,9 @@ Versions checked on npm on 2026-11-27, and `@astrojs/markdown-remark` on 2026-12
 │   ├── content/_mock/            # the mock publishable tree; mock drafts in drafts/
 │   │                             # (real content lives in the editorial store, §2.5)
 │   ├── lib/
-│   │   ├── crypto/               # jcs, canonicalize, hash, fingerprint
-│   │   ├── chain/                # header, mine, ledger, verify, merkle
+│   │   ├── crypto/               # hash, hex, bits
+│   │   ├── snapshot/             # project, merkle, manifest (§4.4.3, §4.4.5)
+│   │   ├── chain/                # jcs, record, mine, pow, verify, fingerprint (§4.4.1, §4.4.2)
 │   │   ├── ec/                   # toy curve over F_p
 │   │   ├── ascii/                # engine, scenes/{torus,field,globe}
 │   │   └── bloom/
@@ -549,97 +563,476 @@ The production ledger is not in this repository. It lives in the ledger reposito
 
 ### 4.3 Build pipeline
 
-> **Note (0.10.0).** This pipeline still describes per-post blocks and canonical post bytes. Protocol v1 replaces it, and §4.4, in the next minor version of this whitepaper. Until then, where it disagrees with §2.3, §2.5, §3 or §4.6, those sections govern, and no code implements it.
-
 ```
-content (md/mdx)
-  → schema check
-  → canonicalize + hash
-  → chain:verify
-  → derive (Merkle tree, proofs, fingerprints, Bloom index, globe bitmask)
+content root, prepared for one build mode (§4.6.1)
+  → projection v1 (§4.4.5): the published documents, byte for byte
+  → snapshot (§4.4.3): leaves, root, inclusion proofs, manifest
+  → records: the ledger's (production, private) or the fixture chain (preview)
+  → derive (fingerprints, Bloom index, globe bitmask)
   → astro build
   → dist/
-  → post-build gates
+  → post-build gates: the engineering gauntlet, or the publication gate (§6.1)
 ```
 
-Derived data is generated into `src/generated/` at build time and is gitignored.
+- Astro reads only the projection's output. The projection is the only step that normalizes content (R-CRY-01).
+- **Engineering builds** (`preview`) project `src/content/_mock/` and build a **fixture chain**: a committed TEST genesis, plus block 1, mined and signed at build time (milliseconds) with the TEST key in `tests/fixtures/chain/`. Block 1 commits the mock state, with `code` set to the commit being built. Previews can therefore be verified with the same tools as production, and they are labelled as a TEST chain. The fixture chain uses deterministic inputs only (P6).
+- **Production and private builds** take their records from the ledger repository, plus, during assembly, the record being published (§4.6.2).
+- Derived data is generated into `src/generated/` at build time, and is gitignored.
+- The build itself verifies nothing. G-CHAIN and the publication gate verify what it produced (R-CRY-06, §6.1).
 
 Publishing is the owner's local workflow, never a merge (§4.6).
 
-### 4.4 Data formats
+### 4.4 Protocol v1
 
-> **Note (0.10.0).** §4.4.1 to §4.4.3 and §4.4.5 still describe per-post blocks, amendments, canonical post bytes and a tree over block hashes. Protocol v1 (state blocks, the projection of the publishable tree, a tree over each state's documents) replaces them in the next minor version of this whitepaper. Until then, §3.2 and §4.6 govern where they disagree, and no code implements them.
+Protocol v1 is the set of byte formats and verification rules in this section. Every implementation follows it: the site and its build, `/verify/`, the publication tool, the signer, the ledger repository's CI, and the Python reference verifier, which is written from this section alone (R-CRY-18).
 
-#### 4.4.1 Canonical post bytes (v1)
+**Protocol v1 is frozen** (D-25, ADR-0078). Once this text is on `master`, no rule in §4.4.1 to §4.4.3 or §4.4.5 to §4.4.10 changes. A change to any of them is a new protocol version (`v` = 2), decided by the owner with an ADR, and records with `v` = 1 keep verifying under these rules forever. Two kinds of change are exempt:
+- §4.4.4 describes presentation, which no verifier depends on;
+- a change that only turns a refused source into an accepted one, without changing the bytes of any document projection v1 already accepts (for example, adding an element to the raw HTML allowlist in §4.4.5), is a patch version of this whitepaper, with an ADR.
 
-1. Read the file as UTF-8 and strip any BOM.
-2. Split the YAML frontmatter from the body.
-3. Build the header object `{ title, summary, tags, lang, math }`, with `tags` sorted and deduplicated. Serialize it with JCS (RFC 8785). `date` is excluded because the block records time, and `draft` is excluded because it isn't content.
-4. Normalize the body to Unicode NFC. Convert CRLF and CR to LF. Remove trailing newlines, then add exactly one LF. Do not change any other whitespace, since Markdown hard line breaks depend on it.
-5. `canonical = JCS(header) + "\n\n" + body`.
+The key words MUST, MUST NOT, SHOULD and MAY in this section are to be interpreted as described in BCP 14 (RFC 2119, RFC 8174) when, and only when, they appear in capitals.
 
-Any change to these rules bumps the header version `v` and requires an ADR.
+#### 4.4.1 Conventions
 
-Required property tests: CRLF, BOM, NFD input, frontmatter key order and tag order MUST NOT change the result, and canonicalization MUST be deterministic.
+**Primitives.**
+- SHA-256 (FIPS 180-4) is the only hash, except inside Ed25519.
+- Ed25519 is pure Ed25519 (RFC 8032 §5.1), with no context and no prehash.
+- Production code (the site, the publication tool and the signer) uses only `@noble/hashes` and `@noble/curves` (P9). The reference verifier uses Python's `hashlib` and PyNaCl (libsodium), pinned with hashes (ADR-0082). No implementation computes curve arithmetic by hand.
 
-#### 4.4.2 Block header and ledger entry (v1)
+**Notation.**
+- `‖` is byte concatenation. `0x00` and `0x01` are single bytes.
+- `UTF-8(s)` is the UTF-8 encoding of a string, with no byte order mark.
+- `hex(b)` is the lowercase hexadecimal encoding of the bytes b. Uppercase hex is invalid everywhere.
+- ℓ = 2^252 + 27742317777372353535851937790883648493 is the order of the prime-order subgroup of edwards25519, and B is its base point (RFC 8032 §5.1).
 
-```json
-{
-  "bits": 16,
-  "content": "9f2c…64 hex…",
-  "height": 12,
-  "kind": "post",
-  "nonce": 48213,
-  "note": null,
-  "prev": "0000a1…64 hex…",
-  "ref": null,
-  "slug": "merkle-trees-for-humans",
-  "time": 1764201600,
-  "v": 1
-}
+**The JSON profile.** Every JSON value in protocol v1 is within this profile:
+- objects, arrays, strings, the booleans `true` and `false`, and integers n with 0 ≤ n < 2^53;
+- no `null`, and no other numbers: no fraction, exponent or minus sign;
+- object keys are ASCII and unique within their object;
+- strings are sequences of Unicode scalar values. An escape for a code point from U+D800 to U+DFFF is valid only as a high surrogate escape immediately followed by a low surrogate escape.
+
+**Canonical form.** `JCS(v)` is the JSON Canonicalization Scheme (RFC 8785) serialization of v, as UTF-8 bytes. Over the profile, these three are byte-identical:
+- `JCS(v)`;
+- ECMAScript `JSON.stringify` with the keys of every object sorted;
+- Python's `json.dumps(v, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")`.
+
+The profile's ASCII keys are what make the three agree. JCS sorts keys by UTF-16 code units and Python by code points, which order some non-ASCII keys differently.
+
+**Strict parsing.** Every verifier MUST parse protocol JSON (a record, a manifest, `/chain.json`) in this order:
+1. The input is valid UTF-8 and doesn't begin with a byte order mark.
+2. It parses as JSON (RFC 8259).
+3. It is within the profile: no duplicate key, no `null`, no number token other than an integer without sign, fraction or exponent, and every integer is checked against 2^53 explicitly. The check in step 5 doesn't catch 2^53 + 1 in every language.
+4. Its fields are exactly those of its grammar: none missing, none unknown.
+5. **The input bytes equal `JCS(parsed value)`.** This rejects whitespace, any other key order, `-0`, escapes JCS doesn't produce (such as `A` or `\/`), and a trailing line feed.
+
+**Lines.** Wherever protocol v1 speaks of lines, the only line terminator is LF (U+000A). CR, U+0085, U+2028 and U+2029 are not line terminators. (Python's `str.splitlines()` splits on all of them; use `split("\n")`.)
+
+#### 4.4.2 Blocks and records
+
+A block commits either to one state of the website (an **ordinary block**) or to the chain's identity (the **genesis block**, §4.4.6).
+
+**Header.** An ordinary header has exactly the fields `v`, `height`, `prev`, `time`, `root`, `code` and `nonce`. A genesis header has exactly `v`, `height`, `prev`, `time`, `msg`, `key` and `nonce`. A header whose `height` is 0 is a genesis header; any other is an ordinary header.
+
+| Field | Grammar |
+|---|---|
+| `v` | the integer `1` |
+| `height` | an integer, 0 ≤ n < 2^53: 0 for genesis, at least 1 for an ordinary block |
+| `nonce` | an integer, 0 ≤ n < 2^53 |
+| `time` | an integer number of seconds since 1970-01-01T00:00:00Z, 0 ≤ n < 2^53; the signer's own clock |
+| `prev` | 64 lowercase hex characters (`^[0-9a-f]{64}$`): the previous block's H; genesis has 64 zeros |
+| `root` | 64 lowercase hex characters: the root of the state's snapshot tree (§4.4.3) |
+| `code` | 40 lowercase hex characters (`^[0-9a-f]{40}$`): the commit of the adopted code that built the state (R-CRY-19) |
+| `msg` | a non-empty string in NFC, containing no code point of general category Cc (U+0000–U+001F, U+007F–U+009F) other than LF: the owner's genesis message (D-4) |
+| `key` | 64 lowercase hex characters: an Ed25519 public key that satisfies the point predicate below |
+
+A boolean is never an integer, and an integer is never a string: `"height": true` and `"height": "1"` are both invalid.
+
+**Block hash and proof of work.**
+- `H = SHA-256(JCS(header))`, 32 bytes, written `hex(H)`.
+- **Proof of work:** the first two bytes of H are zero, that is, H has at least 16 leading zero bits (R-CRY-04, D-8). The difficulty is fixed by `v`; there is no difficulty field.
+- **Mining:** with every other field set, the signer tries `nonce` = 0, 1, 2, … and takes the first nonce that meets the proof of work. Verifiers check the zero bits, not that the nonce is the smallest.
+
+**Signature.** The signer signs H once (D-25):
+- the signed message is `m = UTF-8("vpw-block-v1\n") ‖ H`, 45 bytes;
+- `sig = Ed25519.Sign(sk, m)` (RFC 8032 §5.1.6), 64 bytes: `R ‖ S`, where R is bytes 0 to 31 and S is bytes 32 to 63;
+- it is written `hex(sig)`, 128 lowercase hex characters (`^[0-9a-f]{128}$`).
+
+The nonce is inside H and the signature covers H, so no one without the key can re-mine a block.
+
+**The point predicate** (D-27). 32 bytes x satisfy the point predicate if and only if all three hold:
+1. x is the canonical encoding of a point on edwards25519: decoding per RFC 8032 §5.1.3 succeeds, the encoded y-coordinate is less than p = 2^255 − 19, and the sign bit is 0 when the x-coordinate is 0;
+2. the point is not of small order: [8]P is not the identity;
+3. the point is torsion-free: [ℓ]P is the identity.
+
+Together, 2 and 3 say that P lies in the prime-order subgroup and is not the identity.
+
+**A valid signature.** `sig` is a valid signature by the key A (32 bytes) over m if and only if:
+1. `sig` is 64 bytes, and S, read as a little-endian integer, is less than ℓ;
+2. A and R both satisfy the point predicate;
+3. [S]B = R + [k]A, where k = SHA-512(R ‖ A ‖ m), read as a little-endian integer, mod ℓ.
+
+When A and R lie in the prime-order subgroup, this equation and the cofactored equation [8][S]B = [8]R + [8][k]A accept exactly the same signatures. A verifier that checks either therefore agrees with one that checks the other. Without condition 2 on R, the key holder could make a signature that one accepts and the other rejects.
+
+Implementations MUST check the point predicate with library functions, never with hand-written arithmetic:
+
+| Implementation | Point predicate | Signature |
+|---|---|---|
+| `@noble/curves` | `ed25519.Point.fromBytes(x, false)` succeeds, then `!isSmallOrder()` and `isTorsionFree()` | `ed25519.verify(sig, m, A, { zip215: false })` |
+| PyNaCl | `nacl.bindings.crypto_core_ed25519_is_valid_point(x)` | `nacl.signing.VerifyKey(A).verify(m, sig)` |
+
+`@noble/curves` verifies by ZIP-215's rules unless told otherwise. ZIP-215 MUST NOT be used: it accepts encodings that RFC 8032 rejects. G-KAT holds the vectors that both implementations must judge alike (§6.1).
+
+**Record.** `record = JCS({"header": header, "sig": hex(sig)})`. Those bytes are the block file: no byte order mark and no trailing line feed. A record holds nothing else. Timestamp proofs and statuses live in other files (§4.4.8). The ledger repository stores it at `blocks/<height>.json`, and the site serves the same bytes at `/chain/<height>.json`.
+
+From the command line, `jq -cjS .header < 7.json | sha256sum` prints H for any header within this grammar, because `msg` holds no control characters (checked with jq 1.7.1).
+
+#### 4.4.3 Snapshot: documents, tree, proofs and manifest
+
+A **state** is the set of documents published together. Each **document** has:
+- an identity, its **path**, which is exactly one of `site.json`, `posts/<id>.md`, `work/<id>.md` or `log/<id>.json`, where `<id>` matches `^[a-z0-9]+(-[a-z0-9]+)*$`;
+- its **bytes**, produced by the projection (§4.4.5).
+
+The site serves a document's exact bytes at `/` followed by its path (R-CRY-09).
+
+**Content hash.** `contentHash = SHA-256(document bytes)`. So `curl -s https://<site>/posts/<id>.md | sha256sum` prints `hex(contentHash)`.
+
+**Leaf.** `leaf = SHA-256(0x00 ‖ contentHash ‖ UTF-8(path))`. Binding the path into the leaf means a document can't be moved to another path under the same root.
+
+**Order.** The documents of a state are sorted by the bytes of `UTF-8(path)`, ascending (paths are ASCII). A document's **index** is its position in that order, from 0. The tree size n is the number of documents.
+
+**Tree** (RFC 6962 §2.1). With D[0:n] the leaves in order:
+- `MTH(D[0:0]) = SHA-256("")`, the empty string's hash;
+- `MTH(D[i:i+1]) = D[i]`, the leaf itself;
+- for n > 1: `MTH(D[0:n]) = SHA-256(0x01 ‖ MTH(D[0:k]) ‖ MTH(D[k:n]))`, where k is the largest power of two less than n.
+
+The state's **root** is `MTH` over all its leaves. Domain separation (0x00 for leaves, 0x01 for nodes) prevents second-preimage attacks. The last leaf is never duplicated: Bitcoin's tree does that, and it led to CVE-2012-2459.
+
+**Inclusion proof.** The proof for index m in a tree of size n is RFC 6962's audit path `PATH(m, D[0:n])`, listed from the leaf upward:
+- `PATH(0, D[0:1])` is empty;
+- for n > 1 and m < k: `PATH(m, D[0:n]) = PATH(m, D[0:k]) : MTH(D[k:n])`;
+- for n > 1 and m ≥ k: `PATH(m, D[0:n]) = PATH(m − k, D[k:n]) : MTH(D[0:k])`.
+
+**Checking a proof** (RFC 9162 §2.1.3.2). Given index m, size n, a leaf and its proof:
+1. If m ≥ n, fail. Set fn = m, sn = n − 1, r = leaf.
+2. For each p in the proof, in order:
+   1. if sn = 0, fail;
+   2. if fn is odd or fn = sn: set r = SHA-256(0x01 ‖ p ‖ r); then, while fn is not 0 and fn is even, shift fn and sn right by one;
+   3. otherwise, set r = SHA-256(0x01 ‖ r ‖ p);
+   4. shift fn and sn right by one.
+3. Succeed if and only if sn = 0 and r equals the expected root.
+
+**Manifest.** `/manifest.json` is `JCS` of:
+
+```
+{"v":1, "height":<h>, "root":"<hex>", "documents":[{"path":"<path>", "hash":"<hex>", "index":<i>, "proof":["<hex>", …]}, …]}
 ```
 
-- `kind` is `genesis`, `post` or `amend`.
-- `ref` is the original post's height for `amend`, otherwise `null`.
-- `note` is the amendment reason for `amend`, otherwise `null`.
-- `time` is Unix seconds, UTC. It is self-asserted; OpenTimestamps provides the external proof.
-- `blockHash = SHA-256(UTF-8(JCS(header)))`, as lowercase hex. Because of the proof of work, block hashes visibly start with `0000`.
-
-A ledger entry is `{ "header": { … }, "hash": "<blockHash>" }`. Entries never change after they are appended. Signatures and timestamp proofs live in separate files for exactly that reason.
-
-#### 4.4.3 Merkle tree
-
-Follows RFC 6962 §2.1:
-
-- Leaf: `SHA-256(0x00 ‖ blockHash)`
-- Node: `SHA-256(0x01 ‖ left ‖ right)`
-- For n > 1 leaves, split at the largest power of two smaller than n.
-
-The domain-separation prefixes prevent second-preimage attacks. This rules out duplicating the last leaf, the approach Bitcoin uses, which led to CVE-2012-2459. Leaves are all blocks, including genesis and amendments, in height order. Inclusion proofs are RFC 6962 audit paths. The root changes with every new block, which is expected.
+- `height` and `root` are the tip's. `documents` lists every document of the tip's state in index order, with its content hash, index and proof.
+- The manifest describes the current state only. It is derived, and it is never part of a block or of the ledger (R-CRY-17).
 
 #### 4.4.4 Fingerprint
 
 - Input: the 32-byte block hash. Bits are read most significant bit first, starting from byte 0. The cell at row r, column c is `bit[16r + c]`.
 - SVG: `viewBox="0 0 16 16"`, a single merged `<path>` for set bits, `fill="currentColor"`, `shape-rendering="crispEdges"`, `role="img"`, and an `aria-label` from the fingerprint label in `site.yml`, filled in with the block height and the first 16 hex characters of the hash.
 - Unset bits are not drawn. A variant with muted dots MAY be used in lists.
-- Text form, for the CLI and `/chain.json`: rows of `██` (set) and `··` (unset).
+- Text form, for the CLI and the command-line procedure: rows of `██` (set) and `··` (unset).
 - The same hash MUST produce a byte-identical SVG (golden test).
 
-#### 4.4.5 `/chain.json`
+#### 4.4.5 Projection v1 and the publishable tree
 
-```json
-{
-  "version": 1,
-  "tip": "<hash>",
-  "merkleRoot": "<hex>",
-  "publicKey": "<hex> | null",
-  "blocks": [
-    { "header": { … }, "hash": "…", "sig": "<hex> | null", "ots": "none | pending | confirmed:<btc-height>" }
-  ],
-  "proofs": { "<height>": ["<hex>", "…"] }
-}
+The projection `project(root, mode) → {(path, bytes)}` turns a content root (§2.3) into published documents (D-28, ADR-0079).
+
+- **Input:** the publishable tree's sources `site.yml`, `posts/<id>.md`, `work/<id>.md` and `log/<id>.yml`, and `drafts/` with the same layout.
+- **Output:** the documents `site.json`, `posts/<id>.md`, `work/<id>.md` and `log/<id>.json` (§4.4.3).
+- **Properties:** pure and deterministic: the same sources always give the same bytes. **Idempotent:** projecting the output again, with `site.json` read as `site.yml` and `log/<id>.json` as `log/<id>.yml`, gives the same bytes. Every JSON document is also a YAML document, so the projection reads its own output.
+
+**Eligibility** (R-PUB-05). In `production` mode the projection reads only allowlisted paths and never opens `drafts/`. It fails on:
+- any other file outside `drafts/`;
+- an id that doesn't match the id grammar;
+- the same id in the tree and in `drafts/`, within one collection;
+- a `draft` key;
+- `mock: true`.
+
+The `private` and `preview` modes are described in §4.6.1. A draft projected in `private` mode gets exactly the bytes publishing it would give.
+
+**Text rules.** These apply to every source file, in this order:
+1. The bytes MUST be valid UTF-8. A leading byte order mark is removed.
+2. CRLF and lone CR become LF.
+3. The text is normalized to NFC.
+4. The projection fails on U+FFFE, U+FFFF, and every code point of general category Cc (U+0000–U+001F, U+007F–U+009F) except LF, and except TAB in a Markdown body.
+
+**Source format.**
+- A Markdown source starts with a line `---`, then the front matter, then a line `---`, then the body.
+- Front matter and data sources are YAML 1.2 (core schema), and a duplicate key fails.
+- Values are validated against the collection's schema (R-CNT-01) or the site schema. Any violation fails.
+
+**Edge whitespace** (D-28). The projection rejects rather than trims wherever trimming could change what the owner meant or what the Markdown means. W is the set of code points that ECMAScript's `String.prototype.trim` removes: U+0009–U+000D, U+0020, U+00A0, U+1680, U+2000–U+200A, U+2028, U+2029, U+202F, U+205F, U+3000 and U+FEFF.
+- **Field values.** In a post, work entry or log entry, no string value, at any depth (tags, list items, link labels and addresses included), may begin or end with a code point in W. The site trims these values when it renders them, so a value with edge whitespace would be committed in one form and shown in another. Strings in `site.json` are committed as written, and nothing trims them.
+- **Body,** in this order:
+  1. Leading blank lines (lines of only SP and TAB) are removed.
+  2. If the body now begins with a code point in W, the projection fails. An indented first line would change meaning: it would be committed as an indented code block and rendered as a paragraph.
+  3. Trailing blank lines and trailing LFs are removed.
+  4. If the body now ends with a code point in W, the projection fails.
+  5. A non-empty body gets exactly one final LF.
+- **All other whitespace is kept byte for byte:** indentation, blank lines between blocks, trailing spaces that make a hard line break inside the body, and tabs.
+
+**Markdown checks.** Outside code spans and code blocks, the projection fails on:
+- an HTML comment;
+- raw HTML (protocol v1's raw HTML allowlist is empty);
+- a link reference definition that no link uses.
+
+These catch private notes that would be invisible on the page but present in the published bytes.
+
+**Output: posts and work entries.** The document is `"---\n" + JCS(fields) + "\n---\n"`, followed, when the body isn't empty, by `"\n" + body`. The fields are:
+- every public field of the collection (R-CNT-01), with defaults filled in: `tags`, `stack`, `outcomes` and `links` are `[]`, `lang` is `"en"`, `featured` is `false` and `orgVisibility` is `"redacted"`;
+- optional fields without a default (`orgDescriptor`, `period.end`) only when present;
+- never `mock`;
+- **never `org` when `orgVisibility` is `"redacted"`,** so a redacted name never reaches a published document;
+- dates as bare `YYYY-MM-DD` strings (a source date with a time of day fails), and months as `YYYY-MM`;
+- tags in the owner's order, with exact duplicates removed (the first is kept);
+- integers within the JSON profile, so `order` is at least 0.
+
+**Output: data documents.** `log/<id>.json` is the `JCS` of the validated entry, and `site.json` is the `JCS` of the validated site object (optional log fields `url` and `note` only when present; never `mock`). There is no trailing LF.
+
+**What changed from 0.9.0's canonical post bytes, which this replaces:** the whole document is hashed, not a header and a body; `date` is committed; tags keep the owner's order; and the path is bound into the leaf.
+
+#### 4.4.6 Genesis
+
+Genesis is an explicit exception to the ordinary block (D-26). It establishes the chain's identity.
+- **Header:** `{v:1, height:0, prev:"0"×64, time, msg, key, nonce}`, mined like any block, and signed by the key it names.
+- **Contents:** the owner's genesis message, inline and written by the owner (D-4), and the public key. No `root` and no `code`: genesis commits to no website content and no software (R-CRY-05).
+- **Block 1 is the first authorized content state.**
+  - Verifiers and `/chain/` label genesis as the chain's identity, with no content committed.
+  - Nothing is deployable at height 0, and verifying a genesis-only chain reports that no content is committed.
+- **The pin.** `chain.pin.json` in the engineering repository holds a JSON object with exactly two fields, `genesis` (block 0's `hex(H)`) and `key` (genesis's `key`). It is owner-controlled and never changes (R-CRY-05, §6.3). It is parsed as JSON within the profile, but its bytes need not be canonical.
+- **Launch order:**
+  1. the genesis ceremony in the Signer account;
+  2. genesis accepted into the ledger repository;
+  3. the owner's pin PR merges;
+  4. the owner adopts that commit;
+  5. the first publication creates block 1.
+
+#### 4.4.7 Verification
+
+Each algorithm returns valid, or the first step that failed. A verifier MUST report which step failed.
+
+**Record** at height h, under key K:
+1. The record parses strictly (§4.4.1) as `{"header", "sig"}`, and the header follows the grammar for its height (§4.4.2).
+2. The header's `height` is h.
+3. H meets the proof of work.
+4. `sig` is a valid signature by K over `UTF-8("vpw-block-v1\n") ‖ H`, including the point predicate on R.
+
+**Chain**, records r₀ … rₜ:
+1. r₀ is a genesis header. Its `key` satisfies the point predicate, and r₀ is a valid record at height 0 under its own key. That key is K.
+2. If the pin is available: `hex(H₀)` equals the pin's `genesis`, and K equals its `key`.
+3. For each i from 1 to t: rᵢ is a valid record at height i under K, its `prev` equals `hex(Hᵢ₋₁)`, and its `time` is at least rᵢ₋₁'s `time`.
+4. The tip is rₜ. A chain with t = 0 is valid and commits no content.
+
+**Two records at one height.** Two different valid records at the same height are **equivocation**. A verifier that sees both reports it, and doesn't silently pick one. The canonical one is defined in §4.4.8.
+
+**Website**, given a valid chain, `/manifest.json`, and the documents at their paths:
+1. The tip's height is at least 1. Otherwise, report that no content is committed.
+2. The manifest parses strictly, and its `height` and `root` equal the tip's.
+3. Its paths follow the path grammar, are unique, and are listed in byte order with indices 0 … n−1.
+4. The leaves computed from each entry's `path` and `hash` give the tip's `root`, and each entry's proof checks against it (§4.4.3).
+5. Every document, fetched from `/` followed by its path, hashes to its entry's `hash`.
+
+**Document**, given its bytes, path, index, the tree size, a proof and a height h:
+1. Compute its leaf.
+2. The proof checks against the `root` of the block at height h.
+3. That block is on a valid chain, up to the tip or up to a checkpoint the visitor kept. A checkpoint is a pair (height, `hex(H)`) saved earlier. The chain is valid if it holds a record with that H at that height, and the current chain extends it.
+
+#### 4.4.8 Ledger, canonicity and the site's mirrors
+
+**The ledger repository** is public, belongs to the owner, and only the owner pushes to it (R-CRY-03, §2.5):
+- `blocks/<h>.json`: the records, never modified;
+- `ots/<h>.ots`: the OpenTimestamps proofs, written by its CI (§4.4.10);
+- `README`: how to verify by hand.
+
+**The canonicity rule (normative).** The canonical block at height h is the record **accepted into the ledger repository** at h, and accepted records never change. Any other validly signed record at h is non-canonical, whether it was voided, lost with a machine or replayed from a backup. The ledger repository's history and the earliest OpenTimestamps anchor show which record was accepted (D-16).
+
+**Site mirrors** (R-CNT-02):
+- `/chain/<h>.json`: the same bytes as `blocks/<h>.json`;
+- `/chain/<h>.ots`: the same bytes as `ots/<h>.ots`, when it exists;
+- `/key/`: the public key and its fingerprint;
+- `/chain.json`: the `JCS` of
+
+  ```
+  {"v":1, "asOf":<t>, "blocks":[{"record":<the record, as a JSON object>, "ots":{"status":"none"|"pending"|"anchored", "bitcoin":<n>}}, …]}
+  ```
+
+  - `blocks` is in height order, from 0.
+  - `JCS(blocks[h].record)` equals the bytes of `/chain/<h>.json`.
+  - `ots.bitcoin` is present only when `status` is `"anchored"`, and is the Bitcoin block height of the anchor.
+  - `asOf` is the time, in Unix seconds, of the evidence snapshot taken at the publication. Statuses are true as of then, and refresh at the next publication (R-CRY-14).
+  - Statuses aren't covered by any signature, and no verifier depends on them.
+
+#### 4.4.9 The signer: authorization, history and recovery
+
+**The trusted base** is `vpw-sign` (ADR-0080): TypeScript using `@noble/*` only, with its own lockfile and its own Node, installed in the Signer account from a pinned commit of `signer/`. It **never parses content**: no YAML, Markdown or projection code.
+
+**Authorization** (R-PUB-02):
+1. The owner switches to the Signer account at the login window.
+2. The signer copies the candidate from the exchange folder. It accepts regular files only (checked with `lstat` and opened with `O_NOFOLLOW`), up to a size cap.
+3. It checks every file's bytes:
+   - valid UTF-8, LF line endings, no byte order mark;
+   - no code point of general category Cc other than LF and TAB;
+   - a path from the path grammar of §4.4.3, which can never name a draft.
+4. It computes the leaves and the root. `height` and `prev` come from its own history, `time` from its own clock, and `code` from the candidate.
+5. It shows a summary: the chain, height, time, `code`, the document count, and the added, changed and removed paths. `code` is shown as "unchanged" or "X → Y (adopted)".
+6. It shows a `diff -u` against its own copy of the last accepted state, with every non-printing, bidirectional or zero-width character shown as `<U+XXXX>`.
+7. The owner types the height. The signer mines, signs H once, **appends the authorization to its history durably**, and only then writes the record to the exchange folder.
+
+**History.** `history.log` is append-only. Each entry is one line, `JCS(entry) + "\n"`, where an entry is:
+
 ```
+{"height":<h>, "H":"<hex>", "status":"authorized"|"accepted"|"voided", "t":<seconds>, "record":"<the record bytes, as a string>"}
+```
+
+`record` is present only on `authorized` entries.
+- **Durability:** every append is written, then the file and its directory are fsynced, before the signer emits anything. A trailing partial line, one without its final LF, is discarded on start: nothing was emitted for it.
+- **Invariants:**
+  - (S1) at most one `authorized` entry is pending, and it is always the highest;
+  - (S2) height h may be authorized only once h − 1 is accepted and no authorization is pending. The signer learns that h − 1 is accepted when the candidate's claimed ledger tip equals the H it stored;
+  - (S3) asked again for a pending height, the signer emits the stored record again;
+  - (S4) **void** applies only to a pending authorization and needs a typed confirmation. It appends a `voided` entry; the record bytes are erased, and `(h, H)` is kept;
+  - (S5) an accepted entry can never be voided.
+- No database and no consensus. The only state that exists nowhere public is the one pending authorization (copied into the owner's journal) and the hashes of voided entries.
+
+**Recovery is fail-closed** (R-PUB-03). If the history is missing or unreadable (a new machine, a restored seed), the signer starts in recovery and refuses to authorize until the owner has done all three of these:
+1. entered the public tip, its height and a prefix of its H, **checked on another device** against the ledger repository;
+2. supplied any surviving pending record (from the journal, an old machine or a backup), which the signer validates; the owner then completes it (emits it for acceptance) or voids it;
+3. if none can be found, typed the attestation "no surviving authorization above <tip>", which is recorded durably.
+
+Authorization then resumes at tip + 1. A stale authorization that surfaces later is non-canonical (§4.4.8). If an old machine comes back, its signer is wiped once any pending record has been taken from it.
+
+**The key is permanent for protocol v1** (D-7). If it is compromised or lost, the owner publishes a statement and starts a new genesis whose `msg` names the old tip. Rotating keys within a chain would be protocol v2.
+
+#### 4.4.10 Timestamps
+
+OpenTimestamps runs only in the ledger repository's CI, from code pinned by commit and with only that repository's token (R-CRY-14, ADR-0081):
+- **On each push:** verify the chain with both verifiers; check that the push only appends; check that each new block's `code` is eligible (§4.6.4); then stamp the record file, `blocks/<h>.json`. The stamp covers the header and the signature.
+- **On a schedule:** upgrade pending proofs. A proof counts as **anchored** only once its attestation matches Bitcoin block headers from at least 2 independent sources.
+- **On the site:** statuses are "not yet submitted", "pending", or "anchored in Bitcoin block N", worded in `site.yml`, as of the evidence snapshot (§4.4.8). "Anchored" is shown only after the publication gate has checked the proof offline against headers fetched at that snapshot.
+- Builds, tests and visitors' browsers never contact calendars or block explorers.
+- The OpenTimestamps client and its version are fixed by an ADR before M5, after a trial in a disposable repository.
+
+A timestamp proves that a record existed before its anchor. It plays no part in a record's validity.
+
+#### 4.4.11 Worked examples
+
+Every value below was computed with `@noble/hashes` and `@noble/curves`. Each was then recomputed independently with Python's `hashlib` and PyNaCl, and checked with `sha256sum` and `jq`. **Everything here is TEST material:** the seed is public, the chain is not the owner's, and no production record uses any of it.
+
+**TEST key.**
+
+| | Value |
+|---|---|
+| seed | `SHA-256(UTF-8("vpw-test-seed-v1"))` = `52ac5c7bd81d4bb2cab35862118be2fd4c591a412f82746ba6752153282b1eb5` |
+| public key | `3fb130ce3e1d2807bcbe9aa3dd4e9108115bfef5089e0896d0f30bd7b4e26147` (satisfies the point predicate) |
+
+**Three documents** (projection v1 output; `␊` marks each LF, and the files hold the bytes exactly as shown):
+
+`log/2026-01-test.json`, with no trailing LF:
+
+```
+{"date":"2026-01-15","kind":"release","title":"TEST release for the worked example"}
+```
+
+`posts/worked-example.md`:
+
+```
+---␊
+{"date":"2026-01-20","lang":"en","summary":"A TEST post for the protocol v1 worked examples.","tags":["example","test"],"title":"Worked example"}␊
+---␊
+␊
+Hello, chain. This TEST document exists only to show the arithmetic.␊
+```
+
+`work/test-entry.md`, with an empty body; `org` is absent because the entry is redacted:
+
+```
+---␊
+{"featured":false,"links":[],"order":1,"orgDescriptor":"A TEST organization","orgVisibility":"redacted","outcomes":[],"period":{"start":"2025-01"},"role":"TEST role","stack":["typescript"],"title":"TEST work entry"}␊
+---␊
+```
+
+**Leaves**, in path byte order:
+
+| Index | Path | Content hash | Leaf `SHA-256(0x00 ‖ contentHash ‖ UTF-8(path))` |
+|---|---|---|---|
+| 0 | `log/2026-01-test.json` | `065bfeb203c4a04cf6ee4f75cac59022a5c2731a614ee80963fdff8b2bc36b11` | `b37119d63e49e773d1161e45a043519a26f904c1e0926db3129cd11956512469` |
+| 1 | `posts/worked-example.md` | `b311b978ef65f409a424f623b4693e02a6f20c35b8b1ca69383543f6bbd23bfd` | `ecabe214d0a8dff55e295da572c37dfce885d15d120f500153d1af379d93b7fb` |
+| 2 | `work/test-entry.md` | `8c03a2486750fc201fb47e1907c27da4ed1138fe26dcf1a5607f3aa8dd6243e1` | `62ceef725587ad6e51ad412607073f50550678f543fb93f2b665bb327ab05b8e` |
+
+**Tree** (n = 3, so k = 2):
+- `SHA-256(0x01 ‖ leaf₀ ‖ leaf₁)` = `70d267266cad10bb176477a7a1694cf175dec07eb53ad1f82275d2eac9bf79a1`
+- **root** = `SHA-256(0x01 ‖ that ‖ leaf₂)` = `8ed2ba3cf647abcd8b585c6d50ef206c9a58bc095688ae6fcae5a2303447c179`
+- The empty tree's root would be `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`.
+
+**Proof for index 1** (`posts/worked-example.md`, n = 3): `[leaf₀, leaf₂]`.
+1. Start: fn = 1, sn = 2, r = leaf₁.
+2. p = leaf₀: fn is odd, so r = SHA-256(0x01 ‖ leaf₀ ‖ leaf₁) = `70d26726…`; fn is odd, so the inner shift doesn't run; then fn = 0, sn = 1.
+3. p = leaf₂: fn = 0 is even and not equal to sn, so r = SHA-256(0x01 ‖ r ‖ leaf₂) = `8ed2ba3c…`; then fn = 0, sn = 0.
+4. sn = 0 and r is the root.
+
+The proofs for indices 0 and 2 are `[leaf₁, leaf₂]` and `[70d26726…]`.
+
+**Genesis** (`time` 1798761600, which is 2027-01-01T00:00:00Z). `JCS(header)`, where `<key>` stands for the 64 hex characters of the TEST public key above:
+
+```
+{"height":0,"key":"<key>","msg":"TEST genesis for the protocol v1 worked examples. This is not the owner's chain.","nonce":460,"prev":"0000000000000000000000000000000000000000000000000000000000000000","time":1798761600,"v":1}
+```
+
+- Mining tried nonces 0 to 460; 460 is the first that meets the proof of work.
+- H₀ = `0000c21358b2bd0388e285922318f66c1fd178ec77e470daf1ae1b5fe1cd77e7`
+- m = `7670772d626c6f636b2d76310a` ‖ H₀ (the first 13 bytes are `vpw-block-v1␊`)
+- sig = `c0852f677a7318d9e146b907dca3456d840f0697f10d9cad3be9f12840df96df4b822c7245063a04211c869473acabe55f92eeaefe30843180c13f2b02633b00` (R satisfies the point predicate)
+- The record, `/chain/0.json`, is `{"header":` + the header above + `,"sig":"c0852f67…3b00"}`, with no trailing LF.
+
+**Block 1** (`time` 1798848000, the root above, and `code` `3124169ea38e3f58aa6ec3fb937d4ce8b63b3e34`). `JCS(header)`:
+
+```
+{"code":"3124169ea38e3f58aa6ec3fb937d4ce8b63b3e34","height":1,"nonce":104184,"prev":"0000c21358b2bd0388e285922318f66c1fd178ec77e470daf1ae1b5fe1cd77e7","root":"8ed2ba3cf647abcd8b585c6d50ef206c9a58bc095688ae6fcae5a2303447c179","time":1798848000,"v":1}
+```
+
+- Nonce 104184 is the first that meets the proof of work.
+- H₁ = `00001c660d482ec69193941ea95c343a459a8d263a4c3fae119bc830abc47037`
+- sig = `79638636c5addc4fd139d076b9436218d5672947fd0a12247b4f0d18fbae0ab66e54dff683561473ea5a4622d496019e62a38c6c8b960e238557c7c8e88fe60c`
+- The record, `/chain/1.json`:
+
+  ```
+  {"header":{"code":"3124169ea38e3f58aa6ec3fb937d4ce8b63b3e34","height":1,"nonce":104184,"prev":"0000c21358b2bd0388e285922318f66c1fd178ec77e470daf1ae1b5fe1cd77e7","root":"8ed2ba3cf647abcd8b585c6d50ef206c9a58bc095688ae6fcae5a2303447c179","time":1798848000,"v":1},"sig":"79638636c5addc4fd139d076b9436218d5672947fd0a12247b4f0d18fbae0ab66e54dff683561473ea5a4622d496019e62a38c6c8b960e238557c7c8e88fe60c"}
+  ```
+
+- `jq -cjS .header < 1.json | sha256sum` prints H₁.
+- Its fingerprint, in text form (the first row is empty because of the proof of work):
+
+  ```
+  ································
+  ······██████······████····████··
+  ········████··██··██····██······
+  ····██··██████··████······████··
+  ██····██······████····██····████
+  ██····██··██··········████████··
+  ██··██··██····██··██··██████····
+  ····████··██········██████··██··
+  ··██······██··████····████··██··
+  ██······████··██····██····████··
+  ····██████··██····██····████····
+  ····██████████████··██··██████··
+  ······██······████····████··████
+  ████····██··········████········
+  ██··██··██··████████······██····
+  ··██████············████··██████
+  ```
+
+**The manifest** for this state, at height 1, is `JCS` of:
+
+```
+{"documents":[{"hash":"065bfeb2…6b11","index":0,"path":"log/2026-01-test.json","proof":["ecabe214…b7fb","62ceef72…5b8e"]},{"hash":"b311b978…3bfd","index":1,"path":"posts/worked-example.md","proof":["b37119d6…2469","62ceef72…5b8e"]},{"hash":"8c03a248…43e1","index":2,"path":"work/test-entry.md","proof":["70d26726…79a1"]}],"height":1,"root":"8ed2ba3c…c179","v":1}
+```
+
+Hashes are shortened here; the real manifest holds them in full.
 
 ### 4.5 Client JS policy
 
@@ -718,7 +1111,7 @@ Two Workers on the owner's Cloudflare account (D-5, ADR-0071):
 - **`personal` (production):** direct upload only, from the owner's publication workflow, with a token scoped to Workers kept in `~/vpw/secrets/`. Preview URLs are off, and the `workers.dev` address is turned off once a domain exists. Hosting rollbacks are forbidden: a rollback is a new block.
 - **`personal-engineering`:** connected to Git; it serves `preview` builds of every branch and of `master`.
 
-The production check (ADR-0026) runs after each deploy, daily and on demand, against the live sitemap's routes. The daily check also compares the live tip with the ledger's tip.
+The production check (ADR-0026) runs after each deploy, daily and on demand, against the live sitemap's routes. The daily check also compares the live tip with the ledger's tip, and rebuilds the live state on Linux from public inputs (the published documents, the ledger's records and the tip's `code`), which must equal the live site byte for byte. In a trial, mock builds on macOS and on Linux from the same inputs were byte-identical. The trial is repeated once the fixture chain exists.
 
 ### 4.7 Threat model
 
@@ -778,6 +1171,8 @@ Boundaries are of four types: **C** cryptographic, **O** enforced by the operati
 
 ### 6.1 Gates
 
+There are two sets of gates. The **engineering gauntlet** (the table below) runs on every PR in public CI, over mock content, sample sites and the fixture chain. The **publication gate** (the `publish` profile, below) runs locally in the Owner account, over the owner's real candidate, before anything is signed.
+
 All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate locally, in one run. CI runs the same gates in parallel jobs, with G-SELF's patches split across several of them, and one `gauntlet` check merges their reports (ADR-0059, ADR-0060, ADR-0061). `pnpm gauntlet:quick` runs every gate but G-LH, the browser gates and G-SELF (§6.7, ADR-0059, ADR-0060).
 
 | ID | Gate | Tool | Pass condition | Runs |
@@ -787,32 +1182,61 @@ All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate
 | G-CODESIZE | Code size | script | In `src/lib/**`, files ≤ 300 lines and functions ≤ 40 lines | PR |
 | G-SUPPRESS | No silent suppressions | script | Every suppression comment has an `ADR-NNNN` reference on the same line | PR |
 | G-UNIT | Unit and property tests | Vitest, `fast-check` | 100% pass. Each property test runs at least 1,000 cases in CI. | PR |
-| G-KAT | Known-answer tests | Vitest | SHA-256 (NIST CAVP short-message vectors), Ed25519 (RFC 8032 §7.1), JCS (RFC 8785 reference test data) | PR |
+| G-KAT | Known-answer tests | Vitest, and the reference verifier | SHA-256 (NIST CAVP short-message vectors), Ed25519 (RFC 8032 §7.1), JCS (RFC 8785 reference test data), RFC 6962 trees and proofs, the worked examples (§4.4.11). Ed25519 edge cases (Wycheproof, and the small-order, mixed-order, non-canonical and torsion-component cases) judged alike by both implementations under §4.4.2's rules. Protocol fixtures produced independently by both implementations, byte-identical, each verified by the other (R-CRY-18) | PR |
 | G-COV | Coverage | `@vitest/coverage-v8` | `src/lib/**`: ≥ 98% lines, branches and functions. Whole repo: ≥ 90% | PR |
-| G-MUT | Mutation testing | Stryker | Score ≥ 90 for `crypto`, `chain`, `ec`. Score ≥ 80 for `ascii`, `bloom`. Incremental on PRs, full nightly. | PR + nightly |
+| G-MUT | Mutation testing | Stryker | Score ≥ 90 for `crypto`, `snapshot`, `chain`, `ec`. Score ≥ 80 for `ascii`, `bloom`. Incremental on PRs, full nightly. | PR + nightly |
 | G-GOLD | Golden outputs | Vitest snapshots | ASCII frames at fixed parameters and fingerprint SVGs match exactly. Updates require the `snapshot-update` label. | PR |
 | G-BDD | Acceptance | Playwright, `playwright-bdd` | 100% of scenarios pass against the built site. Every scenario that opens a browser passes in Chromium, WebKit and Firefox. Scenarios that open no browser (those tagged `@harness`, and the build-only scenarios ADR-0059 lists) pass in Chromium (ADR-0059). | PR |
 | G-TRACE | Traceability | script | Every R-ID whose milestone is in `trace.enforcedMilestones` has at least one scenario tag. No `@R-*` tag outside `requirements.yml`. Other tags, such as `@harness`, are allowed. | PR |
 | G-A11Y | Accessibility | `@axe-core/playwright` | 0 violations on every route, in light and dark, at 375 and 1280 px | PR |
-| G-VIS | Visual regression | Playwright screenshots of a build made from mock content only (§2.3, ADR-0066) | ≤ 0.1% pixel difference. ASCII is frozen at frame 0. | PR |
+| G-VIS | Visual regression | Playwright screenshots of a build made from mock content only (§2.3, ADR-0066) | ≤ 0.1% pixel difference. ASCII is frozen at frame 0. `/chain*` is masked: the fixture chain changes with every commit, and G-GOLD and G-CHAIN check what it shows (ADR-0083) | PR |
 | G-FIT | Content fits its layout | Playwright | On every route of `dist/`, at 375 and 1280 px, in Chromium, WebKit and Firefox: the page never scrolls sideways, and no text spills out of its box, except inside a box that scrolls sideways on purpose (ADR-0066). No baselines. | PR |
 | G-LH | Lighthouse | `@lhci/cli` | R-NFR-01 on `/`, one post, `/work/`, `/chain/` and 404 | PR |
 | G-JS | JS budgets | `size-limit` | R-NFR-02 | PR |
 | G-HTML | HTML validity | `html-validate` | 0 errors in `dist/**/*.html` | PR |
 | G-LINK | Links | `linkinator` | 0 broken internal links. External links are checked weekly, as a non-blocking report. | PR |
 | G-NOJS | Works without JS | Playwright, JS disabled | Main content visible on every route | PR |
-| G-CHAIN | Chain and website | the TypeScript verifier and the reference verifier (R-CRY-18), over the built site | R-CRY-06 and R-CRY-17 hold for the built site and its chain | PR |
+| G-CHAIN | Chain and website | the TypeScript verifier and the reference verifier (R-CRY-18), over the built site | Both verifiers accept the built site and its chain by §4.4.7 (R-CRY-06, R-CRY-17), with the pin once it exists, and agree on every result | PR |
 | G-MOCK | No mock in production | script over a production build | A production build of the sample content under `tests/` has 0 mock items, 0 mock strings and doesn't use the fixtures ledger. The repository holds no real content; the publication gate checks the owner's real candidate (R-CNT-10, §4.6). | PR |
 | G-BOUNDARY | Editorial boundary | script over the tree being merged | No file under `src/content/` outside `src/content/_mock/`, and every content file under `_mock/` is marked `mock: true`: the repository holds no real content, whoever committed it (§2.3, ADR-0074). Replaces G-HUMAN | PR |
 | G-COPY | Copy coverage | script over pseudo-localized mock builds | Every visitor-readable word in `dist/`, the feeds and the JSON-LD of a full and an empty mock build is pseudo-localized, or matched by the owner-approved structural allowlist in `gates/` for its position (R-CNT-12, ADR-0075) | PR |
 | G-REDACT | Redaction | script over `dist/` | 0 occurrences of redacted org names | PR |
-| G-REPRO | Reproducible build | script | Two clean builds produce identical output | PR (nightly if slow) |
+| G-REPRO | Reproducible build | script | Two clean builds produce identical output; on Linux, one of them runs with no network | PR (nightly if slow) |
 | G-BENCH | Frame benchmark | Vitest bench | Torus at 64×32: median ≤ 8 ms fails the build, ≤ 4 ms is the target and warns above it | PR |
 | G-DEPS | Dependencies | `pnpm audit`, license check, ADR check | 0 high or critical vulnerabilities in any package. Every package whose code reaches visitors (what client-side code imports, and the packages they bring with them) has a license on the allowlist in `gates/licenses.json`. Licenses of build and test tools, which never reach visitors, are reported but don't fail the gate. New dependencies need an ADR. | PR |
 | G-SECRETS | Secrets | gitleaks | 0 findings | PR |
-| G-HEADERS | Security headers | test on deploy config | All R-NFR-06 headers present. The same header scenarios run against production after every deploy and daily; a failure shows on `master`'s newest commit (ADR-0026). | PR; production after deploy + daily |
+| G-HEADERS | Security headers | test on deploy config | All R-NFR-06 headers present, in both Worker configurations (§4.6.5). The same header scenarios run against production after every deploy and daily; a failure shows on `master`'s newest commit (ADR-0026). | PR; production after deploy + daily |
 | G-RATCHET | Ratchet | script | No threshold, and no measured coverage or mutation score, below `master` | PR |
 | G-SELF | Gate self-test | script | Every patch in `gates/selftest/` makes CI fail | Nightly + every `gate-change` PR |
+
+**The publication gate (`publish` profile).** It runs in the Owner account, during `vpw publish` (§4.6.2), with no network access. Every check in it also runs in engineering CI on the sample site, so G-SELF proves it. Each real run also plants a canary: a draft in `drafts/` and a redacted name, which must appear nowhere in the output.
+
+- **Rehearsal, before signing.** The candidate is built with the ledger's records plus a placeholder block of the same shape at the next height. Then:
+  - the schema, projection idempotence and the Markdown checks (§4.4.5);
+  - the canary; the draft, mock and TEST-key checks;
+  - G-REDACT, with the redacted names from the store;
+  - gitleaks over the candidate's documents;
+  - text containment: committed text is rendered;
+  - G-HTML and G-LINK, `/chain*` included;
+  - G-FIT and G-A11Y in Chromium, at 375 and 1280 px, light and dark;
+  - G-JS;
+  - G-LH on the home page and one changed post, 3 runs each, judged on the median (D-29).
+- **Assembly, after signing.**
+  - The build is repeated with the real record.
+  - It MUST be byte-identical to the rehearsal outside the block's own slots: the `data-block-h` slots in `/chain/`, and the files `/chain.json` and `/chain/<h>.json`.
+  - Both verifiers accept it, with the pin. Every embedded proof is valid. The statuses match the proofs and the saved headers.
+  - The tree hash of `dist/` is recorded.
+- **Before deploying:** the tree hash matches; `dist/chain/<h>.json` equals the ledger's `blocks/<h>.json` for every h; the tip equals the ledger's tip; the height is at least 1.
+- **After deploying:** the deployed checks (ADR-0026), full verification of the live site, and the live tip equal to the ledger's tip.
+
+The runtime budget of the rehearsal is an operational parameter, not part of the protocol. It is recorded in `docs/plan.md` and may change without a minor version (D-29).
+
+**When each gate change lands.** A gate whose subject doesn't exist yet would be vacuous or red, so each change ships in its own `gate-change` PR, before or with the first slice it guards, with its self-test patch proven once with `node gates/run.mjs --only <gate>`:
+- **M2:** G-BOUNDARY (replacing G-HUMAN), G-COPY, and the changes to G-MOCK, G-REDACT and G-FIT; G-MUT's `snapshot` area at 90, with the protocol core;
+- **M4:** G-CHAIN with both verifiers, the G-VIS mask on `/chain*`, the new G-KAT vectors, and G-HEADERS for both Worker configurations;
+- **M5:** the `publish` profile.
+
+Until then, each gate runs as it does today.
 
 ### 6.2 Ratchet
 
@@ -835,7 +1259,10 @@ Gates are code too, so they get tested. `gates/selftest/` holds known-bad patche
 | Lower a coverage threshold | G-RATCHET |
 | Delete the assertions from the proof-of-work tests | G-MUT |
 | Change `<` to `<=` in the proof-of-work check | G-UNIT |
-| Edit block 1 in the ledger (the fixtures ledger from S2.5; a second patch for the production ledger from S7.2) | G-CHAIN |
+| Change one byte of block 1's record in the fixture chain | G-CHAIN |
+| Drop the point predicate on R from the TypeScript verifier | G-KAT |
+| Verify Ed25519 with ZIP-215 (the library default) | G-KAT |
+| Trim edge whitespace from a body instead of rejecting it | G-UNIT |
 | Add a 50 KB dependency to the hero island | G-JS |
 | Add an `<img>` without `alt` | G-A11Y |
 | Put a redacted org name into a page | G-REDACT |
@@ -878,10 +1305,11 @@ The verifier runs at the end of every milestone, in a fresh context, and treats 
 1. Read the milestone's feature files and R-IDs. For each R-ID first tagged in an earlier milestone that this milestone extends (for example R-CNT-02's routes), check that the new parts have tagged scenarios.
 2. For each feature, write at least one adversarial scenario the author did not: empty input, a one-character post, NFD Unicode in a title, emoji, CJK text, a 10,000-word post, a very long unbroken string, right-to-left text, tags that differ only in case. Anything that fails becomes a failing test in a new slice.
 3. Check the preview in a browser: keyboard-only walkthrough, 320 px width, 200% zoom, dark mode, reduced motion, JS off, throttled network.
-4. Verify one post end to end, using an implementation independent of the codebase:
+4. Verify the preview end to end, with tools independent of the codebase:
    - `curl -s <preview>/posts/<slug>.md | sha256sum` equals the displayed content hash.
-   - Recompute the block hash from `/chain.json` with a separate implementation, for example Python's `json.dumps(sort_keys=True, separators=(",", ":"), ensure_ascii=False)` followed by `hashlib.sha256`.
-   - Check the Merkle inclusion proof by hand against the published root.
+   - `curl -s <preview>/chain/<h>.json | jq -cjS .header | sha256sum` starts with `0000`, and equals the next record's `prev`.
+   - Run the reference verifier (`tools/reference-verifier/`) on the preview: the chain, the website, and one document (§4.4.7).
+   - Check one inclusion proof by hand against the tip's root, following §4.4.3 and the worked example in §4.4.11.
 5. Review the surviving mutants. Either write tests that kill them, or justify them in `gates/equivalent-mutants.md`.
 6. Write `docs/qa/M<n>.md` with findings and evidence.
 
@@ -1180,6 +1608,11 @@ Agents use the default until the owner decides. A row marked "Decided" records t
 | D-22 | `site.yml` history | Decided (owner, 2026-12-07): the git history is kept; the owner moves `src/content/site.yml` out of the repository | M2 |
 | D-23 | MDX | Decided (owner, 2026-12-07): Markdown (`.md`) only; MDX is removed (ADR-0076) | M2 |
 | D-24 | Ownership of `signer/` and `ops/ledger-repo/` | Decided (owner, 2026-12-07): owner-controlled, with `chain.pin.json` (§2.4) | M2 |
+| D-25 | Block construction | Decided (owner, 2026-12-07): mine, then sign once. `H = SHA-256(JCS(header))` with at least 16 leading zero bits; one Ed25519 signature over `"vpw-block-v1\n" ‖ H`; the record is `JCS({header, sig})`, stamped by OpenTimestamps. Protocol v1 is frozen when the whitepaper that states it merges, confirmed by the owner at that moment (§4.4, ADR-0078) | M2 |
+| D-26 | Genesis | Decided (owner, 2026-12-07): an identity-only exception. Its header is `{v, height:0, prev:0×64, time, msg, key, nonce}`, self-signed; block 1 is the first content state; nothing deploys below height 1 (§4.4.6, ADR-0078) | M2 |
+| D-27 | Signature edge cases | Decided (owner, 2026-12-08): a normative point predicate. The key and R must be canonical, not of small order and torsion-free, and S < ℓ, checked with library functions only, so the TypeScript and Python implementations accept exactly the same signatures. The adversarial vectors stay in G-KAT (§4.4.2, ADR-0078) | M2 |
+| D-28 | Edge whitespace | Decided (owner, 2026-12-08): the projection rejects, rather than trims, edge whitespace wherever trimming could change the owner's meaning or the Markdown's: field values in posts, work entries and log entries, and a body's first and last characters. Only blank lines at the edges of a body are removed. Internal whitespace is kept byte for byte (§4.4.5, ADR-0079) | M2 |
+| D-29 | Publication gate parameters | Decided (owner, 2026-12-08): G-LH stays in the `publish` profile, on the home page and one changed post, 3 runs each, judged on the median. The rehearsal's runtime budget is 5 minutes on the owner's Mac. Both are operational parameters, not part of the protocol, and are recorded in `docs/plan.md` (§6.1) | M5 |
 
 ---
 
@@ -1187,7 +1620,8 @@ Agents use the default until the owner decides. A row marked "Decided" records t
 
 | Risk | Mitigation |
 |---|---|
-| Hashes change when tooling changes | Hash the published documents, not HTML. The projection is versioned with the protocol. |
+| Hashes change when tooling changes | Hash the published documents, not HTML. The projection is versioned with the protocol (§4.4.5). |
+| Two verifiers disagree on an edge case of Ed25519 or JSON | The point predicate and the strict JSON profile make the rules exact (§4.4.1, §4.4.2). G-KAT holds the adversarial vectors, and both implementations must judge them alike |
 | Agents game the gates | Tamper protection (§6.3), G-SELF, ratchet, mutation testing, a separate verifier agent |
 | Flaky gates (Lighthouse variance, screenshots) | Median of 3 runs, frozen animation frames. Flaky tests are fixed or quarantined with owner approval, never skipped. |
 | Mutation testing is slow | Incremental runs on PRs, full runs nightly |
@@ -1218,16 +1652,21 @@ Agents use the default until the owner decides. A row marked "Decided" records t
 | Editorial store | The owner's private store, `~/vpw/`, in the Owner account (§2.5) |
 | Editorial text | Every natural-language word a visitor can read or hear; it comes from committed documents (§2.3) |
 | Structural output | What code derives from committed data or the protocol: hashes, numbers, dates, markup (§2.3) |
-| Projection | The deterministic step that turns the owner's sources into published documents (§4.4) |
+| Projection | The deterministic step that turns the owner's sources into published documents (§4.4.5) |
 | Content hash | SHA-256 of a published document's bytes |
 | Block | A ledger record committing to one authorized state of the whole site, or to the chain's identity (genesis) |
 | Authorized, accepted, deployed | A block approved in the Signer account; recorded in the ledger repository; live on the site (§4.6.3) |
 | Void | Withdrawing a pending authorization before acceptance (§4.6.3) |
 | Adopted version | The code version production builds use, chosen by the owner (§4.6.4) |
 | Build mode | `production`, `private` or `preview` (§4.6.1) |
-| Block hash | SHA-256 of the JCS-serialized block header |
+| Block hash (H) | SHA-256 of the JCS-serialized block header (§4.4.2) |
+| Record | A block file: `JCS({header, sig})`, stored in the ledger repository and mirrored under `/chain/` (§4.4.2) |
+| Point predicate | The rule that a key or R is a canonical, torsion-free point that isn't of small order (§4.4.2) |
+| Manifest | `/manifest.json`: every document of the current state with its hash and inclusion proof (§4.4.3) |
+| Canonical block | The record accepted into the ledger repository at its height (§4.4.8) |
+| Pin | `chain.pin.json`: the genesis hash and key, owner-controlled (§4.4.6) |
 | JCS | JSON Canonicalization Scheme, RFC 8785 |
-| Proof of work (bits) | The number of leading zero bits a block hash must have |
+| Proof of work | The at least 16 leading zero bits a block hash must have; the difficulty is fixed by the protocol version |
 | Merkle root | The root of the RFC 6962 tree over one state's documents (R-CRY-11) |
 | Inclusion proof | The sibling hashes needed to recompute the root from one leaf |
 | OTS | OpenTimestamps, a protocol that anchors hashes in Bitcoin |
