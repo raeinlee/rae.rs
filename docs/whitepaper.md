@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.11.0 |
-| Date | 2026-12-08 |
+| Version | 0.11.1 |
+| Date | 2026-12-09 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.11.1: R-NFR-03 says what S1.8 decided and enforces (ADR-0084, ADR-0085). The fonts a page's first screen uses are preloaded and usually arrive before the page is shown, and then nothing moves. A font that arrives later may make prose re-wrap by whole lines, but the header, the navigation and the column stay put and no line changes height. Sizes and spacing don't depend on which font is showing. R-NFR-01 says Lighthouse measures a normal load and leaves late fonts to R-NFR-03. No threshold changes.
 - 0.11.0: Protocol v1, frozen (D-25, ADR-0078). §4.4 states it normatively, with worked examples computed from a TEST seed (§4.4.11). It covers:
   - the JSON profile, JCS and strict parsing (§4.4.1);
   - blocks and records, mined and then signed once, with the field grammar and a point predicate that makes every Ed25519 implementation agree (§4.4.2, D-27);
@@ -427,6 +428,8 @@ The k indices come from double hashing (Kirsch–Mitzenmacher) over the SHA-256 
 ### 3.5 Non-functional requirements (R-NFR)
 
 **R-NFR-01 Performance.** Lighthouse, mobile, median of 3 runs: Performance ≥ 95, LCP ≤ 1.5 s, TBT ≤ 50 ms, CLS ≤ 0.01 (target 0).
+Lighthouse measures a normal load, where the preloaded fonts arrive before the page is shown.
+Movement when a font arrives later is governed by R-NFR-03.
 
 **R-NFR-02 JS budgets (gzipped).**
 
@@ -439,7 +442,12 @@ The k indices come from double hashing (Kirsch–Mitzenmacher) over the SHA-256 
 | Verify | ≤ 35 KB |
 | Search | ≤ 20 KB plus index |
 
-**R-NFR-03 Fonts.** Self-hosted WOFF2, subset, at most 2 families, with metric-matched fallbacks so font swapping causes no layout shift.
+**R-NFR-03 Fonts.** Self-hosted WOFF2, subset, at most 2 families, each with a metric-matched
+fallback. The fonts a page's first screen uses are preloaded, so they usually arrive before
+the page is shown, and then nothing moves. When a font arrives later and swaps in, prose may
+re-wrap onto more or fewer lines, but the header, the navigation and the column don't move,
+and no line changes height. Sizes and spacing don't depend on which font is showing
+(ADR-0084, ADR-0085).
 
 **R-NFR-04 Accessibility.** WCAG 2.2 AA. Zero axe violations. Fully usable by keyboard, with visible focus. Text contrast ≥ 4.5:1 in both themes. Usable at 320 px width and at 200% zoom. Pinch zoom MUST NOT be disabled.
 

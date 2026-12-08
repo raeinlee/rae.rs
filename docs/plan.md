@@ -686,6 +686,13 @@ no production ledger in this repository.
 
 None open.
 
+- **R-NFR-03 and late fonts** (resolved by whitepaper v0.11.1, found in S1.8, PR #53). R-NFR-03
+  said metric-matched fallbacks make font swapping cause no layout shift, but prose can re-wrap
+  when a font arrives after the page is shown. The owner accepted that (2026-12-08, ADR-0084),
+  and `features/site/performance.feature` enforces it. v0.11.1 restates R-NFR-03 to match and
+  says R-NFR-01's Lighthouse limits apply to a normal load. `docs/requirements.yml` still carries
+  the old R-NFR-03 summary; the owner updates it.
+
 ## Assumptions
 
 Each gets its ADR in the slice named.
