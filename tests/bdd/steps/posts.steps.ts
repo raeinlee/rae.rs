@@ -191,7 +191,5 @@ Then('its code shows in more than one colour', async ({ visitor }) => {
 // "Script" means script a browser runs. A JSON-LD data block is structured data, not client JS,
 // so it is the one <script> element a page may hold (whitepaper §4.5, ADR-0064).
 Then('the page holds no script', async ({ visitor }) => {
-  await expect(visitor.page.locator('script:not([type="application/ld+json" i])')).toHaveCount(0);
-  const scripts = visitor.loaded.filter((r) => r.request().resourceType() === 'script');
-  expect(scripts.map((r) => r.url())).toEqual([]);
+  expect(await visitor.scripts()).toEqual([]);
 });

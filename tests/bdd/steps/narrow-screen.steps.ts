@@ -14,8 +14,9 @@ let width = 0;
 /** The width of each page after the strings were added, by address. */
 const widths = new Map<string, number>();
 
-Given('a screen {int} pixels wide', ({ $testInfo: _info }, pixels: number) => {
+Given('a screen {int} pixels wide', ({ visitor }, pixels: number) => {
   width = pixels;
+  visitor.width = pixels;
 });
 
 When(
