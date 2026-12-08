@@ -800,6 +800,7 @@ hold until S2.7 changes them.
 | S1.6 Redaction | `m1/s1.6-redaction` | G-REDACT, G-BDD | done (PR #43) |
 | G-VIS on a mock-only build, and G-FIT (`gate-change`) | `gate/g-vis-mock-build` | G-VIS, G-FIT (new), G-SELF | done (PR #44) |
 | S1.7 Drafts and no-JS on every route | `m1/s1.7-drafts-nojs` | G-BDD, G-NOJS | done (PR #45) |
+| S1.8a Font-independent widths (`snapshot-update`) | `m1/s1.8a-font-widths` | G-UNIT, G-VIS | in review (PR #54) |
 | S1.8 Performance, JS and privacy scenarios | `m1/s1.8-nfr-scenarios` | G-BDD, G-LH, G-JS | todo |
 | S1.9 M1 QA run | `m1/s1.9-qa` | none | todo |
 
@@ -1031,6 +1032,18 @@ its ADR in the named slice.
 - **Feature:** `features/content/drafts.feature` and `features/site/no-js.feature`: the draft's
   address answers 404 and its title appears in no page, feed or sitemap; every route shows its
   main content with JavaScript off.
+
+### S1.8a Font-independent widths (`snapshot-update`)
+
+- **R-IDs:** R-NFR-01, R-NFR-03. **Gates:** G-UNIT, G-VIS.
+- **Why:** S1.8 found that lengths in `ch` (the column, the header and tag gaps, the about page's
+  date margin) change when Plex replaces its fallback, so the whole column moved sideways, and
+  that in Firefox a list's bullet made its line 1.5 px taller until the web font loaded.
+- **Adds:** those lengths in `em` (exact in Plex: 1ch = 0.6em), `::marker` at line height 1, and
+  a unit test that no CSS length depends on which font is showing. Chromium on Linux had rounded
+  `68ch` to 680 px; it is now 652.8 px like the other engines, so its 52 changed baselines ship
+  here, before S1.8's feature file (design rule 2). ADR-0085.
+- **Unblocks:** S1.8, which merges after it.
 
 ### S1.8 Performance, JS and privacy scenarios
 
