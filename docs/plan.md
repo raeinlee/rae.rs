@@ -800,8 +800,8 @@ hold until S2.7 changes them.
 | S1.6 Redaction | `m1/s1.6-redaction` | G-REDACT, G-BDD | done (PR #43) |
 | G-VIS on a mock-only build, and G-FIT (`gate-change`) | `gate/g-vis-mock-build` | G-VIS, G-FIT (new), G-SELF | done (PR #44) |
 | S1.7 Drafts and no-JS on every route | `m1/s1.7-drafts-nojs` | G-BDD, G-NOJS | done (PR #45) |
-| S1.8a Font-independent widths (`snapshot-update`) | `m1/s1.8a-font-widths` | G-UNIT, G-VIS | in review (PR #54) |
-| S1.8 Performance, JS and privacy scenarios | `m1/s1.8-nfr-scenarios` | G-BDD, G-LH, G-JS | todo |
+| S1.8a Font-independent widths (`snapshot-update`) | `m1/s1.8a-font-widths` | G-UNIT, G-VIS | done (PR #54) |
+| S1.8 Performance, JS and privacy scenarios | `m1/s1.8-nfr-scenarios` | G-BDD, G-LH, G-JS | in review (PR #53) |
 | S1.9 M1 QA run | `m1/s1.9-qa` | none | todo |
 
 Slices run in this order. S1.5 runs before S1.3a so that post pages get their baselines once,
