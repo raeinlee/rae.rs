@@ -20,9 +20,20 @@ export interface Box {
   inHeader: boolean;
 }
 
-/** Every block-level box of the page, the body first, in document order. */
-export function boxes(page: Page): Promise<Box[]> {
+/** The page at one instant: its boxes, and how many of its web fonts it can draw with. */
+export interface Look {
+  /** Every block-level box of the page, the body first, in document order. */
+  boxes: Box[];
+  fontsLoaded: number;
+}
+
+/**
+ * Measures the page's boxes and counts its loaded web fonts in one call into the browser, so no
+ * font can finish loading between the two readings (S1.8b).
+ */
+export function look(page: Page): Promise<Look> {
   return page.evaluate(() => {
+    const fontsLoaded = [...document.fonts].filter((face) => face.status === 'loaded').length;
     const inline = (display: string) => /^(inline|math|ruby|contents|none)/.test(display);
     const list = [document.body, ...document.body.querySelectorAll('*')].filter(
       (el) => !inline(getComputedStyle(el).display) && el.closest('math') === null,
@@ -30,7 +41,7 @@ export function boxes(page: Page): Promise<Box[]> {
     const nameOf = (el: Element) =>
       [el.localName, el.id && `#${el.id}`, el.classList[0] && `.${el.classList[0]}`].join('');
 
-    return list.map((el) => {
+    const boxes = list.map((el) => {
       const box = el.getBoundingClientRect();
       const lineHeight = Number.parseFloat(getComputedStyle(el).lineHeight);
       return {
@@ -44,6 +55,7 @@ export function boxes(page: Page): Promise<Box[]> {
         inHeader: el.closest('header') !== null,
       };
     });
+    return { boxes, fontsLoaded };
   });
 }
 

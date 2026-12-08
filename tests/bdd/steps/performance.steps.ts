@@ -8,8 +8,8 @@ import { Then, UNKNOWN_ADDRESS, type Visitor, When } from './fixtures.ts';
 import {
   anyMove,
   type Box,
-  boxes,
   headerMoves,
+  look,
   onlyRewrapped,
   partLines,
   sameStructure,
@@ -38,10 +38,6 @@ interface Load {
 /** The page's boxes when first shown and once it and its fonts have loaded, by address. */
 const loads = new Map<string, Load>();
 
-/** How many of the page's web fonts the browser has loaded and can draw with. */
-const fontsInUse = (page: Page) =>
-  page.evaluate(() => [...document.fonts].filter((face) => face.status === 'loaded').length);
-
 /**
  * Opens a page and notes its boxes when it is first shown and once it and its fonts have loaded.
  * With `holdFonts`, every font request waits until the page has been shown without them.
@@ -59,16 +55,19 @@ async function watchLoad(visitor: Visitor, url: string, holdFonts: boolean): Pro
       }),
   });
   await settle(page);
-  const before = await boxes(page);
-  const loadedBefore = await fontsInUse(page);
+  const shown = await look(page);
   release = true;
   await Promise.all(held.map((route) => route.fallback()));
   await page.waitForLoadState('load');
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await settle(page);
-  const after = await boxes(page);
-  const lateFont = (await fontsInUse(page)) > loadedBefore;
-  return { heldFonts: held.length, lateFont, before, after };
+  const loaded = await look(page);
+  return {
+    heldFonts: held.length,
+    lateFont: loaded.fontsLoaded > shown.fontsLoaded,
+    before: shown.boxes,
+    after: loaded.boxes,
+  };
 }
 
 async function watchEveryPage(visitor: Visitor, holdFonts: boolean, testInfo: TestInfo) {
