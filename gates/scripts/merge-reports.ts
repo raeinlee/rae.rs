@@ -1,6 +1,9 @@
 // Merges the reports of CI's gauntlet jobs into one (ADR-0059). Owner-controlled (§2.4).
 //
-//   node gates/scripts/merge-reports.ts <downloaded-dir> <reports-dir>
+//   node gates/scripts/merge-reports.ts <downloaded-dir> <reports-dir> [profile]
+//
+// The profile defaults to pr, the gauntlet's; the nightly workflow merges its jobs with nightly
+// (ADR-0088).
 //
 // CI runs the pr profile in jobs side by side, each with `gates/run.mjs --only` or `--except`,
 // and uploads each job's reports/ as the artifact gauntlet-reports-<job>. The final `gauntlet`
@@ -357,19 +360,22 @@ export function mergeReports(io: MergeIo, profile = 'pr'): number {
 // Not import.meta.main: Node versions without it would skip this and exit 0, a silent pass.
 const entry = process.argv[1];
 if (entry && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))) {
-  const [input, out] = process.argv.slice(2);
+  const [input, out, profile] = process.argv.slice(2);
   if (input === undefined || out === undefined) {
     process.stderr.write(
-      'usage: node gates/scripts/merge-reports.ts <downloaded-dir> <reports-dir>\n',
+      'usage: node gates/scripts/merge-reports.ts <downloaded-dir> <reports-dir> [profile]\n',
     );
     process.exitCode = 2;
   } else {
-    process.exitCode = mergeReports({
-      root: process.cwd(),
-      input,
-      out,
-      env: process.env,
-      write: (text) => process.stdout.write(text),
-    });
+    process.exitCode = mergeReports(
+      {
+        root: process.cwd(),
+        input,
+        out,
+        env: process.env,
+        write: (text) => process.stdout.write(text),
+      },
+      profile,
+    );
   }
 }
