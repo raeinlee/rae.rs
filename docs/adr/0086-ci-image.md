@@ -49,6 +49,11 @@ out.
   `SHASUMS256.txt` and deleted afterwards. apt then removes the packages only that step needed
   (curl, xz-utils, and libatomic1 unless a browser library needs it).
 
+The image also sets one environment variable, `RS_RAE_CI_PLAYWRIGHT`, to the same Playwright
+version. Labels can't be read from inside a container, but environment variables can, so this is
+how the gates tell that they run in the image and which Playwright its libraries were chosen for
+(added after part A's first build, in `gate-change/ci-image-env`).
+
 The browsers are not part of the image. They stay in `.cache/tools`, as now, so a Playwright upgrade
 doesn't need a new image to fetch them. The image records both versions as labels
 (`rs.rae.ci.node`, `rs.rae.ci.playwright`), and its source repository and commit
