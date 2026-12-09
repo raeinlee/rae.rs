@@ -26,7 +26,7 @@ When(
   async ({ visitor }) => {
     seen.clear();
     for (const url of [...pageAddresses(), UNKNOWN_ADDRESS]) {
-      const page = await visitor.open(url);
+      const page = await visitor.open(url, { reuse: true });
       const main = page.getByRole('main');
       seen.set(url, {
         visibleMain: (await main.count()) === 1 && (await main.isVisible()),
@@ -73,7 +73,7 @@ Then(
     $testInfo.setTimeout(30_000 + visits.length * 2_000);
     const wrong: string[] = [];
     for (const { url, href, i } of visits) {
-      const page = await visitor.open(url);
+      const page = await visitor.open(url, { reuse: true });
       const link = page.getByRole('navigation', { name: nav.label }).getByRole('link').nth(i);
       const [arrived] = await Promise.all([page.waitForEvent('load'), link.click()]);
       const heading = arrived.getByRole('main').getByRole('heading', { level: 1 });

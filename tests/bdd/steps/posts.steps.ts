@@ -106,7 +106,7 @@ let pages: { post: Post; heading: string; times: string[]; items: string[]; text
 When('I open the page of every published post', async ({ visitor }) => {
   pages = [];
   for (const post of publishedPosts()) {
-    const main = (await visitor.open(href(post.id))).getByRole('main');
+    const main = (await visitor.open(href(post.id), { reuse: true })).getByRole('main');
     pages.push({
       post,
       heading: squash(await main.getByRole('heading', { level: 1 }).textContent()),

@@ -33,7 +33,7 @@ let heads: Head[] = [];
 When('I open every page of the site and read its metadata', async ({ visitor }) => {
   heads = [];
   for (const route of pageRoutes('dist')) {
-    const page = await visitor.open(route.url);
+    const page = await visitor.open(route.url, { reuse: true });
     const head = await page.evaluate(() => {
       const metas: Record<string, string[]> = {};
       for (const meta of document.head.querySelectorAll('meta[name], meta[property]')) {

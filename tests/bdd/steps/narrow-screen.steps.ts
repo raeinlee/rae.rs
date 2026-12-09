@@ -24,7 +24,7 @@ When(
   async ({ visitor }) => {
     widths.clear();
     for (const url of [...pageRoutes('dist').map((route) => route.url), UNKNOWN_ADDRESS]) {
-      const page = await visitor.open(url);
+      const page = await visitor.open(url, { reuse: true });
       await page.setViewportSize({ width, height: 640 });
       widths.set(
         url,

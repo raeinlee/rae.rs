@@ -67,7 +67,7 @@ Then('neither the home page nor the posts list links a draft', async ({ visitor 
   const draftAddresses = drafts().map((d) => address(d.id));
   const links: string[] = [];
   for (const url of ['/', '/posts/']) {
-    const page = await visitor.open(url);
+    const page = await visitor.open(url, { reuse: true });
     const hrefs = await page
       .getByRole('main')
       .locator('a[href]')

@@ -72,7 +72,7 @@ Then(
   'the latest posts are the first posts of the posts list, in the same order, at most {int}',
   async ({ visitor }, most: number) => {
     const latest = await hrefs(region(visitor.page, homeSections.postsHeading));
-    const list = await hrefs((await visitor.open('/posts/')).getByRole('main'));
+    const list = await hrefs((await visitor.open('/posts/', { reuse: true })).getByRole('main'));
     expect(list.length).toBe(publishedPosts().length);
     expect(latest).toEqual(list.slice(0, most));
   },
@@ -88,7 +88,7 @@ Then(
         .map((entry) => `/work/${entry.id}/`),
     );
     expect(featured.size).toBeGreaterThan(0);
-    const list = await hrefs((await visitor.open('/work/')).getByRole('main'));
+    const list = await hrefs((await visitor.open('/work/', { reuse: true })).getByRole('main'));
     expect(shown).toEqual(list.filter((href) => featured.has(href ?? '')).slice(0, most));
   },
 );
@@ -101,7 +101,7 @@ When(
   async ({ visitor }) => {
     navigations.clear();
     for (const url of everyPage()) {
-      const page = await visitor.open(url);
+      const page = await visitor.open(url, { reuse: true });
       const links = await page.getByRole('navigation', { name: nav.label }).getByRole('link').all();
       navigations.set(
         url,
@@ -161,7 +161,7 @@ When(
   async ({ visitor }) => {
     zoomedWidths.clear();
     for (const url of everyPage()) {
-      const page = await visitor.open(url);
+      const page = await visitor.open(url, { reuse: true });
       await page.setViewportSize(viewport);
       zoomedWidths.set(url, await page.evaluate(() => document.documentElement.scrollWidth));
     }

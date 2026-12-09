@@ -25,7 +25,7 @@ When('I request an address that does not exist', async ({ visitor }) => {
 When('I open every page of the site', async ({ visitor }) => {
   viewports.clear();
   for (const route of pageRoutes('dist')) {
-    const page = await visitor.open(route.url);
+    const page = await visitor.open(route.url, { reuse: true });
     const metas = page.locator('meta[name="viewport"]');
     viewports.set(
       route.url,
