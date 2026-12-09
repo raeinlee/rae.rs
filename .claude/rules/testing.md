@@ -36,7 +36,8 @@ stronger. This file summarizes the whitepaper and CLAUDE.md; where they differ, 
 - Adding a new golden snapshot or visual baseline is fine.
 - Changing or deleting an existing one needs the `snapshot-update` label and a one-line reason
   per file in the PR description (G-GOLD, G-VIS). Never update them just to make a test pass.
-- Visual baselines are generated in CI's Linux container, not on a developer's machine.
+- Visual baselines are generated in CI's pinned Linux image (ADR-0086), not on a developer's
+  machine.
 
 ## Copy comes from site.yml
 
