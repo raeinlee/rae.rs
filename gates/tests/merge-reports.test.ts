@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ARTIFACT_PREFIX, mergeReports } from '../scripts/merge-reports.ts';
+import { ARTIFACT_PREFIX, MERGED_ENGINES, mergeReports } from '../scripts/merge-reports.ts';
+import { ENGINES } from '../scripts/playwright-gate.ts';
 
 type Entry = {
   id: string;
@@ -445,5 +446,146 @@ describe('the command line', () => {
     expect(stderr).toContain(
       'usage: node gates/scripts/merge-reports.ts <downloaded-dir> <reports-dir>',
     );
+  });
+});
+
+describe('mergeReports with G-BDD split by engine (ADR-0089)', () => {
+  /** A G-BDD part's report: the engines BDD_ENGINES selected for it, or none, and its verdict. */
+  function bddJob(input: string, name: string, engines: string[] | null, status = 'pass') {
+    const value = `${engines?.join(', ') ?? 'every engine'} ran`;
+    job(input, name, [
+      {
+        id: 'G-BDD',
+        status,
+        reason: status === 'fail' ? `${name} failed` : null,
+        durationMs: 100 * (engines?.length ?? 3),
+        result: {
+          value,
+          problems: status === 'fail' ? ['bdd-webkit: ran 2 test(s), expected 3.'] : [],
+          ...(engines ? { selection: { engines } } : {}),
+        },
+      },
+    ]);
+  }
+
+  /** Every other gate passed in one job; G-BDD's parts are left to each test. */
+  function split() {
+    const s = setup([manifest('G-BDD', 50)]);
+    job(s.input, 'rest', [
+      { id: 'G-A', status: 'pass' },
+      { id: 'G-B', status: 'pass' },
+      { id: 'G-C', status: 'pass' },
+    ]);
+    return s;
+  }
+  const bdd = (out: string) =>
+    (summaryOf(out).gates as Entry[]).find((g) => g.id === 'G-BDD') as Entry;
+  const bddReport = (out: string) =>
+    JSON.parse(readFileSync(join(out, 'gates', 'G-BDD.json'), 'utf8'));
+
+  it('passes when each engine ran in exactly one job and every job passed, as one G-BDD', () => {
+    const s = split();
+    bddJob(s.input, 'bdd-chromium', ['chromium']);
+    bddJob(s.input, 'bdd-firefox', ['firefox']);
+    bddJob(s.input, 'bdd-webkit', ['webkit']);
+    expect(mergeReports(s.io)).toBe(0);
+    expect(bdd(s.io.out)).toMatchObject({ status: 'pass', reason: null, durationMs: 100 });
+    const report = bddReport(s.io.out);
+    expect(report.result.value).toBe(
+      'bdd-chromium: chromium ran; bdd-firefox: firefox ran; bdd-webkit: webkit ran',
+    );
+    expect(report.result.problems).toEqual([]);
+    expect(report.result.jobs.map((j: { job: string }) => j.job)).toEqual([
+      'bdd-chromium',
+      'bdd-firefox',
+      'bdd-webkit',
+    ]);
+  });
+
+  it('fails, naming the job and its problems, when one part failed', () => {
+    const s = split();
+    bddJob(s.input, 'bdd-chromium', ['chromium']);
+    bddJob(s.input, 'bdd-firefox', ['firefox']);
+    bddJob(s.input, 'bdd-webkit', ['webkit'], 'fail');
+    expect(mergeReports(s.io)).toBe(1);
+    expect(bdd(s.io.out)).toMatchObject({ status: 'fail', reason: 'failed: bdd-webkit' });
+    expect(bddReport(s.io.out).result.problems).toEqual([
+      'bdd-webkit: bdd-webkit: ran 2 test(s), expected 3.',
+    ]);
+  });
+
+  it('fails when no job ran an engine, so its scenarios did not run', () => {
+    const s = split();
+    bddJob(s.input, 'bdd-chromium', ['chromium']);
+    bddJob(s.input, 'bdd-firefox', ['firefox']);
+    expect(mergeReports(s.io)).toBe(1);
+    expect(bdd(s.io.out).reason).toBe('no job ran G-BDD in webkit, so its scenarios did not run');
+  });
+
+  it('fails when two jobs ran the same engine', () => {
+    const s = split();
+    bddJob(s.input, 'bdd-chromium', ['chromium']);
+    bddJob(s.input, 'bdd-firefox', ['firefox', 'webkit']);
+    bddJob(s.input, 'bdd-webkit', ['webkit']);
+    expect(mergeReports(s.io)).toBe(1);
+    expect(bdd(s.io.out).reason).toBe(
+      'more than one job ran G-BDD in webkit (bdd-firefox, bdd-webkit): each engine runs in exactly one job',
+    );
+  });
+
+  it('fails when a job ran every engine beside the parts, and when a part was skipped', () => {
+    const s = split();
+    bddJob(s.input, 'bdd', null);
+    bddJob(s.input, 'bdd-chromium', ['chromium']);
+    bddJob(s.input, 'bdd-firefox', ['firefox']);
+    bddJob(s.input, 'bdd-webkit', ['webkit'], 'skip');
+    expect(mergeReports(s.io)).toBe(1);
+    expect(bdd(s.io.out).reason).toBe(
+      'bdd reported G-BDD without an engine selection, beside other G-BDD jobs; skipped in only some jobs: bdd-webkit',
+    );
+  });
+
+  it('counts a part whose G-BDD report is missing as one that ran no engine', () => {
+    const s = split();
+    bddJob(s.input, 'bdd-chromium', ['chromium']);
+    bddJob(s.input, 'bdd-firefox', ['firefox']);
+    bddJob(s.input, 'bdd-webkit', ['webkit']);
+    rmSync(join(s.input, `${ARTIFACT_PREFIX}bdd-webkit`, 'gates', 'G-BDD.json'));
+    expect(mergeReports(s.io)).toBe(1);
+    expect(bdd(s.io.out).reason).toBe(
+      'bdd-webkit reported G-BDD without an engine selection, beside other G-BDD jobs; no job ran G-BDD in webkit, so its scenarios did not run',
+    );
+    const report = bddReport(s.io.out);
+    expect(report.result.value).toContain('bdd-webkit: pass');
+    expect(report.result.jobs[2]).toEqual({
+      job: 'bdd-webkit',
+      status: 'pass',
+      engines: null,
+      value: null,
+    });
+  });
+
+  it('keeps one report with no selection as it is, as when one job runs every engine', () => {
+    const s = split();
+    bddJob(s.input, 'bdd', null);
+    expect(mergeReports(s.io)).toBe(0);
+    expect(bdd(s.io.out)).toMatchObject({ status: 'pass', reason: null });
+    expect(bddReport(s.io.out).result.value).toBe('every engine ran');
+  });
+
+  it("checks the same engines G-BDD runs in, without importing the gate's packages", () => {
+    expect([...MERGED_ENGINES]).toEqual([...ENGINES]);
+    const source = readFileSync(
+      join(import.meta.dirname, '..', 'scripts', 'merge-reports.ts'),
+      'utf8',
+    );
+    const imports = [...source.matchAll(/ from '([^']+)';$/gm)].map((m) => m[1]);
+    expect(imports.filter((i) => !i?.startsWith('node:'))).toEqual(['../run.mjs']);
+  });
+
+  it('fails G-BDD when no job reported it, as any other gate', () => {
+    const s = split();
+    expect(mergeReports(s.io)).toBe(1);
+    expect(bdd(s.io.out).reason).toBe('no CI job reported this gate, so it did not run.');
   });
 });

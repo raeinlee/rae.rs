@@ -22,6 +22,11 @@
 // a gate's patches; when no catch-all, or more than one, reported; and when a job reported no
 // selection beside the others. One G-SELF report with no selection, a run of every patch, is kept
 // as it is.
+//
+// G-BDD splits the same way, by engine (ADR-0089): each job runs it with BDD_ENGINES naming its
+// engines, and records them. The merged G-BDD passes only if every job reported and passed. It
+// fails when no job, or more than one, ran an engine, and when a job reported no selection beside
+// the others. One G-BDD report with no selection, a run of every engine, is kept as it is.
 // Exit codes: 0 every blocking gate passed or skipped, 1 otherwise, 2 bad arguments.
 
 import {
@@ -41,8 +46,15 @@ import { loadManifests, markdownSummary, summarize, textSummary } from '../run.m
 
 /** Each job's artifact name starts with this; the rest is the job's name. */
 export const ARTIFACT_PREFIX = 'gauntlet-reports-';
-/** The gate whose work CI splits across jobs, and merges here (ADR-0061). */
+/** The gate whose patches CI splits across jobs, and merges here (ADR-0061). */
 const SPLIT_GATE = 'G-SELF';
+/** The gate whose engines CI splits across jobs, and merges here (ADR-0089). */
+const ENGINE_GATE = 'G-BDD';
+/**
+ * The engines G-BDD runs in: playwright-gate.ts's ENGINES, which a test keeps equal. Not imported,
+ * because the final `gauntlet` job runs this script without installing the packages that file uses.
+ */
+export const MERGED_ENGINES = ['chromium', 'firefox', 'webkit'] as const;
 
 type Status = 'pass' | 'fail' | 'skip';
 
@@ -135,7 +147,7 @@ interface SelftestResult {
   value?: string;
   problems?: string[];
   patches?: { status: string }[];
-  selection?: { only?: string[]; except?: string[] };
+  selection?: { only?: string[]; except?: string[]; engines?: string[] };
   skipped?: string;
 }
 
@@ -264,21 +276,80 @@ function mergeSplit(
   return { entry, report: { ...entry, steps: [], log: null, result } };
 }
 
+/** Every job's report of one gate, with the result its gate report holds. */
+const shardsOf = (gate: { id: string }, jobs: Job[]): Shard[] =>
+  jobs.flatMap((j) =>
+    (j.summary?.gates ?? [])
+      .filter((g) => g.id === gate.id)
+      .map((g) => ({ job: j.name, g, result: readGateResult(j.dir, gate.id) })),
+  );
+
+/** Whether a gate was reported once with no selection, or not at all: then it merges as any. */
+const unsplit = (shards: Shard[]) =>
+  shards.length === 0 || (shards.length === 1 && !shards[0]?.result?.selection);
+
 /** Merges G-SELF: one job's report as it is, or the reports of the jobs that split its patches. */
 function mergeSelftest(
   gate: { id: string; title: string; blocking: boolean },
   jobs: Job[],
   missing: string,
 ): Merged {
-  const shards = jobs.flatMap((j) =>
-    (j.summary?.gates ?? [])
-      .filter((g) => g.id === gate.id)
-      .map((g) => ({ job: j.name, g, result: readGateResult(j.dir, gate.id) })),
-  );
-  const [first] = shards;
-  if (shards.length === 0 || (shards.length === 1 && first && !first.result?.selection))
-    return { entry: mergeGate(gate, jobs, missing), report: null };
+  const shards = shardsOf(gate, jobs);
+  if (unsplit(shards)) return { entry: mergeGate(gate, jobs, missing), report: null };
   return mergeSplit(gate, shards);
+}
+
+/** What is wrong with how the G-BDD jobs split the engines: a gap, an overlap, a stray job. */
+function engineSplitProblems(shards: Shard[]): string[] {
+  const unselected = shards.filter((s) => !s.result?.selection?.engines).map((s) => s.job);
+  const stray =
+    unselected.length > 0
+      ? [
+          `${unselected.join(', ')} reported ${ENGINE_GATE} without an engine selection, beside other ${ENGINE_GATE} jobs`,
+        ]
+      : [];
+  const each = MERGED_ENGINES.flatMap((engine) => {
+    const ran = shards.filter((s) => s.result?.selection?.engines?.includes(engine));
+    if (ran.length === 0)
+      return [`no job ran ${ENGINE_GATE} in ${engine}, so its scenarios did not run`];
+    if (ran.length > 1)
+      return [
+        `more than one job ran ${ENGINE_GATE} in ${engine} (${ran.map((s) => s.job).join(', ')}): each engine runs in exactly one job`,
+      ];
+    return [];
+  });
+  return [...stray, ...each];
+}
+
+/** Merges G-BDD: one job's report as it is, or the reports of the jobs that split its engines. */
+function mergeEngines(
+  gate: { id: string; title: string; blocking: boolean },
+  jobs: Job[],
+  missing: string,
+): Merged {
+  const shards = shardsOf(gate, jobs);
+  if (unsplit(shards)) return { entry: mergeGate(gate, jobs, missing), report: null };
+  const problems = [...engineSplitProblems(shards), ...verdictProblems(shards)];
+  const status: Status = problems.length > 0 ? 'fail' : 'pass';
+  const entry: GateEntry = {
+    id: gate.id,
+    title: gate.title,
+    blocking: gate.blocking,
+    status,
+    reason: status === 'fail' ? problems.join('; ') : null,
+    durationMs: Math.max(...shards.map((s) => s.g.durationMs)),
+  };
+  const result = {
+    value: shards.map((s) => `${s.job}: ${s.result?.value ?? s.g.status}`).join('; '),
+    problems: shards.flatMap((s) => (s.result?.problems ?? []).map((p) => `${s.job}: ${p}`)),
+    jobs: shards.map((s) => ({
+      job: s.job,
+      status: s.g.status,
+      engines: s.result?.selection?.engines ?? null,
+      value: s.result?.value ?? null,
+    })),
+  };
+  return { entry, report: { ...entry, steps: [], log: null, result } };
 }
 
 /** Gates a job ran that are not in the profile. */
@@ -319,11 +390,11 @@ export function mergeReports(io: MergeIo, profile = 'pr'): number {
   const unreadable = jobs.filter((j) => j.summary === null).map((j) => j.name);
   const missing = unreadable.map((n) => ` ${n} wrote no readable gauntlet.json.`).join('');
   const known = new Set(manifests.map((m) => m.id));
-  const merged = manifests.map((m) =>
-    m.id === SPLIT_GATE
-      ? { id: m.id, ...mergeSelftest(m, jobs, missing) }
-      : { id: m.id, entry: mergeGate(m, jobs, missing), report: null },
-  );
+  const merged = manifests.map((m) => {
+    if (m.id === SPLIT_GATE) return { id: m.id, ...mergeSelftest(m, jobs, missing) };
+    if (m.id === ENGINE_GATE) return { id: m.id, ...mergeEngines(m, jobs, missing) };
+    return { id: m.id, entry: mergeGate(m, jobs, missing), report: null };
+  });
   const gates = [...merged.map((m) => m.entry), ...strays(jobs, known, profile)];
   const shared = jobs.flatMap((j) =>
     (j.summary?.shared ?? []).map((s) => ({ ...s, id: `${j.name}/${s.id}` })),
