@@ -23,7 +23,8 @@
 // covers exactly the gates the chosen patches name. Only a run without SELFTEST_ONLY checks the
 // patch list itself (every gate has a patch, every name is valid), so the catch-all does it once.
 // The result records the selection, which the merge of CI's reports checks (merge-reports.ts).
-// Without either variable G-SELF runs every patch, as nightly and `pnpm gauntlet:selftest` do.
+// Without either variable G-SELF runs every patch, as nightly and `pnpm gauntlet:selftest` do. The
+// inner runs never see BDD_ENGINES, so a G-BDD patch is judged in every engine (ADR-0089).
 //
 // G-SELF runs on the nightly profile and on PRs labelled gate-change (OD-8, whitepaper §6.1). Every
 // other run reports it skipped: local runs, which have no PR, and PRs without the label, even ones
@@ -69,6 +70,8 @@ const HIDDEN_ENV = [
   'GATE_RESULT',
   'SELFTEST_ONLY',
   'SELFTEST_EXCEPT',
+  // A patch's G-BDD runs judge every engine, even in a job that runs G-BDD for one (ADR-0089).
+  'BDD_ENGINES',
 ];
 
 export interface Patch {

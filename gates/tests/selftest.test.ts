@@ -214,6 +214,7 @@ for (const id of only) {
     event: process.env.GITHUB_EVENT_PATH ?? null,
     summary: process.env.GITHUB_STEP_SUMMARY ?? null,
     ci: process.env.GITHUB_ACTIONS ?? null,
+    engines: process.env.BDD_ENGINES ?? null,
     profile,
   });
   if (existsSync('no-report-' + id)) continue;
@@ -339,7 +340,11 @@ describe('selftestGate', () => {
     const eventPath = join(tmpdir(), 'event.json');
     writeFileSync(eventPath, '{}');
     const { code, out, result } = await run(root, {
-      env: { GITHUB_EVENT_PATH: eventPath, GITHUB_STEP_SUMMARY: join(root, 'summary.md') },
+      env: {
+        GITHUB_EVENT_PATH: eventPath,
+        GITHUB_STEP_SUMMARY: join(root, 'summary.md'),
+        BDD_ENGINES: 'firefox',
+      },
     });
 
     expect(code).toBe(0);
@@ -352,7 +357,14 @@ describe('selftestGate', () => {
     const seen = JSON.parse(result.patches[1]?.gates[0]?.reason ?? '{}');
     expect(seen.message).toMatch(/^G-SELF: G-A--adds-bad-a\.patch/);
     expect(seen.message).toMatch(/^Co-Authored-By: Claude/m);
-    expect(seen).toMatchObject({ clean: true, event: null, summary: null, profile: 'pr' });
+    // A G-BDD patch is judged in every engine, even in a job that runs G-BDD for one (ADR-0089).
+    expect(seen).toMatchObject({
+      clean: true,
+      event: null,
+      summary: null,
+      engines: null,
+      profile: 'pr',
+    });
     expect(out).toContain('caught  G-A--adds-bad-a.patch');
     expect(worktrees(root)).toHaveLength(1);
   });
