@@ -17,10 +17,30 @@ function builtFile(dist: string, url: string): string | undefined {
   return existsSync(file) ? file : undefined;
 }
 
-/** How to open an address: when to stop waiting, and what to set up before the page loads. */
+/**
+ * How to open an address: when to stop waiting, what to set up before the page loads, and whether
+ * it may open in the page and context the last address used.
+ */
 export interface OpenOptions {
   waitUntil?: 'load' | 'domcontentloaded' | 'commit';
   prepare?: (context: BrowserContext) => Promise<unknown>;
+  /**
+   * Open the address in the page and browser context the last address used, when the context has
+   * the same settings and no step prepared it; otherwise in new ones. The address loads as a new
+   * document, and the page gets back the viewport it was made with. Only for steps that read the
+   * page itself: a reused context keeps its cookies and connections, so what an address opened
+   * this way loaded, requested or answered can't be read (`loaded`, `requested`, `response`,
+   * `scripts()` throw). Making a page costs a browser more than making a context (PR #63).
+   */
+  reuse?: boolean;
+}
+
+/** The context the visitor's page opens in, and what they were made with. */
+interface OpenContext {
+  context: BrowserContext;
+  settings: string;
+  prepared: boolean;
+  viewport: { width: number; height: number } | null;
 }
 
 export class Visitor {
@@ -31,7 +51,10 @@ export class Visitor {
   colorScheme: 'light' | 'dark' | undefined;
   /** A scenario's own build (its dist/ folder) to answer requests from, instead of the server. */
   servedFrom: string | undefined;
+  #context: OpenContext | undefined;
   #page: Page | undefined;
+  /** The open address shares its page and context with an earlier one. */
+  #reused = false;
   #response: Response | null = null;
   #loaded: Response[] = [];
   #requested: Request[] = [];
@@ -44,24 +67,69 @@ export class Visitor {
     this.#baseURL = baseURL;
   }
 
-  /** Opens an address in a fresh page, with JavaScript on or off as set, and keeps the response. */
+  /**
+   * Opens an address with the visitor's settings and keeps the response: in a new page and
+   * context, unless `reuse` allows the last ones (see OpenOptions).
+   */
   async open(path: string, options: OpenOptions = {}): Promise<Page> {
-    await this.#page?.context().close();
+    const settings = JSON.stringify([
+      this.javaScript,
+      this.width,
+      this.colorScheme,
+      this.servedFrom,
+    ]);
+    const last = this.#context;
+    this.#reused =
+      options.reuse === true &&
+      options.prepare === undefined &&
+      last !== undefined &&
+      !last.prepared &&
+      last.settings === settings;
+    this.#loaded = [];
+    this.#requested = [];
+    this.#response = null;
+    const page = this.#reused && this.#page ? this.#page : await this.#newPage(settings, options);
+    const { viewport } = this.#context ?? {};
+    if (viewport && JSON.stringify(page.viewportSize()) !== JSON.stringify(viewport)) {
+      await page.setViewportSize(viewport);
+    }
+    this.#page = page;
+    this.#response = await page.goto(path, { waitUntil: options.waitUntil ?? 'load' });
+    return page;
+  }
+
+  /** Closes the last context, and opens a page in a new one made with the visitor's settings. */
+  async #newPage(settings: string, options: OpenOptions): Promise<Page> {
+    await this.#context?.context.close();
+    this.#context = await this.#newContext(settings, options);
+    const page = await this.#context.context.newPage();
+    this.#context.viewport = page.viewportSize();
+    return page;
+  }
+
+  async #newContext(settings: string, options: OpenOptions): Promise<OpenContext> {
     const context = await this.#browser.newContext({
       baseURL: this.#baseURL,
       javaScriptEnabled: this.javaScript,
       ...(this.colorScheme ? { colorScheme: this.colorScheme } : {}),
       ...(this.width ? { viewport: { width: this.width, height: 720 } } : {}),
     });
-    this.#loaded = [];
-    this.#requested = [];
     context.on('response', (response) => this.#loaded.push(response));
     context.on('request', (request) => this.#requested.push(request));
+    // Routing every request turns the context's HTTP cache off, so a reused context fetches from
+    // the server as a new one does. With it on, WebKit could stall a reused page's load while it
+    // revalidated cached files.
+    await context.route('**/*', (route) => route.fallback());
     if (this.servedFrom !== undefined) await this.#serveBuild(context, this.servedFrom);
     await options.prepare?.(context);
-    this.#page = await context.newPage();
-    this.#response = await this.#page.goto(path, { waitUntil: options.waitUntil ?? 'load' });
-    return this.#page;
+    return { context, settings, prepared: options.prepare !== undefined, viewport: null };
+  }
+
+  /** Stops a step reading what a page in a reused context loaded: its cache may have answered. */
+  #fresh(what: string): void {
+    if (this.#reused) {
+      throw new Error(`${what} can't be read for a page opened in a reused context; open it anew.`);
+    }
   }
 
   async #serveBuild(context: BrowserContext, dist: string): Promise<void> {
@@ -78,11 +146,13 @@ export class Visitor {
 
   /** Every response the last opened page received: the page itself and what it loaded. */
   get loaded(): readonly Response[] {
+    this.#fresh('What the page loaded');
     return this.#loaded;
   }
 
   /** Every request the last opened page sent, answered or not. */
   get requested(): readonly Request[] {
+    this.#fresh('What the page requested');
     return this.#requested;
   }
 
@@ -92,6 +162,7 @@ export class Visitor {
    * block is not one (whitepaper §4.5, ADR-0064).
    */
   async scripts(): Promise<string[]> {
+    this.#fresh('The scripts the page loaded');
     const held = await this.page.evaluate(() =>
       [...document.querySelectorAll('*')].flatMap((el) => [
         ...(el.localName === 'script' &&
@@ -114,12 +185,13 @@ export class Visitor {
   }
 
   get response(): Response {
+    this.#fresh('The response');
     if (!this.#response) throw new Error('The last address gave no response.');
     return this.#response;
   }
 
   async close(): Promise<void> {
-    await this.#page?.context().close();
+    await this.#context?.context.close();
   }
 }
 

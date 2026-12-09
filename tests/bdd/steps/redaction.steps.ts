@@ -107,10 +107,10 @@ async function checkShown(
   copy: Copy,
   shown: (e: Entry) => string,
 ) {
-  const list = (await visitor.open('/work/')).getByRole('main');
+  const list = (await visitor.open('/work/', { reuse: true })).getByRole('main');
   for (const entry of entries)
     await expect(itemFor(list, entry.id), entry.id).toContainText(shown(entry));
-  const home = (await visitor.open('/'))
+  const home = (await visitor.open('/', { reuse: true }))
     .getByRole('main')
     .getByRole('region', { name: copy.workHeading, exact: true });
   for (const entry of entries) {
@@ -119,7 +119,7 @@ async function checkShown(
       await expect(item, `home: ${entry.id}`).toContainText(shown(entry));
   }
   for (const entry of entries) {
-    const main = (await visitor.open(workAddress(entry.id))).getByRole('main');
+    const main = (await visitor.open(workAddress(entry.id), { reuse: true })).getByRole('main');
     await expect(fieldValue(main, copy.labels.org), entry.id).toHaveText(shown(entry));
   }
 }
@@ -161,7 +161,9 @@ Then("no page among them contains a redacted organisation's name", async ({ visi
   const addresses = ['/work/', '/', ...workEntries().map((e) => workAddress(e.id))];
   const problems: string[] = [];
   for (const address of addresses) {
-    problems.push(...(await namesOnPage(await visitor.open(address), names, address)));
+    problems.push(
+      ...(await namesOnPage(await visitor.open(address, { reuse: true }), names, address)),
+    );
   }
   expect(problems).toEqual([]);
 });
@@ -291,7 +293,7 @@ When('I open every page of the site and read it as a browser does', async ({ vis
   const routes = pageRoutes('dist');
   expect(routes.length).toBeGreaterThan(1);
   for (const route of routes) {
-    const page = await visitor.open(route.url);
+    const page = await visitor.open(route.url, { reuse: true });
     pageProblems.push(...(await namesOnPage(page, redactedNames(), route.url)));
   }
 });
@@ -358,11 +360,17 @@ Then(
     const descriptor = 'Fictional maker of scenario signals';
     const entry = { id: UNSTATED_ID, data: { orgDescriptor: descriptor } } as Entry;
     await checkShown(visitor, [entry], copy, () => descriptor);
-    const home = (await visitor.open('/')).getByRole('main');
+    const home = (await visitor.open('/', { reuse: true })).getByRole('main');
     await expect(itemFor(home, UNSTATED_ID)).toHaveCount(1);
     const problems: string[] = [];
     for (const address of ['/work/', '/', workAddress(UNSTATED_ID)]) {
-      problems.push(...(await namesOnPage(await visitor.open(address), [UNSTATED_ORG], address)));
+      problems.push(
+        ...(await namesOnPage(
+          await visitor.open(address, { reuse: true }),
+          [UNSTATED_ORG],
+          address,
+        )),
+      );
     }
     expect(problems).toEqual([]);
   },

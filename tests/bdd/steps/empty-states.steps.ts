@@ -25,7 +25,7 @@ const builtCopy = () =>
 /** Opens an address of the scenario's own build. */
 function openBuilt(visitor: Visitor, url: string) {
   visitor.servedFrom = join(copyDir(), 'dist');
-  return visitor.open(url);
+  return visitor.open(url, { reuse: true });
 }
 
 Then(

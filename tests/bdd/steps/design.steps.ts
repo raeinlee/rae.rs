@@ -125,7 +125,7 @@ When(
   async ({ visitor }) => {
     colours.clear();
     for (const url of everyPage()) {
-      const page = await visitor.open(url);
+      const page = await visitor.open(url, { reuse: true });
       const [bg, fg] = await page.evaluate(() => [
         getComputedStyle(document.documentElement).backgroundColor,
         getComputedStyle(document.querySelector('main') ?? document.body).color,
@@ -207,7 +207,7 @@ When(
     const key = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
     walks.clear();
     for (const url of everyPage()) {
-      const page = await visitor.open(url);
+      const page = await visitor.open(url, { reuse: true });
       const count = await reachable(page);
       const steps: Focused[] = [];
       for (let i = 0; i < count; i++) {
@@ -255,7 +255,7 @@ When(
   async ({ visitor }) => {
     shown.clear();
     for (const url of everyPage()) {
-      const page = await visitor.open(url);
+      const page = await visitor.open(url, { reuse: true });
       const main = page.getByRole('main');
       const heading = main.getByRole('heading', { level: 1 });
       shown.set(url, {

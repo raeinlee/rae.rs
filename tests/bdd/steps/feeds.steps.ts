@@ -103,7 +103,7 @@ Then("the feed is RSS, named and described from the site copy, linking the site'
 Then(
   'it holds one item for every published post, in the order of the posts list',
   async ({ visitor }) => {
-    const page = await visitor.open('/posts/');
+    const page = await visitor.open('/posts/', { reuse: true });
     const listed = await page
       .getByRole('main')
       .getByRole('listitem')
@@ -129,7 +129,7 @@ Then("each item carries the whole body the post's page shows", async ({ visitor 
   expect(items.length).toBeGreaterThan(0);
   for (const item of items) {
     const path = pathOf(item.link) ?? item.link;
-    const page = await visitor.open(path);
+    const page = await visitor.open(path, { reuse: true });
     const shown = await page.getByRole('main').locator('article .post-body').textContent();
     expect(squash(shown), path).not.toBe('');
     expect(squash(item.body), path).toBe(squash(shown));
@@ -143,7 +143,7 @@ const named = new Map<string, string[]>();
 When('I open every page of the site and note the feeds it names', async ({ visitor }) => {
   named.clear();
   for (const route of pageRoutes('dist')) {
-    const page = await visitor.open(route.url);
+    const page = await visitor.open(route.url, { reuse: true });
     named.set(
       route.url,
       await page

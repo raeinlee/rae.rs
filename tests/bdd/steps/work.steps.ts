@@ -92,7 +92,7 @@ async function eachPage(
   check: (main: Locator, data: Work, id: string) => Promise<void>,
 ) {
   for (const { id, data } of workEntries()) {
-    await check((await visitor.open(address(id))).getByRole('main'), data, id);
+    await check((await visitor.open(address(id), { reuse: true })).getByRole('main'), data, id);
   }
 }
 
