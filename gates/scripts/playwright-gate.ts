@@ -294,9 +294,46 @@ const BDDGEN = 'node_modules/playwright-bdd/dist/cli/index.js';
 
 const browsersEnv = (root: string) => ({ PLAYWRIGHT_BROWSERS_PATH: join(root, BROWSERS_DIR) });
 
-/** Installs the three engines. On Linux in CI, their system libraries too. */
+/** Set by the CI image (ADR-0086) to the Playwright version its system libraries are for. */
+export const IMAGE_PLAYWRIGHT = 'RS_RAE_CI_PLAYWRIGHT';
+
+const INSTALLED_PLAYWRIGHT = 'node_modules/@playwright/test/package.json';
+const REBUILD =
+  'Run the ci-image workflow on master and pin the digest it prints in a gate-change PR (ADR-0086).';
+
+/**
+ * Why the CI image doesn't fit this checkout, if it doesn't: its variable must name an exact
+ * version, equal to the version of the Playwright that is installed (not package.json's range).
+ */
+function imageProblem(root: string, image: string): string | undefined {
+  if (!/^\d+\.\d+\.\d+$/.test(image))
+    return `${IMAGE_PLAYWRIGHT} is "${image}", not an exact version such as 1.2.3. ${REBUILD}`;
+  let installed: unknown;
+  try {
+    installed = JSON.parse(readFileSync(join(root, INSTALLED_PLAYWRIGHT), 'utf8')).version;
+  } catch (err) {
+    return `The CI image was built for Playwright ${image}, but the installed version could not be read from ${INSTALLED_PLAYWRIGHT}: ${(err as Error).message}. Run pnpm install --frozen-lockfile.`;
+  }
+  if (installed === image) return undefined;
+  return `The CI image was built for Playwright ${image}, but ${String(installed)} is installed. ${REBUILD}`;
+}
+
+/**
+ * Installs the three engines. On Linux in CI, their system libraries too, unless the job runs in
+ * the CI image, which has them: then it installs nothing unless the image was built for the
+ * Playwright that is installed.
+ */
 function install(io: PlaywrightIo): number {
-  const deps = process.platform === 'linux' && io.env.CI === 'true' ? ['--with-deps'] : [];
+  const image = io.env[IMAGE_PLAYWRIGHT];
+  const problem = image === undefined ? undefined : imageProblem(io.root, image);
+  if (problem) {
+    io.write(`install: FAIL. ${problem}\n`);
+    return 1;
+  }
+  const deps =
+    process.platform === 'linux' && io.env.CI === 'true' && image === undefined
+      ? ['--with-deps']
+      : [];
   return io.run(io.root, PLAYWRIGHT, ['install', ...deps, ...ENGINES], browsersEnv(io.root));
 }
 

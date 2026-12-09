@@ -295,6 +295,58 @@ describe('playwrightGate, in process', () => {
     expect(ci.calls[0]?.args.includes('--with-deps')).toBe(withDeps);
   });
 
+  const INSTALLED = {
+    'node_modules/@playwright/test/package.json': JSON.stringify({ version: '1.65.1' }),
+  };
+
+  it('installs no system libraries in the CI image, whose libraries are for the installed Playwright', () => {
+    const s = setup(INSTALLED, { env: { CI: 'true', RS_RAE_CI_PLAYWRIGHT: '1.65.1' } });
+    expect(playwrightGate('install', s.io)).toBe(0);
+    expect(s.calls).toEqual([
+      {
+        script: 'node_modules/@playwright/test/cli.js',
+        args: ['install', 'chromium', 'firefox', 'webkit'],
+        env: { PLAYWRIGHT_BROWSERS_PATH: join(s.root, BROWSERS_DIR) },
+      },
+    ]);
+  });
+
+  it('fails, installing nothing, when the CI image was built for another Playwright', () => {
+    const s = setup(INSTALLED, { env: { CI: 'true', RS_RAE_CI_PLAYWRIGHT: '1.64.0' } });
+    expect(playwrightGate('install', s.io)).toBe(1);
+    expect(s.calls).toEqual([]);
+    expect(s.output()).toContain('1.64.0');
+    expect(s.output()).toContain('1.65.1');
+  });
+
+  it('fails, installing nothing, in the CI image when Playwright is not installed', () => {
+    const s = setup({}, { env: { CI: 'true', RS_RAE_CI_PLAYWRIGHT: '1.65.1' } });
+    expect(playwrightGate('install', s.io)).toBe(1);
+    expect(s.calls).toEqual([]);
+    expect(s.output()).toContain('1.65.1');
+  });
+
+  it('fails, installing nothing, when the CI image names no exact Playwright version', () => {
+    for (const value of ['', '^1.65.1', '1.65', 'latest', ' 1.65.1']) {
+      const s = setup(INSTALLED, { env: { CI: 'true', RS_RAE_CI_PLAYWRIGHT: value } });
+      expect(playwrightGate('install', s.io)).toBe(1);
+      expect(s.calls).toEqual([]);
+      expect(s.output()).toContain('RS_RAE_CI_PLAYWRIGHT');
+      expect(s.output()).toContain(`"${value}"`);
+    }
+  });
+
+  it('fails, installing nothing, in the CI image when the installed Playwright cannot be read', () => {
+    const s = setup(
+      { 'node_modules/@playwright/test/package.json': '{ not json' },
+      { env: { CI: 'true', RS_RAE_CI_PLAYWRIGHT: '1.65.1' } },
+    );
+    expect(playwrightGate('install', s.io)).toBe(1);
+    expect(s.calls).toEqual([]);
+    expect(s.output()).toContain('node_modules/@playwright/test/package.json');
+    expect(s.output()).toContain('1.65.1');
+  });
+
   it('exits 2 and prints the usage for an unknown command', () => {
     const s = setup({});
     expect(playwrightGate('vis', s.io)).toBe(2);
