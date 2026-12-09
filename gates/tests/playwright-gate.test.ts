@@ -3,6 +3,7 @@ import { availableParallelism } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  BDD_ENGINES,
   BROWSERS_DIR,
   ENGINES,
   engineProblems,
@@ -14,6 +15,7 @@ import {
   type PlaywrightReport,
   parallelArgs,
   playwrightGate,
+  readEngines,
   reportProblems,
   runCli,
   scenariosIn,
@@ -231,6 +233,43 @@ describe('reportProblems', () => {
     expect(reportProblems('bdd', {}, runs)).toEqual([
       'ran in project "bdd-edge", which is not one of chromium, firefox, webkit.',
     ]);
+  });
+
+  it('reports an engine outside the selection as a stray too, when a run covers only some engines', () => {
+    const runs = testRuns(
+      report([
+        ['a', 'bdd-firefox'],
+        ['a', 'bdd-chromium'],
+      ]),
+    );
+    expect(reportProblems('bdd', {}, runs, ['firefox'])).toEqual([
+      'ran in project "bdd-chromium", which is not one of firefox.',
+    ]);
+  });
+});
+
+describe('readEngines (ADR-0089)', () => {
+  it('selects every engine when BDD_ENGINES is unset or empty, as a local run and the other CI jobs have it', () => {
+    for (const env of [{}, { [BDD_ENGINES]: '' }, { [BDD_ENGINES]: ' ' }]) {
+      expect(readEngines(env)).toEqual({ engines: [...ENGINES], selected: false, problem: null });
+    }
+  });
+
+  it('selects the engines BDD_ENGINES names, in the order of ENGINES', () => {
+    expect(readEngines({ [BDD_ENGINES]: 'webkit, firefox' })).toEqual({
+      engines: ['firefox', 'webkit'],
+      selected: true,
+      problem: null,
+    });
+  });
+
+  it('refuses an engine that is not one of the three, or one named twice', () => {
+    expect(readEngines({ [BDD_ENGINES]: 'chromium,edge' }).problem).toBe(
+      'BDD_ENGINES names "edge", which is not one of chromium, firefox, webkit.',
+    );
+    expect(readEngines({ [BDD_ENGINES]: 'firefox,firefox' }).problem).toBe(
+      'BDD_ENGINES names "firefox" twice.',
+    );
   });
 });
 
@@ -471,6 +510,82 @@ describe('playwrightGate, in process', () => {
     const empty = setup({ 'a.txt': 'a\n' }, { playwright: report([]) });
     expect(playwrightGate('bdd', empty.io)).toBe(1);
     expect(empty.result().problems[0]).toBe('features/ holds no scenario.');
+  });
+
+  it('G-BDD with BDD_ENGINES=chromium: runs every scenario in Chromium only, and records the selection', () => {
+    const s = setup(MIXED, {
+      env: { [BDD_ENGINES]: 'chromium' },
+      playwright: report([
+        ...everywhere('bdd', ['One', 'Ex 1', 'Ex 2']),
+        ...ONE_ENGINE_TITLES.map((t): Row => [t, `bdd-${ONE_ENGINE}`]),
+      ]),
+    });
+    expect(playwrightGate('bdd', s.io)).toBe(0);
+    expect(s.calls.map((c) => c.args.filter((a) => a.startsWith('--project=')))).toEqual([
+      [],
+      ['--project=bdd-chromium'],
+    ]);
+    const value = '5 scenario(s) in chromium, the part of G-BDD that BDD_ENGINES=chromium selects';
+    expect(s.result()).toEqual({
+      value,
+      metrics: { scenarios: 5, engines: 1, chromiumOnly: 2 },
+      problems: [],
+      selection: { engines: ['chromium'] },
+    });
+  });
+
+  it('G-BDD with BDD_ENGINES=firefox: runs only the scenarios that open a browser, in Firefox only', () => {
+    const s = setup(MIXED, {
+      env: { [BDD_ENGINES]: 'firefox' },
+      playwright: report(everywhere('bdd', ['One', 'Ex 1', 'Ex 2'])),
+    });
+    expect(playwrightGate('bdd', s.io)).toBe(0);
+    expect(s.calls).toHaveLength(2);
+    expect(s.calls[1]?.args.slice(0, 3)).toEqual([
+      'test',
+      '--project=bdd-firefox',
+      '--grep-invert',
+    ]);
+    expect(s.result()).toMatchObject({
+      value: '3 scenario(s) in firefox, the part of G-BDD that BDD_ENGINES=firefox selects',
+      selection: { engines: ['firefox'] },
+      problems: [],
+    });
+  });
+
+  it('G-BDD with BDD_ENGINES=firefox,webkit: runs both in one run, and judges each', () => {
+    const s = setup(MIXED, {
+      env: { [BDD_ENGINES]: 'firefox,webkit' },
+      playwright: report([...everywhere('bdd', ['One', 'Ex 1']), ['Ex 2', 'bdd-firefox']]),
+    });
+    expect(playwrightGate('bdd', s.io)).toBe(1);
+    expect(s.calls[1]?.args.slice(0, 3)).toEqual([
+      'test',
+      '--project=bdd-firefox',
+      '--project=bdd-webkit',
+    ]);
+    expect(s.result().problems).toEqual(['bdd-webkit: ran 2 test(s), expected 3.']);
+  });
+
+  it('G-BDD with BDD_ENGINES: still fails a forbidden tag, and refuses a bad selection without running', () => {
+    const tagged = FEATURE.replace('  @R-CNT-02', '  @R-CNT-02 @skip');
+    const s = setup(
+      { 'features/f.feature': tagged },
+      {
+        env: { [BDD_ENGINES]: 'webkit' },
+        playwright: report(everywhere('bdd', ['One', 'Ex 1', 'Ex 2'])),
+      },
+    );
+    expect(playwrightGate('bdd', s.io)).toBe(1);
+    expect(s.result().problems).toEqual([
+      'features/f.feature: "One" is tagged @skip. Every scenario must run and pass (ADR-0008).',
+    ]);
+    const bad = setup({ 'features/f.feature': FEATURE }, { env: { [BDD_ENGINES]: 'edge' } });
+    expect(playwrightGate('bdd', bad.io)).toBe(1);
+    expect(bad.calls).toEqual([]);
+    expect(bad.result().problems).toEqual([
+      'BDD_ENGINES names "edge", which is not one of chromium, firefox, webkit.',
+    ]);
   });
 
   it('G-NOJS: runs the no-JS spec in the three e2e projects, one test per page', () => {

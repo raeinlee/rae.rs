@@ -12,6 +12,12 @@
 //   @harness, or listed in ONE_ENGINE_SCENARIOS) runs in Chromium only (ADR-0059): Playwright
 //   runs every scenario in Chromium, then the others in Firefox and WebKit;
 // - G-NOJS: tests/e2e/nojs.spec.ts once for every page in dist/, each test named by its address.
+//
+// CI splits G-BDD into one job per engine (ADR-0089), the way it splits G-SELF: with
+// BDD_ENGINES=<engine,...> a run covers only the engines it names, and judges only those, and its
+// result records the selection. The merge of CI's reports (merge-reports.ts) checks that each
+// engine ran in exactly one job. Without the variable, or with it empty, G-BDD runs every engine,
+// as a local run does.
 
 import { spawnSync } from 'node:child_process';
 import {
@@ -86,6 +92,31 @@ export const parallelArgs = (): string[] => [
   `--workers=${availableParallelism()}`,
   '--fully-parallel',
 ];
+
+/** Names the engines one G-BDD run covers, comma-separated; unset or empty means all (ADR-0089). */
+export const BDD_ENGINES = 'BDD_ENGINES';
+
+/** The engines BDD_ENGINES selects, in ENGINES order, and whether it selected any at all. */
+export function readEngines(env: NodeJS.ProcessEnv): {
+  engines: string[];
+  selected: boolean;
+  problem: string | null;
+} {
+  const names = (env[BDD_ENGINES] ?? '')
+    .split(',')
+    .map((name) => name.trim())
+    .filter((name) => name !== '');
+  if (names.length === 0) return { engines: [...ENGINES], selected: false, problem: null };
+  const unknown = names.find((name) => !(ENGINES as readonly string[]).includes(name));
+  const twice = names.find((name, i) => names.indexOf(name) !== i);
+  const problem =
+    unknown !== undefined
+      ? `${BDD_ENGINES} names "${unknown}", which is not one of ${listEngines()}.`
+      : twice !== undefined
+        ? `${BDD_ENGINES} names "${twice}" twice.`
+        : null;
+  return { engines: ENGINES.filter((e) => names.includes(e)), selected: true, problem };
+}
 
 /** playwright-bdd tags that skip a scenario, run it alone, or expect it to fail (ADR-0004). */
 const FORBIDDEN_TAGS = ['@skip', '@fixme', '@only', '@fail'];
@@ -220,14 +251,15 @@ function mismatch(project: string, titles: string[], expected: Expected): string
 
 /**
  * Each engine's project must hold exactly the expected tests, every one passed. `expected` may
- * differ by engine.
+ * differ by engine. `engines` are the engines the runs covered: all of them unless a part.
  */
 export function engineProblems(
   prefix: string,
   runs: TestRun[],
   expected: Expected | ((engine: string) => Expected),
+  engines: readonly string[] = ENGINES,
 ): string[] {
-  return ENGINES.flatMap((engine) => {
+  return engines.flatMap((engine) => {
     const project = `${prefix}-${engine}`;
     const mine = runs.filter((run) => run.project === project);
     const failed = mine
@@ -247,19 +279,23 @@ export function engineProblems(
   });
 }
 
-/** Problems with the run itself: errors outside tests, and projects that aren't for an engine. */
+/**
+ * Problems with the run itself: errors outside tests, and projects that aren't for one of the
+ * engines the run covers.
+ */
 export function reportProblems(
   prefix: string,
   report: PlaywrightReport,
   runs: TestRun[],
+  engines: readonly string[] = ENGINES,
 ): string[] {
   const errors = (report.errors ?? []).map(
     (e) => `Playwright: ${(e.message ?? '').split('\n')[0]}`,
   );
-  const allowed = new Set(ENGINES.map((engine) => `${prefix}-${engine}`));
+  const allowed = new Set(engines.map((engine) => `${prefix}-${engine}`));
   const strays = [...new Set(runs.map((run) => run.project))]
     .filter((project) => !allowed.has(project))
-    .map((project) => `ran in project "${project}", which is not one of ${listEngines()}.`);
+    .map((project) => `ran in project "${project}", which is not one of ${listEngines(engines)}.`);
   return [...errors, ...strays];
 }
 
@@ -359,50 +395,69 @@ const projectArgs = (prefix: string, engines: readonly string[] = ENGINES) =>
 
 type PlaywrightRun = { status: number; report: PlaywrightReport | null };
 
-/** Judges one or more Playwright runs of a gate together, as if they were one run. */
+/**
+ * Judges one or more Playwright runs of a gate together, as if they were one run that covered
+ * `engines`.
+ */
 function judge(
   prefix: string,
   results: PlaywrightRun[],
   expected: Expected | ((engine: string) => Expected),
+  engines: readonly string[] = ENGINES,
 ) {
   const problems = results.flatMap(({ status, report }) =>
     report
-      ? reportProblems(prefix, report, testRuns(report))
+      ? reportProblems(prefix, report, testRuns(report), engines)
       : [`Playwright wrote no JSON report (exit code ${status}).`],
   );
   const runs = results.flatMap(({ report }) => (report ? testRuns(report) : []));
   if (results.every((r) => r.report !== null))
-    problems.push(...engineProblems(prefix, runs, expected));
+    problems.push(...engineProblems(prefix, runs, expected, engines));
   const failed = results.find((r) => r.status !== 0);
   if (failed && problems.length === 0)
     problems.push(`Playwright exited with code ${failed.status}.`);
   return problems;
 }
 
-function bdd(io: PlaywrightIo): { value: string; problems: string[]; metrics: object } {
+type Outcome = { value: string; problems: string[]; metrics: object; selection?: object };
+
+function bdd(io: PlaywrightIo): Outcome {
+  const chosen = readEngines(io.env);
+  if (chosen.problem !== null)
+    return { value: 'could not run', problems: [chosen.problem], metrics: {} };
+  const { engines, selected } = chosen;
   const { scenarios, problems } = scenariosIn(io.root);
   if (scenarios.length === 0) problems.push('features/ holds no scenario.');
   problems.push(...forbiddenTags(scenarios));
   if (io.run(io.root, BDDGEN, [], {}) !== 0) problems.push('bddgen could not generate the tests.');
   const single = scenarios.filter(opensNoBrowser);
-  const others = ENGINES.filter((engine) => engine !== ONE_ENGINE);
+  const others = engines.filter((engine) => engine !== ONE_ENGINE);
   const filter = single.length > 0 ? ['--grep-invert', oneEngineGrep(single)] : [];
-  const first = runPlaywright(io, `bdd-${ONE_ENGINE}`, projectArgs('bdd', [ONE_ENGINE]));
-  const rest = runPlaywright(io, 'bdd-other-engines', [...projectArgs('bdd', others), ...filter]);
-  const count = (engine: string) => ({
-    count: scenarios.length - (engine === ONE_ENGINE ? 0 : single.length),
-  });
-  problems.push(...judge('bdd', [first, rest], count));
-  const value = `${scenarios.length} scenario(s) in ${ONE_ENGINE}; ${scenarios.length - single.length} of them in ${listEngines(others)} too, and ${single.length} that open no browser in ${ONE_ENGINE} only`;
+  const results = [
+    ...(engines.includes(ONE_ENGINE)
+      ? [runPlaywright(io, `bdd-${ONE_ENGINE}`, projectArgs('bdd', [ONE_ENGINE]))]
+      : []),
+    ...(others.length > 0
+      ? [runPlaywright(io, 'bdd-other-engines', [...projectArgs('bdd', others), ...filter])]
+      : []),
+  ];
+  const count = (engine: string) => scenarios.length - (engine === ONE_ENGINE ? 0 : single.length);
+  problems.push(...judge('bdd', results, (engine) => ({ count: count(engine) }), engines));
   const metrics = {
     scenarios: scenarios.length,
-    engines: ENGINES.length,
+    engines: engines.length,
     chromiumOnly: single.length,
   };
+  if (selected) {
+    const ran = engines.map((engine) => `${count(engine)} scenario(s) in ${engine}`).join('; ');
+    const value = `${ran}, the part of G-BDD that ${BDD_ENGINES}=${engines.join(',')} selects`;
+    return { value, problems, metrics, selection: { engines } };
+  }
+  const value = `${scenarios.length} scenario(s) in ${ONE_ENGINE}; ${scenarios.length - single.length} of them in ${listEngines(others)} too, and ${single.length} that open no browser in ${ONE_ENGINE} only`;
   return { value, problems, metrics };
 }
 
-function nojs(io: PlaywrightIo): { value: string; problems: string[]; metrics: object } {
+function nojs(io: PlaywrightIo): Outcome {
   const routes = pageRoutes(join(io.root, 'dist')).map((route) => route.url);
   const problems = judge('e2e', [runPlaywright(io, 'nojs', [NOJS_SPEC, ...projectArgs('e2e')])], {
     titles: routes,
@@ -420,7 +475,7 @@ export function playwrightGate(command: string | undefined, io: PlaywrightIo): n
     io.write('usage: node gates/scripts/playwright-gate.ts <install|bdd|nojs>\n');
     return 2;
   }
-  let outcome: { value: string; problems: string[]; metrics: object };
+  let outcome: Outcome;
   try {
     outcome = GATES[command](io);
   } catch (err) {
@@ -430,11 +485,19 @@ export function playwrightGate(command: string | undefined, io: PlaywrightIo): n
       metrics: {},
     };
   }
-  const { value, problems, metrics } = outcome;
+  return report(command, outcome, io);
+}
+
+/** Prints a gate's verdict, writes its result, and returns its exit code: 0 pass, 1 fail. */
+function report(command: string, outcome: Outcome, io: PlaywrightIo): number {
+  const { value, problems, metrics, selection } = outcome;
   const lines = [`\n${command}: ${problems.length === 0 ? 'PASS' : 'FAIL'}. ${value}.`];
   io.write(`${[...lines, ...problems.map((p) => `  - ${p}`)].join('\n')}\n`);
   if (io.resultFile)
-    writeFileSync(io.resultFile, JSON.stringify({ value, metrics, problems }, null, 2));
+    writeFileSync(
+      io.resultFile,
+      JSON.stringify({ value, metrics, problems, ...(selection ? { selection } : {}) }, null, 2),
+    );
   return problems.length === 0 ? 0 : 1;
 }
 
