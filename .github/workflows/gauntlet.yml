@@ -10,8 +10,8 @@
 # G-A11Y each alone, G-VIS's, G-NOJS's and G-FIT's together, and every other patch in
 # selftest-rest, so a new patch lands there. G-SELF runs only on gate-change PRs and otherwise
 # reports itself skipped. The jobs whose gates open a browser run in the CI image, pinned by
-# digest (ADR-0086, ADR-0087): its system libraries and fonts are fixed, and none are downloaded.
-# The others run on the bare runner. Each job uploads its reports. The final job, `gauntlet`, is
+# digest in ci-image-pin.yml (ADR-0086, ADR-0087, ADR-0088): its system libraries and fonts are
+# fixed, and none are downloaded. The others run on the bare runner. Each job uploads its reports. The final job, `gauntlet`, is
 # the one required check: it merges the reports into `gauntlet-reports`, which the gate report
 # and the ratchet read, fails a gate that no job or two jobs ran, and fails unless every job
 # succeeded.
@@ -37,18 +37,21 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The CI image and its container options, named once, by digest, for this workflow and
+  # nightly.yml (ADR-0088).
+  image:
+    name: CI image
+    uses: ./.github/workflows/ci-image-pin.yml
+
   gates:
     name: gates (${{ matrix.group }})
+    needs: image
     runs-on: ubuntu-26.04
     timeout-minutes: 60
-    # A job without `in_image` gets an empty image, and so runs on the runner itself. The digest,
-    # never a tag, is the only place the image is named (ADR-0086 §3). --ipc=host gives Chromium
-    # the shared memory it needs inside a container. --user 1001 runs as the runner's user, as
-    # Playwright's own GitHub Actions example does: it owns the checkout, so git trusts it
-    # (ADR-0087 §2).
+    # A job without `in_image` gets an empty image, and so runs on the runner itself.
     container:
-      image: ${{ matrix.in_image && 'ghcr.io/raeinlee/rae.rs-ci@sha256:a88669978001c2bdb2aca1a142d5547bfa2ff961a9c26c470f42f051404cc8d0' || '' }}
-      options: --ipc=host --user 1001
+      image: ${{ matrix.in_image && needs.image.outputs.image || '' }}
+      options: ${{ needs.image.outputs.options }}
     strategy:
       # Every job finishes, so the report shows every gate even when one job fails.
       fail-fast: false

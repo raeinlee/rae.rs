@@ -427,6 +427,17 @@ describe('the command line', () => {
     expect(cli(['downloaded', 'reports'], s.root).status).toBe(1);
   });
 
+  it('merges another profile when its name follows the folders, as the nightly workflow does', () => {
+    const s = setup();
+    job(s.input, 'rest', [{ id: 'G-N', status: 'pass' }]);
+    const nightly = cli(['downloaded', 'reports', 'nightly'], s.root);
+    expect(nightly.status).toBe(0);
+    const summary = summaryOf(join(s.root, 'reports'));
+    expect(summary.profile).toBe('nightly');
+    expect(summary.gates.map((g: Entry) => g.id)).toEqual(['G-N']);
+    expect(cli(['downloaded', 'reports'], s.root).status).toBe(1);
+  });
+
   it('exits with 2 and the usage without two folders', () => {
     const s = setup();
     const { status, stderr } = cli(['downloaded'], s.root);

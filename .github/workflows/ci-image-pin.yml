@@ -1,0 +1,44 @@
+# The CI image the browser jobs run in, pinned by digest (ADR-0086 §3, ADR-0087, ADR-0088).
+# Owner-controlled.
+#
+# The only place the image is named. gauntlet.yml and nightly.yml call this workflow and read its
+# outputs, so both run in the same image with the same container options. A new image changes
+# nothing until a gate-change PR changes the digest here. The step fails unless the reference is a
+# digest: a tag can be pushed again, a digest names exactly one image.
+name: ci-image-pin
+
+on:
+  workflow_call:
+    outputs:
+      image:
+        description: The CI image, by digest
+        value: ${{ jobs.pin.outputs.image }}
+      options:
+        description: The container options the image jobs run with
+        value: ${{ jobs.pin.outputs.options }}
+
+permissions: {}
+
+jobs:
+  pin:
+    name: pin
+    runs-on: ubuntu-26.04
+    outputs:
+      image: ${{ steps.pin.outputs.image }}
+      options: ${{ steps.pin.outputs.options }}
+    steps:
+      # --ipc=host gives Chromium the shared memory it needs inside a container. --user 1001 runs
+      # as the runner's user, as Playwright's own GitHub Actions example does: it owns the
+      # checkout, so git trusts it (ADR-0087 §2).
+      - name: Name the image by digest
+        id: pin
+        env:
+          IMAGE: ghcr.io/raeinlee/rae.rs-ci@sha256:a88669978001c2bdb2aca1a142d5547bfa2ff961a9c26c470f42f051404cc8d0
+          OPTIONS: --ipc=host --user 1001
+        run: |
+          if ! [[ "$IMAGE" =~ ^ghcr\.io/raeinlee/rae\.rs-ci@sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::The CI image must be named by digest, not \"$IMAGE\"."
+            exit 1
+          fi
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          echo "options=$OPTIONS" >> "$GITHUB_OUTPUT"
