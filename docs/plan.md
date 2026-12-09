@@ -811,6 +811,7 @@ hold until S2.7 changes them.
 | S1.8 Performance, JS and privacy scenarios | `m1/s1.8-nfr-scenarios` | G-BDD, G-LH, G-JS | done (PR #53) |
 | S1.8b Font timing in the layout-shift scenarios | `m1/s1.8b-font-timing` | G-BDD, G-UNIT | done (PR #56) |
 | CI image for the browser gates (`gate-change`): A image, A.1 its env, A.2 its fonts, B gauntlet in it, nightly in it | `gate-change/ci-image`, `-env`, `-fonts`, `-pin`, `-nightly` | G-BDD, G-LH, G-A11Y, G-VIS, G-NOJS, G-FIT, G-SELF | A, A.1, A.2, B done (PR #57, #58, #60, #59); nightly in review (PR #61) |
+| G-BDD faster: the visitor reuses a scenario's page and context, then one job per engine (`gate-change`) | `perf/bdd-reuse-context`, `gate-change/bdd-per-engine` | G-BDD, G-SELF | reuse done (PR #63); per-engine in review (ADR-0089) |
 | S1.9 M1 QA run | `m1/s1.9-qa` | none | todo |
 
 Slices run in this order. S1.5 runs before S1.3a so that post pages get their baselines once,

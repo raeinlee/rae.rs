@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.11.1 |
-| Date | 2026-12-09 |
+| Version | 0.11.2 |
+| Date | 2026-12-10 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.11.2: Brought §6.1 in line with the CI layout of ADR-0089. CI runs G-BDD in one job per engine, and the `gauntlet` check merges their reports into one G-BDD result. `pnpm gauntlet` still runs every engine in one local run.
 - 0.11.1: R-NFR-03 says what S1.8 decided and enforces (ADR-0084, ADR-0085). The fonts a page's first screen uses are preloaded and usually arrive before the page is shown, and then nothing moves. A font that arrives later may make prose re-wrap by whole lines, but the header, the navigation and the column stay put and no line changes height. Sizes and spacing don't depend on which font is showing. R-NFR-01 says Lighthouse measures a normal load and leaves late fonts to R-NFR-03. No threshold changes.
 - 0.11.0: Protocol v1, frozen (D-25, ADR-0078). §4.4 states it normatively, with worked examples computed from a TEST seed (§4.4.11). It covers:
   - the JSON profile, JCS and strict parsing (§4.4.1);
@@ -1181,7 +1182,7 @@ Boundaries are of four types: **C** cryptographic, **O** enforced by the operati
 
 There are two sets of gates. The **engineering gauntlet** (the table below) runs on every PR in public CI, over mock content, sample sites and the fixture chain. The **publication gate** (the `publish` profile, below) runs locally in the Owner account, over the owner's real candidate, before anything is signed.
 
-All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate locally, in one run. CI runs the same gates in parallel jobs, with G-SELF's patches split across several of them, and one `gauntlet` check merges their reports (ADR-0059, ADR-0060, ADR-0061). `pnpm gauntlet:quick` runs every gate but G-LH, the browser gates and G-SELF (§6.7, ADR-0059, ADR-0060).
+All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate locally, in one run. CI runs the same gates in parallel jobs, with G-SELF's patches split across several of them and G-BDD's engines split one per job, and one `gauntlet` check merges their reports (ADR-0059, ADR-0060, ADR-0061, ADR-0089). `pnpm gauntlet:quick` runs every gate but G-LH, the browser gates and G-SELF (§6.7, ADR-0059, ADR-0060).
 
 | ID | Gate | Tool | Pass condition | Runs |
 |---|---|---|---|---|
