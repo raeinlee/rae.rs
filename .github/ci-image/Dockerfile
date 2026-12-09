@@ -10,6 +10,9 @@
 # Node is downloaded only to run `playwright install-deps`, checked against nodejs.org's
 # checksums, and deleted afterwards with the packages only it needed. CI sets Node up itself
 # (actions/setup-node).
+#
+# RS_RAE_CI_PLAYWRIGHT marks the image for the gates: gates/scripts/playwright-gate.ts installs no
+# system libraries when it is set, and fails when it differs from the Playwright in package.json.
 
 FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
@@ -37,3 +40,5 @@ RUN test -n "$NODE_VERSION" && test -n "$PLAYWRIGHT_VERSION" \
  && apt-mark auto curl xz-utils libatomic1 \
  && apt-get autoremove -y --purge \
  && rm -rf /var/lib/apt/lists/*
+
+ENV RS_RAE_CI_PLAYWRIGHT=${PLAYWRIGHT_VERSION}
