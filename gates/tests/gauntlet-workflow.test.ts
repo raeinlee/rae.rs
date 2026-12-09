@@ -1,12 +1,13 @@
-// The gauntlet workflow (ADR-0059, ADR-0060, ADR-0061): jobs side by side run every pr gate
-// exactly once, but G-SELF, whose patches five jobs share; and one final job, named `gauntlet`,
-// is the required check.
+// The gauntlet workflow (ADR-0059, ADR-0060, ADR-0061, ADR-0089): jobs side by side run every pr
+// gate exactly once, but G-SELF, whose patches five jobs share, and G-BDD, whose engines three jobs
+// share; and one final job, named `gauntlet`, is the required check.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { loadManifests } from '../run.mjs';
+import { BDD_ENGINES, ENGINES, readEngines } from '../scripts/playwright-gate.ts';
 import { parsePatchName, readSelection, selectPatches } from '../scripts/selftest.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
@@ -24,6 +25,8 @@ interface Step {
 interface Group {
   group: string;
   select: string;
+  in_image?: boolean;
+  bdd_engines?: string;
   selftest_only?: string;
   selftest_except?: string;
 }
@@ -61,6 +64,8 @@ const SELFTEST_JOBS = [
   'selftest-rest',
 ];
 const isSelftest = (g: Group) => SELFTEST_JOBS.includes(g.group);
+const BDD_JOBS = ['bdd-chromium', 'bdd-firefox', 'bdd-webkit'];
+const isBdd = (g: Group) => BDD_JOBS.includes(g.group);
 /** The patches a selftest job proves, as G-SELF reads them from the job's environment. */
 function selectionOf(g: Group) {
   const read = readSelection({
@@ -76,23 +81,46 @@ describe('the gauntlet workflow', () => {
     expect(workflow.name).toBe('gauntlet');
   });
 
-  it('runs G-LH and G-BDD each alone, the page checks together, everything else in a fourth job, and G-SELF in five', () => {
+  it('runs G-LH alone, G-BDD in one job per engine, the page checks together, everything else in a further job, and G-SELF in five', () => {
     const byGroup = Object.fromEntries(groups.map((g) => [g.group, gatesOf(g.select).sort()]));
     expect(byGroup.lighthouse).toEqual(['G-LH']);
-    expect(byGroup.bdd).toEqual(['G-BDD']);
+    for (const name of BDD_JOBS) expect(byGroup[name]).toEqual(['G-BDD']);
     expect(byGroup.pages).toEqual(['G-A11Y', 'G-FIT', 'G-NOJS', 'G-VIS']);
     for (const name of SELFTEST_JOBS) expect(byGroup[name]).toEqual(['G-SELF']);
     expect(Object.keys(byGroup).sort()).toEqual(
-      ['bdd', 'lighthouse', 'pages', 'rest', ...SELFTEST_JOBS].sort(),
+      [...BDD_JOBS, 'lighthouse', 'pages', 'rest', ...SELFTEST_JOBS].sort(),
     );
   });
 
-  it('runs every pr gate but G-SELF in exactly one job, and G-SELF only in the selftest jobs', () => {
-    const others = groups.filter((g) => !SELFTEST_JOBS.includes(g.group));
+  it('runs every pr gate but G-SELF and G-BDD in exactly one job, and each of those only in its own jobs', () => {
+    const others = groups.filter((g) => !isSelftest(g) && !isBdd(g));
     const all = others.flatMap((g) => gatesOf(g.select));
-    expect([...all].sort()).toEqual(prGates.filter((id) => id !== 'G-SELF').sort());
-    expect(prGates).toContain('G-SELF');
+    expect([...all].sort()).toEqual(
+      prGates.filter((id) => id !== 'G-SELF' && id !== 'G-BDD').sort(),
+    );
+    expect(prGates).toEqual(expect.arrayContaining(['G-SELF', 'G-BDD']));
     for (const g of groups) expect(g.select.startsWith('--only G-SELF')).toBe(isSelftest(g));
+    for (const g of groups) expect(g.select === '--only G-BDD').toBe(isBdd(g));
+  });
+
+  it('splits G-BDD by engine: each engine in exactly one job, in the CI image, and no other job selects engines', () => {
+    const chosen = groups.filter(isBdd).map((g) => {
+      const read = readEngines({ [BDD_ENGINES]: g.bdd_engines ?? '' });
+      expect(read).toMatchObject({ selected: true, problem: null });
+      expect(g.in_image, g.group).toBe(true);
+      return [g.group, read.engines];
+    });
+    expect(Object.fromEntries(chosen)).toEqual({
+      'bdd-chromium': ['chromium'],
+      'bdd-firefox': ['firefox'],
+      'bdd-webkit': ['webkit'],
+    });
+    expect(chosen.flatMap(([, engines]) => engines).sort()).toEqual([...ENGINES].sort());
+    for (const g of groups.filter((x) => !isBdd(x))) expect(g.bdd_engines, g.group).toBeUndefined();
+    const env = (workflow.jobs.gates as Job).steps.find(
+      (s) => s.name === "Run this job's gates",
+    )?.env;
+    expect(env).toMatchObject({ [BDD_ENGINES]: expr('matrix.bdd_engines') });
   });
 
   it('splits G-SELF by its patches: G-BDD, G-LH and G-A11Y alone, G-VIS with G-NOJS and G-FIT, and a catch-all', () => {
