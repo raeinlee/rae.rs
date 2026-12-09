@@ -151,6 +151,7 @@ jobs:
       # The runner is called directly, not through a package.json script, because
       # package.json is not owner-controlled (ADR-0002).
       - name: Run this job's gates
+        id: gates
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ github.token }}
@@ -158,8 +159,10 @@ jobs:
           SELFTEST_EXCEPT: ${{ matrix.selftest_except }}
         run: node gates/run.mjs ${{ matrix.select }}
 
+      # Only after the gates ran: a job that failed before them, at `pnpm install` say, would
+      # save an empty cache under this exact key, and later runs would restore it (ADR-0088 §3).
       - name: Save tool downloads
-        if: always() && steps.tools.outputs.cache-hit != 'true'
+        if: always() && (steps.gates.outcome == 'success' || steps.gates.outcome == 'failure') && steps.tools.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/tools

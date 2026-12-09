@@ -16,7 +16,7 @@ interface Job {
   uses?: string;
   needs?: string | string[];
   container?: { image?: string; options?: string };
-  steps?: { id?: string; env?: Record<string, string>; run?: string }[];
+  steps?: { id?: string; name?: string; if?: string; env?: Record<string, string>; run?: string }[];
 }
 const jobsOf = (file: string) => (parse(read(file)) as { jobs: Record<string, Job> }).jobs;
 
@@ -47,4 +47,19 @@ describe('the CI image pin', () => {
       options: expr('needs.image.outputs.options'),
     });
   });
+});
+
+describe('the tool cache', () => {
+  it.each(['gauntlet.yml', 'nightly.yml'])(
+    '%s saves it only when the gates ran, so a job that failed before them saves no empty cache',
+    (file) => {
+      const steps = jobsOf(file).gates?.steps ?? [];
+      const run = steps.find((s) => s.run === `node gates/run.mjs ${expr('matrix.select')}`);
+      expect(run?.id).toBe('gates');
+      const save = steps.find((s) => s.name === 'Save tool downloads');
+      expect(save?.if).toBe(
+        "always() && (steps.gates.outcome == 'success' || steps.gates.outcome == 'failure') && steps.tools.outputs.cache-hit != 'true'",
+      );
+    },
+  );
 });
