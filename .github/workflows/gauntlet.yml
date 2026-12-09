@@ -8,9 +8,11 @@
 # Playwright's port take turns only within one runner; every other gate of the pr profile, so a new
 # gate lands there; and G-SELF in five jobs, which share its patches: those for G-BDD, G-LH and
 # G-A11Y each alone, G-VIS's, G-NOJS's and G-FIT's together, and every other patch in
-# selftest-rest, so a new patch lands there. G-SELF runs only on gate-change PRs and otherwise reports itself skipped. Each
-# job uploads its reports. The final job, `gauntlet`,
-# is the one required check: it merges the reports into `gauntlet-reports`, which the gate report
+# selftest-rest, so a new patch lands there. G-SELF runs only on gate-change PRs and otherwise
+# reports itself skipped. The jobs whose gates open a browser run in the CI image, pinned by
+# digest (ADR-0086, ADR-0087): its system libraries and fonts are fixed, and none are downloaded.
+# The others run on the bare runner. Each job uploads its reports. The final job, `gauntlet`, is
+# the one required check: it merges the reports into `gauntlet-reports`, which the gate report
 # and the ratchet read, fails a gate that no job or two jobs ran, and fails unless every job
 # succeeded.
 name: gauntlet
@@ -39,31 +41,46 @@ jobs:
     name: gates (${{ matrix.group }})
     runs-on: ubuntu-26.04
     timeout-minutes: 60
+    # A job without `in_image` gets an empty image, and so runs on the runner itself. The digest,
+    # never a tag, is the only place the image is named (ADR-0086 §3). --ipc=host gives Chromium
+    # the shared memory it needs inside a container. --user 1001 runs as the runner's user, as
+    # Playwright's own GitHub Actions example does: it owns the checkout, so git trusts it
+    # (ADR-0087 §2).
+    container:
+      image: ${{ matrix.in_image && 'ghcr.io/raeinlee/rae.rs-ci@sha256:a88669978001c2bdb2aca1a142d5547bfa2ff961a9c26c470f42f051404cc8d0' || '' }}
+      options: --ipc=host --user 1001
     strategy:
       # Every job finishes, so the report shows every gate even when one job fails.
       fail-fast: false
       matrix:
         include:
           - group: lighthouse
+            in_image: true
             select: --only G-LH
           - group: bdd
+            in_image: true
             select: --only G-BDD
           - group: pages
+            in_image: true
             select: --only G-A11Y,G-VIS,G-NOJS,G-FIT
           - group: rest
             select: --except G-LH,G-BDD,G-A11Y,G-VIS,G-NOJS,G-FIT,G-SELF
           # G-SELF's patches, split by the gates they test (SELFTEST_ONLY / SELFTEST_EXCEPT).
           # The merge makes their five reports one G-SELF result.
           - group: selftest-bdd
+            in_image: true
             select: --only G-SELF
             selftest_only: G-BDD
           - group: selftest-lh
+            in_image: true
             select: --only G-SELF
             selftest_only: G-LH
           - group: selftest-a11y
+            in_image: true
             select: --only G-SELF
             selftest_only: G-A11Y
           - group: selftest-pages
+            in_image: true
             select: --only G-SELF
             selftest_only: G-VIS,G-NOJS,G-FIT
           - group: selftest-rest
