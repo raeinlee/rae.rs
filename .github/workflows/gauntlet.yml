@@ -3,18 +3,19 @@
 # gates/gauntlet/, and install their own tools from their gate commands, so this file never
 # needs to change for them.
 #
-# The gates run in jobs side by side (ADR-0059, ADR-0060, ADR-0061): G-LH alone, because it
-# measures time; G-BDD alone, and the other browser gates together, since gates that share
-# Playwright's port take turns only within one runner; every other gate of the pr profile, so a new
-# gate lands there; and G-SELF in five jobs, which share its patches: those for G-BDD, G-LH and
-# G-A11Y each alone, G-VIS's, G-NOJS's and G-FIT's together, and every other patch in
-# selftest-rest, so a new patch lands there. G-SELF runs only on gate-change PRs and otherwise
+# The gates run in jobs side by side (ADR-0059, ADR-0060, ADR-0061, ADR-0089): G-LH alone, because
+# it measures time; G-BDD in three jobs, one per engine (BDD_ENGINES), and the other browser gates
+# together, since gates that share Playwright's port take turns only within one runner; every other
+# gate of the pr profile, so a new gate lands there; and G-SELF in five jobs, which share its
+# patches: those for G-BDD, G-LH and G-A11Y each alone, G-VIS's, G-NOJS's and G-FIT's together, and
+# every other patch in selftest-rest, so a new patch lands there. G-SELF runs only on gate-change PRs and otherwise
 # reports itself skipped. The jobs whose gates open a browser run in the CI image, pinned by
 # digest in ci-image-pin.yml (ADR-0086, ADR-0087, ADR-0088): its system libraries and fonts are
 # fixed, and none are downloaded. The others run on the bare runner. Each job uploads its reports. The final job, `gauntlet`, is
 # the one required check: it merges the reports into `gauntlet-reports`, which the gate report
 # and the ratchet read, fails a gate that no job or two jobs ran, and fails unless every job
-# succeeded.
+# succeeded. The merge also makes G-BDD's three reports one G-BDD result, and fails it unless each
+# engine ran in exactly one job.
 name: gauntlet
 
 on:
@@ -60,9 +61,20 @@ jobs:
           - group: lighthouse
             in_image: true
             select: --only G-LH
-          - group: bdd
+          # G-BDD, one job per engine (BDD_ENGINES). The merge makes their three reports one
+          # G-BDD result, and fails it unless each engine ran in exactly one job (ADR-0089).
+          - group: bdd-chromium
             in_image: true
             select: --only G-BDD
+            bdd_engines: chromium
+          - group: bdd-firefox
+            in_image: true
+            select: --only G-BDD
+            bdd_engines: firefox
+          - group: bdd-webkit
+            in_image: true
+            select: --only G-BDD
+            bdd_engines: webkit
           - group: pages
             in_image: true
             select: --only G-A11Y,G-VIS,G-NOJS,G-FIT
@@ -157,6 +169,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           SELFTEST_ONLY: ${{ matrix.selftest_only }}
           SELFTEST_EXCEPT: ${{ matrix.selftest_except }}
+          BDD_ENGINES: ${{ matrix.bdd_engines }}
         run: node gates/run.mjs ${{ matrix.select }}
 
       # Only after the gates ran: a job that failed before them, at `pnpm install` say, would
