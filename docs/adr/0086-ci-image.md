@@ -48,6 +48,16 @@ out.
   Node is downloaded only to run that command. It is checked against nodejs.org's
   `SHASUMS256.txt` and deleted afterwards. apt then removes the packages only that step needed
   (curl, xz-utils, and libatomic1 unless a browser library needs it).
+- **The runner's fallback fonts:** `fonts-dejavu-core`, `fonts-dejavu-extra`,
+  `fonts-dejavu-mono` and `fonts-lato` (added in part A.2, `gate-change/ci-image-fonts`). The
+  runner image ships them, so the baselines were made with them. Part B's first trial, in an image
+  without them, showed why they matter. A diagnostic run (48285635633) compared the runner, after
+  `install-deps`, with the image. Every font package they share had the same version. But only the
+  runner had DejaVu and Lato, and on the runner DejaVu is fontconfig's answer for `sans-serif`,
+  `serif`, `monospace`, `system-ui`, Hebrew, Arabic and math symbols. In the image every one of
+  those fell to WenQuanYi Zen Hei. G-VIS then differed on 37 of 204 screenshots (0.10% to 0.97%),
+  all on pages with Hebrew, Arabic, math or CJK text or lists of them. G-BDD's late-font
+  scenarios saw the header move 24 px in Firefox.
 
 The image also sets one environment variable, `RS_RAE_CI_PLAYWRIGHT`, to the same Playwright
 version. Labels can't be read from inside a container, but environment variables can, so this is

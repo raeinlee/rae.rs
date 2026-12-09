@@ -11,6 +11,11 @@
 # checksums, and deleted afterwards with the packages only it needed. CI sets Node up itself
 # (actions/setup-node).
 #
+# The runner image also has DejaVu and Lato. They are the system's default fallback fonts there
+# (sans-serif, serif, monospace, Hebrew, Arabic, math), so G-VIS's baselines and G-BDD's font
+# checks were made with them. Without them every fallback is WenQuanYi Zen Hei, which changed 37
+# screenshots and moved the header in Firefox (ADR-0086 §4). So the image installs them too.
+#
 # RS_RAE_CI_PLAYWRIGHT marks the image for the gates: gates/scripts/playwright-gate.ts installs no
 # system libraries when it is set, and fails when it differs from the Playwright in package.json.
 
@@ -36,6 +41,8 @@ RUN test -n "$NODE_VERSION" && test -n "$PLAYWRIGHT_VERSION" \
  && tar -xJf "${node}.tar.xz" \
  && PATH="/tmp/${node}/bin:$PATH" npm exec --yes --package="@playwright/test@${PLAYWRIGHT_VERSION}" \
       -- playwright install-deps chromium firefox webkit \
+ && apt-get install -y --no-install-recommends \
+      fonts-dejavu-core fonts-dejavu-extra fonts-dejavu-mono fonts-lato \
  && rm -rf /tmp/* /root/.npm \
  && apt-mark auto curl xz-utils libatomic1 \
  && apt-get autoremove -y --purge \
