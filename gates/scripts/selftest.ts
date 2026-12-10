@@ -23,8 +23,17 @@
 // covers exactly the gates the chosen patches name. Only a run without SELFTEST_ONLY checks the
 // patch list itself (every gate has a patch, every name is valid), so the catch-all does it once.
 // The result records the selection, which the merge of CI's reports checks (merge-reports.ts).
-// Without either variable G-SELF runs every patch, as nightly and `pnpm gauntlet:selftest` do. The
-// inner runs never see BDD_ENGINES, so a G-BDD patch is judged in every engine (ADR-0089).
+// Without either variable G-SELF runs every patch, as nightly and `pnpm gauntlet:selftest` do.
+//
+// CI also splits G-BDD's patches by engine (ADR-0091): with SELFTEST_ONLY=G-BDD and
+// SELFTEST_ENGINES=<engine,...>, G-SELF sets BDD_ENGINES to those engines on its control run and
+// patch runs, so each engine must catch the patch on its own. SELFTEST_ENGINES beside any other
+// selection, or naming an unknown engine or one twice, is refused before anything runs. The inner
+// runs never see a BDD_ENGINES set outside (ADR-0089): without SELFTEST_ENGINES, a G-BDD patch is
+// judged in every engine. The result records the engines with the selection.
+//
+// The patch runs, never the control run, get SELFTEST_STOP_AT_FIRST_FAILURE=1: a gate that reads
+// it (G-BDD, ADR-0091) stops at its first failure, which can make it fail sooner but never pass.
 //
 // G-SELF runs on the nightly profile and on PRs labelled gate-change (OD-8, whitepaper §6.1). Every
 // other run reports it skipped: local runs, which have no PR, and PRs without the label, even ones
@@ -50,6 +59,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadManifests } from '../run.mjs';
 import { addToResult, type GateIo, git } from './labels.ts';
+import { BDD_ENGINES, ENGINES, STOP_AT_FIRST_FAILURE } from './playwright-gate.ts';
 import { readPullRequest } from './snapshots.ts';
 
 export const SELFTEST_DIR = 'gates/selftest';
@@ -70,9 +80,14 @@ const HIDDEN_ENV = [
   'GATE_RESULT',
   'SELFTEST_ONLY',
   'SELFTEST_EXCEPT',
-  // A patch's G-BDD runs judge every engine, even in a job that runs G-BDD for one (ADR-0089).
-  'BDD_ENGINES',
+  'SELFTEST_ENGINES',
+  // Only G-SELF sets these on its inner runs: BDD_ENGINES from SELFTEST_ENGINES (ADR-0089,
+  // ADR-0091), and the stop on its patch runs alone.
+  BDD_ENGINES,
+  STOP_AT_FIRST_FAILURE,
 ];
+/** The gate whose patches SELFTEST_ENGINES splits by engine (ADR-0091). */
+export const ENGINE_GATE = 'G-BDD';
 
 export interface Patch {
   file: string;
@@ -124,8 +139,11 @@ function patchIssue(patch: Patch, known: Set<string>): string | null {
   return `${patch.file} names ${unknown}, which has no manifest in ${MANIFESTS_DIR}/.`;
 }
 
-/** Which patches a run proves: those naming a gate in `only`, or those naming none in `except`. */
-export type Selection = { only: string[] } | { except: string[] };
+/**
+ * Which patches a run proves: those naming a gate in `only`, or those naming none in `except`.
+ * `engines`, only beside `only: ['G-BDD']`, are the engines G-BDD is judged in (ADR-0091).
+ */
+export type Selection = { only: string[]; engines?: string[] } | { except: string[] };
 
 const idList = (value: string | undefined): string[] =>
   (value ?? '')
@@ -140,14 +158,29 @@ export function readSelection(env: NodeJS.ProcessEnv): {
 } {
   const only = idList(env.SELFTEST_ONLY);
   const except = idList(env.SELFTEST_EXCEPT);
+  const engines = idList(env.SELFTEST_ENGINES);
+  const refused = (problem: string) => ({ selection: null, problem });
   if (only.length > 0 && except.length > 0)
-    return {
-      selection: null,
-      problem: 'SELFTEST_ONLY and SELFTEST_EXCEPT cannot be used together.',
-    };
+    return refused('SELFTEST_ONLY and SELFTEST_EXCEPT cannot be used together.');
+  if (engines.length > 0) {
+    const problem = engineProblem(only, engines);
+    if (problem !== null) return refused(problem);
+    return { selection: { only, engines: ENGINES.filter((e) => engines.includes(e)) }, problem };
+  }
   if (only.length > 0) return { selection: { only }, problem: null };
   if (except.length > 0) return { selection: { except }, problem: null };
   return { selection: null, problem: null };
+}
+
+/** What is wrong with SELFTEST_ENGINES: a selection other than G-BDD's, or a bad engine. */
+function engineProblem(only: string[], engines: string[]): string | null {
+  if (only.length !== 1 || only[0] !== ENGINE_GATE)
+    return `SELFTEST_ENGINES needs SELFTEST_ONLY=${ENGINE_GATE}: it splits only ${ENGINE_GATE}'s patches by engine (ADR-0091).`;
+  const unknown = engines.find((e) => !(ENGINES as readonly string[]).includes(e));
+  if (unknown !== undefined)
+    return `SELFTEST_ENGINES names "${unknown}", which is not one of ${ENGINES.join(', ')}.`;
+  const twice = engines.find((e, i) => engines.indexOf(e) !== i);
+  return twice === undefined ? null : `SELFTEST_ENGINES names "${twice}" twice.`;
 }
 
 /** The patches a selection keeps. Together, `only` jobs and their `except` catch-all keep each once. */
@@ -160,10 +193,14 @@ export function selectPatches(patches: Patch[], selection: Selection | null): Pa
 
 /** How a selection reads in the log and in problems. */
 function selectionLabel(selection: Selection): string {
-  return 'only' in selection
-    ? `SELFTEST_ONLY=${selection.only.join(',')}`
-    : `SELFTEST_EXCEPT=${selection.except.join(',')}`;
+  if (!('only' in selection)) return `SELFTEST_EXCEPT=${selection.except.join(',')}`;
+  const engines = selection.engines ? `, SELFTEST_ENGINES=${selection.engines.join(',')}` : '';
+  return `SELFTEST_ONLY=${selection.only.join(',')}${engines}`;
 }
+
+/** The engines a selection judges G-BDD in, or null for every engine. */
+const enginesOf = (selection: Selection | null): string[] | null =>
+  selection !== null && 'only' in selection ? (selection.engines ?? null) : null;
 
 /** What is wrong with a selection: a gate with no manifest, or `only` keeping no patch. */
 function selectionProblems(
@@ -241,10 +278,11 @@ function platformBlock(gate: Manifest | undefined, platform: string): string | n
   return `${gate.id} runs on ${gate.platforms.join(', ')} only; this is ${platform}.`;
 }
 
-/** The environment for an inner run. */
-function innerEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+/** The environment for an inner run: G-BDD judged in `engines`, or in every engine for null. */
+function innerEnv(env: NodeJS.ProcessEnv, engines: string[] | null): NodeJS.ProcessEnv {
   const copy = { ...env };
   for (const name of HIDDEN_ENV) delete copy[name];
+  if (engines !== null) copy[BDD_ENGINES] = engines.join(',');
   return copy;
 }
 
@@ -316,16 +354,29 @@ function commitPatch(dir: string, patch: Patch): void {
 interface Context {
   io: SelftestIo;
   manifests: Map<string, Manifest>;
+  /** The control run's environment. */
   env: NodeJS.ProcessEnv;
+  /** Where the inner runs judge G-BDD, for the logs: "in every engine", or the engines. */
+  engines: string;
   ci: boolean;
   logDir: string;
 }
+
+/** A patch run's environment: the control run's, stopping at the first failure (ADR-0091). */
+const patchEnv = (ctx: Context): NodeJS.ProcessEnv => ({
+  ...ctx.env,
+  [STOP_AT_FIRST_FAILURE]: '1',
+});
+
+/** The first line of an inner run's log, saying where G-BDD is judged when the run has it. */
+const logHeader = (ctx: Context, what: string, gates: string[]) =>
+  `G-SELF: ${what}${gates.includes(ENGINE_GATE) ? `; ${ENGINE_GATE} ${ctx.engines}` : ''}\n`;
 
 /** Proves one patch in its own worktree. */
 function provePatch(ctx: Context, patch: Patch): Outcome {
   const { io } = ctx;
   const log = join(ctx.logDir, patch.file.replace(/\.patch$/, '.log'));
-  writeFileSync(log, `G-SELF: ${patch.file}\n`);
+  writeFileSync(log, logHeader(ctx, patch.file, patch.gates));
   const dir = openWorktree(io.root);
   try {
     const error = applyPatch(dir, join(io.root, SELFTEST_DIR, patch.file));
@@ -339,7 +390,7 @@ function provePatch(ctx: Context, patch: Patch): Outcome {
     const staged = gitOut(dir, ['diff', '--cached', '--name-only']);
     io.install(dir, staged.split('\n').includes('package.json'));
     commitPatch(dir, patch);
-    return judgePatch(patch, runGates(dir, patch.gates, ctx.env, log));
+    return judgePatch(patch, runGates(dir, patch.gates, patchEnv(ctx), log));
   } catch (err) {
     const detail = `Preparing it failed: ${err instanceof Error ? err.message : String(err)}`;
     return { file: patch.file, status: 'broken', detail, gates: [] };
@@ -352,7 +403,7 @@ function provePatch(ctx: Context, patch: Patch): Outcome {
 function controlRun(ctx: Context, gates: string[]): Set<string> {
   if (gates.length === 0) return new Set();
   const log = join(ctx.logDir, 'control.log');
-  writeFileSync(log, 'G-SELF: control run, no patch applied\n');
+  writeFileSync(log, logHeader(ctx, 'control run, no patch applied', gates));
   const dir = openWorktree(ctx.io.root);
   try {
     ctx.io.install(dir, false);
@@ -451,10 +502,15 @@ function proveSelected(io: SelftestIo, selection: Selection | null, recorded: ob
   if (chosen.length > 0) return refuse(io, chosen, recorded);
   // The patch-list checks belong to the run that sees every patch no other job takes.
   const listProblems = selection !== null && 'only' in selection ? [] : plan.problems;
+  const engines = enginesOf(selection);
   const ctx: Context = {
     io,
     manifests: new Map(manifests.map((m) => [m.id, m])),
-    env: innerEnv(io.env),
+    env: innerEnv(io.env, engines),
+    engines:
+      engines === null
+        ? 'in every engine'
+        : `in ${engines.join(', ')} only (${BDD_ENGINES}=${engines.join(',')})`,
     ci: io.env.GITHUB_ACTIONS === 'true',
     logDir: startRun(io, patches.length, selection),
   };
