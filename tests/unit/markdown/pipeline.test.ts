@@ -3,8 +3,10 @@
 // stylesheet or a font, so pages stay within the two font families of R-NFR-03 and ship no JS.
 // Code has a few colours of its own, each readable on the page in both themes (R-NFR-04, R-NFR-10).
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { markdownConfigDefaults } from '@astrojs/markdown-remark';
 import { describe, expect, it } from 'vitest';
 import { limit, readThresholds } from '../../../gates/scripts/thresholds.ts';
@@ -16,19 +18,23 @@ import {
   readCodeColours,
   readCodePalette,
 } from '../../../src/lib/markdown/code-colours.ts';
+import { mathDigitLines, shownPath } from '../../../src/lib/markdown/math-digits.ts';
 import { markdown } from '../../../src/lib/markdown/pipeline.ts';
 
 const MOCK_POSTS = 'src/content/_mock/posts';
 const CODE_CSS = 'src/styles/code.css';
 const TOKENS_CSS = 'src/styles/tokens.css';
 
-const render = async (source: string) => {
+const render = async (source: string, fileURL?: URL) => {
   const renderer = await markdown.processor.createRenderer({
     ...markdownConfigDefaults,
     shikiConfig: markdown.shikiConfig,
   });
-  return (await renderer.render(source)).code;
+  return (await renderer.render(source, fileURL ? { fileURL } : {})).code;
 };
+
+/** QA F2's text (docs/qa/M1.md, B1): two prices that remark-math reads as one formula. */
+const TWO_PRICES = 'It costs $5 and then $10 at the fictional harbour.';
 
 /** Nothing a page would load besides itself: scripts, stylesheets, fonts or KaTeX's HTML layer. */
 const expectNothingLoaded = (html: string) => {
@@ -63,6 +69,73 @@ describe('math', () => {
       expect(html, post).not.toContain('katex-error');
       // No inline style anywhere: G-HTML's no-inline-style (ADR-0049).
       expect(html, post).not.toMatch(/\sstyle=/);
+    }
+  });
+});
+
+describe('inline math followed directly by a digit (R-CNT-07)', () => {
+  it("stops with QA F2's text, naming the line", async () => {
+    const error = await render(TWO_PRICES).catch((e: unknown) => e);
+    expect(String(error)).toContain('(text):1: inline math followed by a digit');
+    expect(String(error)).toContain('two prices read as\none formula (R-CNT-07)');
+    expect(String(error)).toContain('Write a literal dollar sign as \\$:');
+  });
+
+  it('names the line of the text, and every line that has one', async () => {
+    const source = ['A first paragraph.', '', TWO_PRICES, '', 'Then $x$2 and $y$.'].join('\n');
+    const error = await render(source).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Error);
+    const lines = (error as Error).message.split('\n').filter((line) => /:\d+:/.test(line));
+    expect(lines.map((line) => /:(\d+):/.exec(line)?.[1])).toEqual(['3', '5']);
+  });
+
+  it("names the file, and the file's line when its frontmatter comes first", async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'math-digit-'));
+    try {
+      const file = join(dir, 'two-prices.md');
+      const body = ['A first paragraph.', '', TWO_PRICES].join('\n');
+      writeFileSync(file, `---\ntitle: "T"\ndate: 2026-01-01\n---\n\n${body}\n`);
+      // Astro renders the body without its frontmatter, trimmed (content-entry-type.js).
+      // Outside the build's folder, so named by its full path.
+      await expect(render(body, pathToFileURL(file))).rejects.toThrow(`${file}:8:`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('skips maths whose place in the text is unknown', () => {
+    const at = (offset?: number) => ({ start: { line: 4 }, end: { line: 4, offset } });
+    const tree = {
+      type: 'root',
+      children: [
+        { type: 'inlineMath' },
+        { type: 'inlineMath', position: at() },
+        { type: 'inlineMath', position: at(1) },
+        { type: 'text', position: { start: { line: 9 }, end: { line: 9, offset: 1 } } },
+      ],
+    };
+    expect(mathDigitLines(tree, '11')).toEqual([4]);
+  });
+
+  it('names the line of the text when the file named is not there', async () => {
+    const missing = pathToFileURL(join(tmpdir(), 'no-such-folder', 'gone.md'));
+    await expect(render(`First.\n\n${TWO_PRICES}`, missing)).rejects.toThrow('gone.md:3:');
+  });
+
+  it("names a file inside the build's folder by its path from there", () => {
+    expect(shownPath(join(process.cwd(), 'posts', 'a.md'))).toBe(join('posts', 'a.md'));
+    expect(shownPath('/elsewhere/posts/a.md')).toBe('/elsewhere/posts/a.md');
+  });
+
+  it('accepts escaped dollars, and maths followed by a space, punctuation or nothing', async () => {
+    for (const source of [
+      'It costs \\$5 and then \\$10.',
+      'Energy $E = mc^2$ 2 times.',
+      'Energy $E = mc^2$.',
+      'Energy $E = mc^2$',
+      '$$\n1 + 1\n$$\n2',
+    ]) {
+      await expect(render(source), source).resolves.toMatch(/\S/);
     }
   });
 });
