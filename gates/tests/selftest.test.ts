@@ -116,6 +116,48 @@ describe('readSelection', () => {
   });
 });
 
+describe('readSelection with SELFTEST_ENGINES (ADR-0091)', () => {
+  const NEEDS =
+    "SELFTEST_ENGINES needs SELFTEST_ONLY=G-BDD: it splits only G-BDD's patches by engine (ADR-0091).";
+
+  it('reads the engines a G-BDD-only run proves G-BDD in, in the order of ENGINES', () => {
+    expect(readSelection({ SELFTEST_ONLY: 'G-BDD', SELFTEST_ENGINES: 'webkit, firefox' })).toEqual({
+      selection: { only: ['G-BDD'], engines: ['firefox', 'webkit'] },
+      problem: null,
+    });
+  });
+
+  it('selects no engine when it is unset or empty, so G-BDD is proved in every engine', () => {
+    for (const engines of [undefined, '', ' '])
+      expect(readSelection({ SELFTEST_ONLY: 'G-BDD', SELFTEST_ENGINES: engines })).toEqual({
+        selection: { only: ['G-BDD'] },
+        problem: null,
+      });
+  });
+
+  it('refuses an engine that is not one of the three, or one named twice', () => {
+    expect(readSelection({ SELFTEST_ONLY: 'G-BDD', SELFTEST_ENGINES: 'chromium,edge' })).toEqual({
+      selection: null,
+      problem: 'SELFTEST_ENGINES names "edge", which is not one of chromium, firefox, webkit.',
+    });
+    expect(
+      readSelection({ SELFTEST_ONLY: 'G-BDD', SELFTEST_ENGINES: 'firefox,firefox' }).problem,
+    ).toBe('SELFTEST_ENGINES names "firefox" twice.');
+  });
+
+  it.each([
+    [{}],
+    [{ SELFTEST_ONLY: 'G-LH' }],
+    [{ SELFTEST_ONLY: 'G-BDD,G-LH' }],
+    [{ SELFTEST_EXCEPT: 'G-BDD' }],
+  ])('refuses it beside %j, which does not select exactly G-BDD', (env) => {
+    expect(readSelection({ ...env, SELFTEST_ENGINES: 'firefox' })).toEqual({
+      selection: null,
+      problem: NEEDS,
+    });
+  });
+});
+
 describe('selectPatches', () => {
   const patches = ['G-A--a.patch', 'G-B--b.patch', 'G-A+G-C--ac.patch', 'G-D--d.patch'].map(
     (f) => parsePatchName(f) ?? { file: f, gates: [], what: '' },
@@ -207,6 +249,10 @@ const only = process.argv[process.argv.indexOf('--only') + 1].split(',');
 const profile = process.argv[process.argv.indexOf('--profile') + 1];
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 mkdirSync('reports/gates', { recursive: true });
+console.log('inner run saw ' + JSON.stringify({
+  engines: process.env.BDD_ENGINES ?? null,
+  stop: process.env.SELFTEST_STOP_AT_FIRST_FAILURE ?? null,
+}));
 for (const id of only) {
   const reason = JSON.stringify({
     message: git('log', '-1', '--format=%B'),
@@ -215,6 +261,7 @@ for (const id of only) {
     summary: process.env.GITHUB_STEP_SUMMARY ?? null,
     ci: process.env.GITHUB_ACTIONS ?? null,
     engines: process.env.BDD_ENGINES ?? null,
+    stop: process.env.SELFTEST_STOP_AT_FIRST_FAILURE ?? null,
     profile,
   });
   if (existsSync('no-report-' + id)) continue;
@@ -644,6 +691,85 @@ describe('selftestGate', () => {
       );
       const { code } = await run(root, { env: { SELFTEST_ONLY: 'G-A' } });
       expect(code).toBe(0);
+    });
+  });
+
+  describe('with SELFTEST_ENGINES (ADR-0091)', () => {
+    const bddRepo = () =>
+      repo({
+        'gates/gauntlet/G-BDD.json': manifest('G-BDD'),
+        'gates/gauntlet/G-A.json': manifest('G-A'),
+        'gates/selftest/G-BDD--adds-bad-bdd.patch': addsBadFile('G-BDD'),
+        'gates/selftest/G-A--adds-bad-a.patch': addsBadFile('G-A'),
+      });
+    const seen = (root: string, log: string) =>
+      readFileSync(join(root, 'reports/selftest', log), 'utf8')
+        .split('\n')
+        .filter((line) => line.startsWith('inner run saw '))
+        .map((line) => JSON.parse(line.slice('inner run saw '.length)));
+
+    it('judges G-BDD in those engines only, on the control run and the patch run, whatever BDD_ENGINES says outside', async () => {
+      const root = bddRepo();
+      const { code, out, result } = await run(root, {
+        env: {
+          SELFTEST_ONLY: 'G-BDD',
+          SELFTEST_ENGINES: 'firefox',
+          BDD_ENGINES: 'webkit',
+          SELFTEST_STOP_AT_FIRST_FAILURE: '1',
+        },
+      });
+      expect(code).toBe(0);
+      expect(result.value).toBe('1 of 1 patches caught');
+      expect(result.selection).toEqual({ only: ['G-BDD'], engines: ['firefox'] });
+      expect(out).toContain('proving 1 patches (SELFTEST_ONLY=G-BDD, SELFTEST_ENGINES=firefox)');
+      // The control run never stops early; the patch run stops at its first failure.
+      expect(seen(root, 'control.log')).toEqual([{ engines: 'firefox', stop: null }]);
+      expect(seen(root, 'G-BDD--adds-bad-bdd.log')).toEqual([{ engines: 'firefox', stop: '1' }]);
+      expect(readFileSync(join(root, 'reports/selftest/control.log'), 'utf8')).toMatch(
+        /^G-SELF: control run, no patch applied; G-BDD in firefox only \(BDD_ENGINES=firefox\)\n/,
+      );
+      expect(readFileSync(join(root, 'reports/selftest/G-BDD--adds-bad-bdd.log'), 'utf8')).toMatch(
+        /^G-SELF: G-BDD--adds-bad-bdd\.patch; G-BDD in firefox only \(BDD_ENGINES=firefox\)\n/,
+      );
+    });
+
+    it('without it, judges G-BDD in every engine and hides an outer BDD_ENGINES, and still stops only patch runs early', async () => {
+      const root = bddRepo();
+      const { code, result } = await run(root, {
+        env: { SELFTEST_ONLY: 'G-BDD', BDD_ENGINES: 'webkit' },
+      });
+      expect(code).toBe(0);
+      expect(result.selection).toEqual({ only: ['G-BDD'] });
+      expect(seen(root, 'control.log')).toEqual([{ engines: null, stop: null }]);
+      expect(seen(root, 'G-BDD--adds-bad-bdd.log')).toEqual([{ engines: null, stop: '1' }]);
+      expect(readFileSync(join(root, 'reports/selftest/control.log'), 'utf8')).toMatch(
+        /^G-SELF: control run, no patch applied; G-BDD in every engine\n/,
+      );
+    });
+
+    it('is refused before anything runs, even where G-SELF would skip, beside a selection that is not exactly G-BDD', async () => {
+      const root = bddRepo();
+      const refused = await run(root, {
+        env: { GAUNTLET_PROFILE: 'pr', SELFTEST_ONLY: 'G-BDD,G-A', SELFTEST_ENGINES: 'webkit' },
+      });
+      expect(refused.code).toBe(1);
+      expect(refused.installs).toEqual([]);
+      expect(refused.result.problems).toEqual([
+        "SELFTEST_ENGINES needs SELFTEST_ONLY=G-BDD: it splits only G-BDD's patches by engine (ADR-0091).",
+      ]);
+      const unknown = await run(bddRepo(), {
+        env: { SELFTEST_ONLY: 'G-BDD', SELFTEST_ENGINES: 'edge' },
+      });
+      expect(unknown.code).toBe(1);
+      expect(unknown.installs).toEqual([]);
+    });
+
+    it('records the engines when it skips, for the merge', async () => {
+      const skipped = await run(bddRepo(), {
+        env: { GAUNTLET_PROFILE: 'pr', SELFTEST_ONLY: 'G-BDD', SELFTEST_ENGINES: 'chromium' },
+      });
+      expect(skipped.code).toBe(0);
+      expect(skipped.result.selection).toEqual({ only: ['G-BDD'], engines: ['chromium'] });
     });
   });
 
