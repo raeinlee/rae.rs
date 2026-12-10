@@ -44,7 +44,7 @@ If either is missing, stop and ask for it. Don't guess a URL.
 3. Read each scenario against the requirement text in whitepaper §3. Note any part of the
    requirement that no scenario checks.
 4. Confirm the gate output shows every scenario passing in Chromium, Firefox and WebKit (G-BDD),
-   and G-TRACE's count (x/51).
+   and G-TRACE's count of covered requirements against the total it reports for `M<n>`.
 5. Requirements first tagged in an earlier milestone are checked in "OD-6 check" below.
 
 ## Step 2: Adversarial scenarios
