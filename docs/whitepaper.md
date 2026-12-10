@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.11.4 |
-| Date | 2026-12-10 |
+| Version | 0.11.5 |
+| Date | 2026-12-11 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.11.5: Brought §6.1 in line with ADR-0098. G-BDD's build-only scenarios that run in Chromium only are the ones listed in `ONE_ENGINE_SCENARIOS` in `gates/scripts/playwright-gate.ts` (ADR-0059, ADR-0098), not only those ADR-0059 lists. Nothing else changes.
 - 0.11.4: Renamed the Workers after the repository's rename to `rae.rs` (ADR-0093): production is `rae-rs` and the engineering Worker is `rae-rs-engineering`, in §4.1, §4.6.5, §8 (S7.2) and D-5. Nothing else changes.
 - 0.11.3: Brought §6.1 in line with the CI layout of ADR-0091. CI proves G-SELF's G-BDD patches in one job per engine, so each engine must catch them on its own, and the `gauntlet` check fails G-SELF unless each engine was proved in exactly one job. `pnpm gauntlet:selftest` still proves them in every engine in one local run.
 - 0.11.2: Brought §6.1 in line with the CI layout of ADR-0089. CI runs G-BDD in one job per engine, and the `gauntlet` check merges their reports into one G-BDD result. `pnpm gauntlet` still runs every engine in one local run.
@@ -1197,7 +1198,7 @@ All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate
 | G-COV | Coverage | `@vitest/coverage-v8` | `src/lib/**`: ≥ 98% lines, branches and functions. Whole repo: ≥ 90% | PR |
 | G-MUT | Mutation testing | Stryker | Score ≥ 90 for `crypto`, `snapshot`, `chain`, `ec`. Score ≥ 80 for `ascii`, `bloom`. Incremental on PRs, full nightly. | PR + nightly |
 | G-GOLD | Golden outputs | Vitest snapshots | ASCII frames at fixed parameters and fingerprint SVGs match exactly. Updates require the `snapshot-update` label. | PR |
-| G-BDD | Acceptance | Playwright, `playwright-bdd` | 100% of scenarios pass against the built site. Every scenario that opens a browser passes in Chromium, WebKit and Firefox. Scenarios that open no browser (those tagged `@harness`, and the build-only scenarios ADR-0059 lists) pass in Chromium (ADR-0059). | PR |
+| G-BDD | Acceptance | Playwright, `playwright-bdd` | 100% of scenarios pass against the built site. Every scenario that opens a browser passes in Chromium, WebKit and Firefox. Scenarios that open no browser (those tagged `@harness`, and the build-only scenarios listed in `ONE_ENGINE_SCENARIOS` in `gates/scripts/playwright-gate.ts` (ADR-0059, ADR-0098)) pass in Chromium (ADR-0059). | PR |
 | G-TRACE | Traceability | script | Every R-ID whose milestone is in `trace.enforcedMilestones` has at least one scenario tag. No `@R-*` tag outside `requirements.yml`. Other tags, such as `@harness`, are allowed. | PR |
 | G-A11Y | Accessibility | `@axe-core/playwright` | 0 violations on every route, in light and dark, at 375 and 1280 px | PR |
 | G-VIS | Visual regression | Playwright screenshots of a build made from mock content only (§2.3, ADR-0066) | ≤ 0.1% pixel difference. ASCII is frozen at frame 0. `/chain*` is masked: the fixture chain changes with every commit, and G-GOLD and G-CHAIN check what it shows (ADR-0083) | PR |
