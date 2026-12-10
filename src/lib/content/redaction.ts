@@ -103,3 +103,81 @@ export function checkRedaction(entries: readonly RedactableEntry[]): void {
     );
   }
 }
+
+// --- Every other document (QA F4, ADR-0096) ---
+
+/** Any document the build reads: a post, a work or log entry, or site.yml. */
+export interface RedactionDocument {
+  /** The document's address, when it has one: its file name. */
+  id?: string | undefined;
+  filePath?: string | undefined;
+  body?: string | undefined;
+  data: object;
+}
+
+/** Every text in `value`, at any depth. Numbers, booleans, dates and null hold none. */
+const textsIn = (value: unknown): string[] =>
+  typeof value === 'string' ? [value] : Object.values(value ?? {}).flatMap(textsIn);
+
+/** Each text in `value` with the field it sits in: nested objects by path, a list by its name. */
+function fieldTexts(value: unknown, field: string): [string, string][] {
+  if (typeof value === 'string' || Array.isArray(value)) {
+    return textsIn(value).map((text): [string, string] => [field, text]);
+  }
+  return Object.entries(value ?? {}).flatMap(([key, inner]) =>
+    fieldTexts(inner, field === '' ? key : `${field}.${key}`),
+  );
+}
+
+/**
+ * The fields of a document that contain one of `names` (each a redactionKey), in order: its
+ * address, its data's fields but `skip`, then its body.
+ */
+export function namingFields(
+  doc: RedactionDocument,
+  names: readonly string[],
+  skip?: string,
+): string[] {
+  const texts = fieldTexts(doc.data, '').filter(([field]) => field !== skip);
+  if (doc.id !== undefined) texts.unshift(['address', doc.id]);
+  if (doc.body !== undefined) texts.push(['body', doc.body]);
+  const fields = texts
+    .filter(([, text]) => names.some((name) => redactionKey(text).includes(name)))
+    .map(([field]) => field);
+  return [...new Set(fields)];
+}
+
+/**
+ * Stops the build when any document other than a redacted entry itself names a redacted
+ * organisation (R-CNT-08): posts, log entries, site.yml, and the other work entries. A redacted
+ * entry's own name and its `org` field are checkRedaction's. The error names files and fields,
+ * never the name.
+ */
+export function checkNamesElsewhere(
+  work: readonly RedactableEntry[],
+  documents: readonly RedactionDocument[],
+): void {
+  const ownName = (e: RedactableEntry) =>
+    e.data.orgVisibility === 'named' ? undefined : redactionKey(e.data.org);
+  const names = [...new Set(work.map(ownName))].filter((name): name is string => !!name);
+  const found: [RedactionDocument, string[]][] = [
+    ...work.map((e): [RedactionDocument, string[]] => {
+      const own = ownName(e);
+      const others = names.filter((name) => name !== own);
+      return [e, namingFields(e, others, own === undefined ? undefined : 'org')];
+    }),
+    ...documents.map((doc): [RedactionDocument, string[]] => [doc, namingFields(doc, names)]),
+  ];
+  const problems = found
+    .filter(([, fields]) => fields.length > 0)
+    .map(([doc, fields]) => `  - ${doc.filePath ?? doc.id}: ${fields.join(', ')}`);
+  if (problems.length > 0) {
+    throw new Error(
+      [
+        "A redacted organisation's name appears in another document (R-CNT-08). The name is not",
+        'printed here. Remove it from these files and fields (address is the file name):',
+        ...problems,
+      ].join('\n'),
+    );
+  }
+}

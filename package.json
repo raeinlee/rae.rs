@@ -14,7 +14,7 @@
   "scripts": {
     "prepare": "lefthook install",
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "astro build || { rm -rf dist; exit 1; }",
     "fix": "biome check --write .",
     "lint": "biome check --error-on-warnings .",
     "typecheck": "astro check && tsc --noEmit",

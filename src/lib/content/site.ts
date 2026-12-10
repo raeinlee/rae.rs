@@ -233,6 +233,21 @@ function readSiteFile(env: Record<string, string | undefined>, cwd: string, file
   return { name, data };
 }
 
+/**
+ * The site.yml files a build may read, as documents for the redaction check (R-CNT-08): the
+ * owner's, and in a dev or preview build the mock one. Files that don't exist are left out.
+ */
+export function siteDocuments(
+  env: Record<string, string | undefined> = process.env,
+  cwd: string = process.cwd(),
+): { filePath: string; data: object }[] {
+  const files = isProduction(env) ? [SITE_FILE] : [SITE_FILE, MOCK_SITE_FILE];
+  return files
+    .map((file) => readSiteFile(env, cwd, file))
+    .filter((file) => file.data instanceof Object)
+    .map((file) => ({ filePath: file.name, data: file.data as object }));
+}
+
 /** The site copy of the build that `env` describes, run from `cwd`. */
 export function loadSite(
   env: Record<string, string | undefined> = process.env,
