@@ -3,9 +3,10 @@
 # gates/gauntlet/, and install their own tools from their gate commands, so this file never
 # needs to change for them.
 #
-# The gates run in jobs side by side (ADR-0059, ADR-0060, ADR-0061, ADR-0089): G-LH alone, because
-# it measures time; G-BDD in three jobs, one per engine (BDD_ENGINES), and the other browser gates
-# together, since gates that share Playwright's port take turns only within one runner; every other
+# The gates run in jobs side by side (ADR-0059, ADR-0060, ADR-0061, ADR-0089, ADR-0090): G-LH alone,
+# because it measures time; G-BDD in three jobs, one per engine (BDD_ENGINES); G-A11Y alone, and
+# G-VIS, G-NOJS and G-FIT together, since gates that share Playwright's port take turns within one
+# runner and G-A11Y takes about as long as the other three; every other
 # gate of the pr profile, so a new gate lands there; and G-SELF in five jobs, which share its
 # patches: those for G-BDD, G-LH and G-A11Y each alone, G-VIS's, G-NOJS's and G-FIT's together, and
 # every other patch in selftest-rest, so a new patch lands there. G-SELF runs only on gate-change PRs and otherwise
@@ -75,9 +76,14 @@ jobs:
             in_image: true
             select: --only G-BDD
             bdd_engines: webkit
+          # The browser gates that share Playwright's port take turns within a job, so G-A11Y,
+          # the longest, runs alone (ADR-0090).
+          - group: a11y
+            in_image: true
+            select: --only G-A11Y
           - group: pages
             in_image: true
-            select: --only G-A11Y,G-VIS,G-NOJS,G-FIT
+            select: --only G-VIS,G-NOJS,G-FIT
           - group: rest
             select: --except G-LH,G-BDD,G-A11Y,G-VIS,G-NOJS,G-FIT,G-SELF
           # G-SELF's patches, split by the gates they test (SELFTEST_ONLY / SELFTEST_EXCEPT).

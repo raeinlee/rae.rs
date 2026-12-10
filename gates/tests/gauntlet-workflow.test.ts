@@ -1,4 +1,4 @@
-// The gauntlet workflow (ADR-0059, ADR-0060, ADR-0061, ADR-0089): jobs side by side run every pr
+// The gauntlet workflow (ADR-0059, ADR-0060, ADR-0061, ADR-0089, ADR-0090): jobs side by side run every pr
 // gate exactly once, but G-SELF, whose patches five jobs share, and G-BDD, whose engines three jobs
 // share; and one final job, named `gauntlet`, is the required check.
 
@@ -81,14 +81,17 @@ describe('the gauntlet workflow', () => {
     expect(workflow.name).toBe('gauntlet');
   });
 
-  it('runs G-LH alone, G-BDD in one job per engine, the page checks together, everything else in a further job, and G-SELF in five', () => {
+  it('runs G-LH alone, G-BDD in one job per engine, G-A11Y alone, the other page checks together, everything else in a further job, and G-SELF in five', () => {
     const byGroup = Object.fromEntries(groups.map((g) => [g.group, gatesOf(g.select).sort()]));
     expect(byGroup.lighthouse).toEqual(['G-LH']);
     for (const name of BDD_JOBS) expect(byGroup[name]).toEqual(['G-BDD']);
-    expect(byGroup.pages).toEqual(['G-A11Y', 'G-FIT', 'G-NOJS', 'G-VIS']);
+    expect(byGroup.a11y).toEqual(['G-A11Y']);
+    expect(byGroup.pages).toEqual(['G-FIT', 'G-NOJS', 'G-VIS']);
+    for (const name of ['a11y', 'pages'])
+      expect(groups.find((g) => g.group === name)?.in_image, name).toBe(true);
     for (const name of SELFTEST_JOBS) expect(byGroup[name]).toEqual(['G-SELF']);
     expect(Object.keys(byGroup).sort()).toEqual(
-      [...BDD_JOBS, 'lighthouse', 'pages', 'rest', ...SELFTEST_JOBS].sort(),
+      [...BDD_JOBS, 'lighthouse', 'a11y', 'pages', 'rest', ...SELFTEST_JOBS].sort(),
     );
   });
 
