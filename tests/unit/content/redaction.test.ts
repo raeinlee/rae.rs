@@ -3,7 +3,13 @@
 // Organisations here are fictional.
 
 import { describe, expect, it } from 'vitest';
-import { checkRedaction, leakedFields, redactionKey } from '../../../src/lib/content/redaction.ts';
+import {
+  checkNamesElsewhere,
+  checkRedaction,
+  leakedFields,
+  namingFields,
+  redactionKey,
+} from '../../../src/lib/content/redaction.ts';
 
 const ORG = 'Gullwing Kite Assembly';
 
@@ -131,5 +137,124 @@ describe('checkRedaction', () => {
     expect(message).toContain('R-CNT-08');
     expect(message).toContain('address is the file name');
     expect(redactionKey(message)).not.toContain(redactionKey(ORG));
+  });
+});
+
+const post = (data: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) => ({
+  id: 'a-post',
+  filePath: 'content/posts/a-post.md',
+  body: 'A body that names nobody.',
+  ...extra,
+  data: { title: 'A post', summary: 'A summary.', date: new Date(0), tags: ['kites'], ...data },
+});
+
+describe('namingFields', () => {
+  const names = [redactionKey(ORG)];
+
+  it('names each top-level field, the address and the body that contain a name', () => {
+    const leaky = post(
+      { title: ORG.toUpperCase(), tags: ['a', ORG.toLowerCase().replaceAll(' ', '-')] },
+      { id: 'gullwing-kite-assembly-notes', body: `At ${ORG.split(' ').join('\n')}.` },
+    );
+    expect(namingFields(leaky, names)).toEqual(['address', 'title', 'tags', 'body']);
+  });
+
+  it('reads texts at any depth in a list, past empty and non-text items', () => {
+    const doc = { data: { list: [null, 3, [{ deep: [`At ${ORG}`] }]] } };
+    expect(namingFields(doc, names)).toEqual(['list']);
+  });
+
+  it('names nested fields by their path, and a list by its own name', () => {
+    const site = {
+      filePath: 'content/site.yml',
+      data: { home: { intro: `Once at ${ORG}`, links: [{ label: ORG, url: 'https://e.org/' }] } },
+    };
+    expect(namingFields(site, names)).toEqual(['home.intro', 'home.links']);
+  });
+
+  it('skips the fields it is told to, and finds nothing in a clean document', () => {
+    expect(namingFields(post({ title: ORG }), names, 'title')).toEqual([]);
+    expect(namingFields(post(), names)).toEqual([]);
+    expect(
+      namingFields({ data: { count: 3, flag: true, none: null, day: new Date(0) } }, names),
+    ).toEqual([]);
+  });
+});
+
+describe('checkNamesElsewhere', () => {
+  const redacted = entry();
+  const message = (run: () => void) => {
+    try {
+      run();
+    } catch (error) {
+      return String(error);
+    }
+    return '';
+  };
+
+  it('passes when no other document names a redacted organisation', () => {
+    expect(() => checkNamesElsewhere([redacted], [post()])).not.toThrow();
+  });
+
+  it('passes when no organisation is redacted', () => {
+    const named = entry({ orgVisibility: 'named' });
+    expect(() => checkNamesElsewhere([named], [post({ title: ORG })])).not.toThrow();
+  });
+
+  it("names each document's file and fields, never the name (QA F4)", () => {
+    const text = message(() =>
+      checkNamesElsewhere(
+        [redacted],
+        [post({ title: ORG.toUpperCase() }), post(), post({}, { filePath: undefined, id: 'b' })],
+      ),
+    );
+    const lines = text.split('\n');
+    expect(lines).toContain('  - content/posts/a-post.md: title');
+    expect(text).toContain('address is the file name');
+    expect(lines.filter((line) => line.startsWith('  - '))).toHaveLength(1);
+    expect(text).toContain('R-CNT-08');
+    expect(redactionKey(text)).not.toContain(redactionKey(ORG));
+  });
+
+  it('names a document known only by its address', () => {
+    const text = message(() =>
+      checkNamesElsewhere([redacted], [post({}, { filePath: undefined, body: ORG })]),
+    );
+    expect(text.split('\n')).toContain('  - a-post: body');
+  });
+
+  it("checks other work entries, but not a redacted entry's own name or org field", () => {
+    const other = entry(
+      { org: 'Another Org', outcomes: [`Partnered with ${ORG}`] },
+      { id: 'other', filePath: 'content/work/other.md' },
+    );
+    const named = entry(
+      { orgVisibility: 'named', org: `${ORG} Holdings` },
+      { id: 'named', filePath: 'content/work/named.md' },
+    );
+    const lines = message(() => checkNamesElsewhere([redacted, other, named], [])).split('\n');
+    expect(lines).toContain('  - content/work/other.md: outcomes');
+    expect(lines).toContain('  - content/work/named.md: org');
+    expect(lines.filter((line) => line.startsWith('  - '))).toHaveLength(2);
+  });
+
+  it('lists all the fields of a document on its line', () => {
+    const leaky = post({ title: ORG, tags: [ORG] }, { body: ORG });
+    expect(message(() => checkNamesElsewhere([redacted], [leaky])).split('\n')).toContain(
+      '  - content/posts/a-post.md: title, tags, body',
+    );
+  });
+
+  it("leaves a redacted entry's own name, and its org field, to its own check", () => {
+    const repeats = entry({ title: ORG });
+    const within = entry(
+      { org: `${ORG} Holdings`, orgDescriptor: 'Fictional holding company' },
+      { id: 'holdings', filePath: 'content/work/holdings.md' },
+    );
+    expect(() => checkNamesElsewhere([repeats, within], [])).not.toThrow();
+  });
+
+  it('ignores an organisation whose name is only separators', () => {
+    expect(() => checkNamesElsewhere([entry({ org: ' - ' })], [post()])).not.toThrow();
   });
 });
