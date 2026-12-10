@@ -817,6 +817,7 @@ hold until S2.7 changes them.
 | S1.10 Fix QA F1: the site's address and the production check | `m1/s1.10-site-address` | G-BDD, production check | done (PR #75, ADR-0094) |
 | S1.11 Fix QA F2 to F5: the build refuses bad content | `m1/s1.11-content-validation` | G-BDD, G-UNIT | in review (ADR-0096, ADR-0097) |
 | Gate-change for QA F1 (owner): the production check's host | `gate-change/m1-qa` | production check, G-SELF | in review (ADR-0095) |
+| Build-only scenarios in one engine (`gate-change`, owner-directed): S1.11's six build-only scenarios in Chromium only, and a test that a listed scenario opens no page | `gate-change/one-engine-build-scenarios` | G-BDD, G-UNIT, G-SELF | in review (ADR-0098) |
 
 Slices run in this order. S1.5 runs before S1.3a so that post pages get their baselines once,
 with math and code already rendered. S1.5b runs before S1.3a and S1.3b (owner, 2026-12-04): it
