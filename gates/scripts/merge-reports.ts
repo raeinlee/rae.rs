@@ -23,6 +23,11 @@
 // selection beside the others. One G-SELF report with no selection, a run of every patch, is kept
 // as it is.
 //
+// G-SELF's G-BDD patches split further, by engine (ADR-0091): jobs with SELFTEST_ONLY=G-BDD and
+// SELFTEST_ENGINES record the engines in their selection. Then each engine must be proved in
+// exactly one job, no job may prove G-BDD in every engine beside them, and a job with engines must
+// select G-BDD's patches and nothing else.
+//
 // G-BDD splits the same way, by engine (ADR-0089): each job runs it with BDD_ENGINES naming its
 // engines, and records them. The merged G-BDD passes only if every job reported and passed. It
 // fails when no job, or more than one, ran an engine, and when a job reported no selection beside
@@ -48,7 +53,7 @@ import { loadManifests, markdownSummary, summarize, textSummary } from '../run.m
 export const ARTIFACT_PREFIX = 'gauntlet-reports-';
 /** The gate whose patches CI splits across jobs, and merges here (ADR-0061). */
 const SPLIT_GATE = 'G-SELF';
-/** The gate whose engines CI splits across jobs, and merges here (ADR-0089). */
+/** The gate whose engines CI splits across jobs, and merges here (ADR-0089, ADR-0091). */
 const ENGINE_GATE = 'G-BDD';
 /**
  * The engines G-BDD runs in: playwright-gate.ts's ENGINES, which a test keeps equal. Not imported,
@@ -187,16 +192,67 @@ function splitProblems(shards: Shard[]): string[] {
     problems.push(
       `more than one catch-all job reported (${catchAlls.map((s) => s.job).join(', ')}): each patch runs in exactly one job`,
     );
-  return [...problems, ...ownerProblems(shards, catchAlls[0])];
+  return [...problems, ...strayEngineProblems(shards), ...ownerProblems(shards, catchAlls[0])];
+}
+
+/** Jobs that proved patches by engine beside any selection but SELFTEST_ONLY=G-BDD (ADR-0091). */
+function strayEngineProblems(shards: Shard[]): string[] {
+  return shards
+    .filter((s) => {
+      const sel = s.result?.selection;
+      return sel?.engines && (sel.only?.length !== 1 || sel.only[0] !== ENGINE_GATE);
+    })
+    .map(
+      (s) =>
+        `${s.job} proved patches by engine beside a selection other than SELFTEST_ONLY=${ENGINE_GATE}: SELFTEST_ENGINES splits only ${ENGINE_GATE}'s patches`,
+    );
 }
 
 /** The jobs that proved each gate's patches with SELFTEST_ONLY. */
-function ownersOf(shards: Shard[]): Map<string, string[]> {
-  const owners = new Map<string, string[]>();
+function ownersOf(shards: Shard[]): Map<string, Shard[]> {
+  const owners = new Map<string, Shard[]>();
   for (const s of shards)
     for (const id of s.result?.selection?.only ?? [])
-      owners.set(id, [...(owners.get(id) ?? []), s.job]);
+      owners.set(id, [...(owners.get(id) ?? []), s]);
   return owners;
+}
+
+const jobNames = (shards: Shard[]) => shards.map((s) => s.job).join(', ');
+
+/** G-BDD's patches proved by engine: each engine in exactly one job, and no job for every engine. */
+function engineOwnerProblems(id: string, owners: Shard[]): string[] {
+  const whole = owners.filter((s) => !s.result?.selection?.engines);
+  const split = owners.filter((s) => s.result?.selection?.engines);
+  const mixed =
+    whole.length > 0
+      ? [
+          `${jobNames(whole)} proved the patches for ${id} in every engine, beside ${jobNames(split)}, which proved them by engine: each patch runs in exactly one job`,
+        ]
+      : [];
+  const each = MERGED_ENGINES.flatMap((engine) => {
+    const ran = split.filter((s) => s.result?.selection?.engines?.includes(engine));
+    if (ran.length === 0)
+      return [`no job proved the patches for ${id} in ${engine}, so they did not run`];
+    if (ran.length === 1) return [];
+    return [
+      `more than one job proved the patches for ${id} in ${engine} (${jobNames(ran)}): each patch runs in exactly one job`,
+    ];
+  });
+  return [...mixed, ...each];
+}
+
+/** Whether a gate's patches were proved by engine (ADR-0091), rather than once in every engine. */
+const byEngine = (id: string, owners: Shard[]) =>
+  id === ENGINE_GATE && owners.some((s) => s.result?.selection?.engines);
+
+/** More than one job proved a gate's patches: by engine, each engine once; otherwise, never. */
+function overlapProblems(id: string, owners: Shard[]): string[] {
+  if (byEngine(id, owners)) return engineOwnerProblems(id, owners);
+  return owners.length > 1
+    ? [
+        `more than one job proved the patches for ${id} (${jobNames(owners)}): each patch runs in exactly one job`,
+      ]
+    : [];
 }
 
 /** Each gate SELFTEST_ONLY names belongs to one job, and every gate the catch-all leaves out to one. */
@@ -209,13 +265,9 @@ function ownerProblems(shards: Shard[], catchAll: Shard | undefined): string[] {
       ? []
       : [`no job proved the patches for ${gaps.join(', ')}, so they did not run`];
   const each = [...owners].flatMap(([id, jobs]) => [
-    ...(jobs.length > 1
-      ? [
-          `more than one job proved the patches for ${id} (${jobs.join(', ')}): each patch runs in exactly one job`,
-        ]
-      : []),
+    ...overlapProblems(id, jobs),
     ...(catchAll && !excepted.includes(id)
-      ? [`${jobs.join(', ')} proved the patches for ${id}, which ${catchAll.job} proved too`]
+      ? [`${jobNames(jobs)} proved the patches for ${id}, which ${catchAll.job} proved too`]
       : []),
   ]);
   return [...gap, ...each];
@@ -270,7 +322,15 @@ function mergeSplit(
     value: allSkipped ? 'skipped' : detail,
     problems: shards.flatMap((s) => (s.result?.problems ?? []).map((p) => `${s.job}: ${p}`)),
     patches: shards.flatMap((s) => s.result?.patches ?? []),
-    jobs: shards.map((s) => ({ job: s.job, status: s.g.status, value: s.result?.value ?? null })),
+    jobs: shards.map((s) => {
+      const engines = s.result?.selection?.engines;
+      return {
+        job: s.job,
+        status: s.g.status,
+        ...(engines ? { engines } : {}),
+        value: s.result?.value ?? null,
+      };
+    }),
     ...(skipReason !== null ? { skipped: skipReason } : {}),
   };
   return { entry, report: { ...entry, steps: [], log: null, result } };
