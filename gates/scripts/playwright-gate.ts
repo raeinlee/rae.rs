@@ -18,6 +18,11 @@
 // result records the selection. The merge of CI's reports (merge-reports.ts) checks that each
 // engine ran in exactly one job. Without the variable, or with it empty, G-BDD runs every engine,
 // as a local run does.
+//
+// In G-SELF's patch runs, and only there, G-BDD stops at its first failure (ADR-0091): G-SELF sets
+// STOP_AT_FIRST_FAILURE=1, and G-BDD passes --max-failures=1 to Playwright and starts no further
+// engine once one run has failed. A run cut short also ran fewer scenarios than its engines must,
+// so it fails anyway: stopping early can make a failing G-BDD fail sooner, never pass.
 
 import { spawnSync } from 'node:child_process';
 import {
@@ -95,6 +100,12 @@ export const parallelArgs = (): string[] => [
 
 /** Names the engines one G-BDD run covers, comma-separated; unset or empty means all (ADR-0089). */
 export const BDD_ENGINES = 'BDD_ENGINES';
+
+/**
+ * Set to 1 by G-SELF on its patch runs only, never on its control run (ADR-0091). Read here, not in
+ * playwright.config.ts, so it is locked with the gates.
+ */
+export const STOP_AT_FIRST_FAILURE = 'SELFTEST_STOP_AT_FIRST_FAILURE';
 
 /** The engines BDD_ENGINES selects, in ENGINES order, and whether it selected any at all. */
 export function readEngines(env: NodeJS.ProcessEnv): {
@@ -421,6 +432,33 @@ function judge(
 
 type Outcome = { value: string; problems: string[]; metrics: object; selection?: object };
 
+/**
+ * Runs G-BDD's Playwright runs for these engines: every scenario in Chromium, then the scenarios
+ * that open a browser in the others. With failFast, each run stops at its first failure, and the
+ * other engines don't start once Chromium has failed (ADR-0091).
+ */
+function runBdd(
+  io: PlaywrightIo,
+  engines: readonly string[],
+  single: Scenario[],
+  failFast: boolean,
+): PlaywrightRun[] {
+  const others = engines.filter((engine) => engine !== ONE_ENGINE);
+  const filter = single.length > 0 ? ['--grep-invert', oneEngineGrep(single)] : [];
+  const stop = failFast ? ['--max-failures=1'] : [];
+  const results: PlaywrightRun[] = [];
+  if (engines.includes(ONE_ENGINE))
+    results.push(
+      runPlaywright(io, `bdd-${ONE_ENGINE}`, [...projectArgs('bdd', [ONE_ENGINE]), ...stop]),
+    );
+  const stopped = failFast && results.some((r) => r.status !== 0);
+  if (others.length > 0 && !stopped)
+    results.push(
+      runPlaywright(io, 'bdd-other-engines', [...projectArgs('bdd', others), ...filter, ...stop]),
+    );
+  return results;
+}
+
 function bdd(io: PlaywrightIo): Outcome {
   const chosen = readEngines(io.env);
   if (chosen.problem !== null)
@@ -432,15 +470,8 @@ function bdd(io: PlaywrightIo): Outcome {
   if (io.run(io.root, BDDGEN, [], {}) !== 0) problems.push('bddgen could not generate the tests.');
   const single = scenarios.filter(opensNoBrowser);
   const others = engines.filter((engine) => engine !== ONE_ENGINE);
-  const filter = single.length > 0 ? ['--grep-invert', oneEngineGrep(single)] : [];
-  const results = [
-    ...(engines.includes(ONE_ENGINE)
-      ? [runPlaywright(io, `bdd-${ONE_ENGINE}`, projectArgs('bdd', [ONE_ENGINE]))]
-      : []),
-    ...(others.length > 0
-      ? [runPlaywright(io, 'bdd-other-engines', [...projectArgs('bdd', others), ...filter])]
-      : []),
-  ];
+  const failFast = io.env[STOP_AT_FIRST_FAILURE] === '1';
+  const results = runBdd(io, engines, single, failFast);
   const count = (engine: string) => scenarios.length - (engine === ONE_ENGINE ? 0 : single.length);
   problems.push(...judge('bdd', results, (engine) => ({ count: count(engine) }), engines));
   const metrics = {
@@ -448,12 +479,13 @@ function bdd(io: PlaywrightIo): Outcome {
     engines: engines.length,
     chromiumOnly: single.length,
   };
+  const early = failFast ? `, stopping at the first failure (G-SELF's patch run)` : '';
   if (selected) {
     const ran = engines.map((engine) => `${count(engine)} scenario(s) in ${engine}`).join('; ');
-    const value = `${ran}, the part of G-BDD that ${BDD_ENGINES}=${engines.join(',')} selects`;
+    const value = `${ran}, the part of G-BDD that ${BDD_ENGINES}=${engines.join(',')} selects${early}`;
     return { value, problems, metrics, selection: { engines } };
   }
-  const value = `${scenarios.length} scenario(s) in ${ONE_ENGINE}; ${scenarios.length - single.length} of them in ${listEngines(others)} too, and ${single.length} that open no browser in ${ONE_ENGINE} only`;
+  const value = `${scenarios.length} scenario(s) in ${ONE_ENGINE}; ${scenarios.length - single.length} of them in ${listEngines(others)} too, and ${single.length} that open no browser in ${ONE_ENGINE} only${early}`;
   return { value, problems, metrics };
 }
 

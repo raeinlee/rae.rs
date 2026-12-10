@@ -18,6 +18,7 @@ import {
   readEngines,
   reportProblems,
   runCli,
+  STOP_AT_FIRST_FAILURE,
   scenariosIn,
   type TestRun,
   testRuns,
@@ -586,6 +587,95 @@ describe('playwrightGate, in process', () => {
     expect(bad.result().problems).toEqual([
       'BDD_ENGINES names "edge", which is not one of chromium, firefox, webkit.',
     ]);
+  });
+
+  describe("in G-SELF's patch run, which stops at the first failure (ADR-0091)", () => {
+    const failFast = { [STOP_AT_FIRST_FAILURE]: '1' };
+    const full = () =>
+      report([
+        ...everywhere('bdd', ['One', 'Ex 1', 'Ex 2']),
+        ...ONE_ENGINE_TITLES.map((t): Row => [t, `bdd-${ONE_ENGINE}`]),
+      ]);
+
+    it('passes --max-failures=1 to each Playwright run, and still passes a complete, passing run', () => {
+      const s = setup(MIXED, { env: failFast, playwright: full() });
+      expect(playwrightGate('bdd', s.io)).toBe(0);
+      const tests = s.calls.filter((c) => c.args[0] === 'test');
+      expect(tests).toHaveLength(2);
+      for (const c of tests) expect(c.args).toContain('--max-failures=1');
+      expect(s.result().value).toMatch(/, stopping at the first failure \(G-SELF's patch run\)$/);
+    });
+
+    it('never stops early in a normal run, or in G-NOJS', () => {
+      const normal = setup(MIXED, { playwright: full() });
+      expect(playwrightGate('bdd', normal.io)).toBe(0);
+      for (const c of normal.calls) expect(c.args).not.toContain('--max-failures=1');
+      const other = setup(MIXED, { env: { [STOP_AT_FIRST_FAILURE]: 'yes' }, playwright: full() });
+      expect(playwrightGate('bdd', other.io)).toBe(0);
+      for (const c of other.calls) expect(c.args).not.toContain('--max-failures=1');
+      const nojs = setup(DIST, {
+        env: failFast,
+        playwright: report(everywhere('e2e', ['/', '/404.html'])),
+      });
+      expect(playwrightGate('nojs', nojs.io)).toBe(0);
+      expect(nojs.calls[0]?.args).not.toContain('--max-failures=1');
+    });
+
+    it('fails a run cut short, for its failure and for every scenario it never ran, and starts no other engine', () => {
+      const s = setup(MIXED, {
+        env: failFast,
+        playwright: report([['One', 'bdd-chromium', 'unexpected']]),
+        status: 1,
+      });
+      expect(playwrightGate('bdd', s.io)).toBe(1);
+      expect(s.calls.filter((c) => c.args[0] === 'test')).toHaveLength(1);
+      expect(s.result().problems).toEqual([
+        'bdd-chromium: "One" failed.',
+        'bdd-chromium: ran 1 test(s), expected 5.',
+        'bdd-firefox: ran 0 test(s), expected 3.',
+        'bdd-webkit: ran 0 test(s), expected 3.',
+      ]);
+    });
+
+    it('fails a one-engine part cut short, which ran fewer scenarios than its engine must', () => {
+      const s = setup(MIXED, {
+        env: { ...failFast, [BDD_ENGINES]: 'webkit' },
+        playwright: report([
+          ['One', 'bdd-webkit', 'unexpected'],
+          ['Ex 1', 'bdd-webkit', 'skipped'],
+        ]),
+        status: 1,
+      });
+      expect(playwrightGate('bdd', s.io)).toBe(1);
+      expect(s.result().problems).toEqual([
+        'bdd-webkit: "One" failed.',
+        'bdd-webkit: "Ex 1" was skipped.',
+        'bdd-webkit: ran 2 test(s), expected 3.',
+      ]);
+    });
+
+    // Stopping early only ever removes tests from a run, so it cannot turn a failing gate into a
+    // passing one: every way G-BDD fails without it, it fails with it too.
+    const failing: [string, Row[], number][] = [
+      ['a failed scenario', [['One', 'bdd-chromium', 'unexpected']], 1],
+      ['a skipped scenario', [['Ex 1', 'bdd-firefox', 'skipped']], 0],
+      ['an interrupted scenario', [['Ex 2', 'bdd-webkit', 'interrupted']], 1],
+      ['a flaky scenario', [['One', 'bdd-webkit', 'flaky']], 0],
+    ];
+    it.each(failing)('fails with %s whether or not it stops early', (_, rows, status) => {
+      const replaced = (base: Row[]) =>
+        base.map((row) => rows.find((r) => r[0] === row[0] && r[1] === row[1]) ?? row);
+      const base: Row[] = [
+        ...everywhere('bdd', ['One', 'Ex 1', 'Ex 2']),
+        ...ONE_ENGINE_TITLES.map((t): Row => [t, `bdd-${ONE_ENGINE}`]),
+      ];
+      const verdicts = [{}, failFast].map((env) => {
+        const s = setup(MIXED, { env, playwright: report(replaced(base)), status });
+        return { code: playwrightGate('bdd', s.io), problems: s.result().problems.length };
+      });
+      for (const v of verdicts) expect(v.code).toBe(1);
+      for (const v of verdicts) expect(v.problems).toBeGreaterThan(0);
+    });
   });
 
   it('G-NOJS: runs the no-JS spec in the three e2e projects, one test per page', () => {
