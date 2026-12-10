@@ -3,20 +3,22 @@
 # gates/gauntlet/, and install their own tools from their gate commands, so this file never
 # needs to change for them.
 #
-# The gates run in jobs side by side (ADR-0059, ADR-0060, ADR-0061, ADR-0089, ADR-0090): G-LH alone,
+# The gates run in jobs side by side (ADR-0059, ADR-0060, ADR-0061, ADR-0089, ADR-0090, ADR-0091): G-LH alone,
 # because it measures time; G-BDD in three jobs, one per engine (BDD_ENGINES); G-A11Y alone, and
 # G-VIS, G-NOJS and G-FIT together, since gates that share Playwright's port take turns within one
 # runner and G-A11Y takes about as long as the other three; every other
-# gate of the pr profile, so a new gate lands there; and G-SELF in five jobs, which share its
-# patches: those for G-BDD, G-LH and G-A11Y each alone, G-VIS's, G-NOJS's and G-FIT's together, and
-# every other patch in selftest-rest, so a new patch lands there. G-SELF runs only on gate-change PRs and otherwise
+# gate of the pr profile, so a new gate lands there; and G-SELF in seven jobs, which share its
+# patches: those for G-BDD in one job per engine (SELFTEST_ENGINES), those for G-LH and G-A11Y each
+# alone, G-VIS's, G-NOJS's and G-FIT's together, and every other patch in selftest-rest, so a new
+# patch lands there. G-SELF runs only on gate-change PRs and otherwise
 # reports itself skipped. The jobs whose gates open a browser run in the CI image, pinned by
 # digest in ci-image-pin.yml (ADR-0086, ADR-0087, ADR-0088): its system libraries and fonts are
 # fixed, and none are downloaded. The others run on the bare runner. Each job uploads its reports. The final job, `gauntlet`, is
 # the one required check: it merges the reports into `gauntlet-reports`, which the gate report
 # and the ratchet read, fails a gate that no job or two jobs ran, and fails unless every job
 # succeeded. The merge also makes G-BDD's three reports one G-BDD result, and fails it unless each
-# engine ran in exactly one job.
+# engine ran in exactly one job; and fails G-SELF unless G-BDD's patches were proved in each engine
+# in exactly one job.
 name: gauntlet
 
 on:
@@ -86,12 +88,24 @@ jobs:
             select: --only G-VIS,G-NOJS,G-FIT
           - group: rest
             select: --except G-LH,G-BDD,G-A11Y,G-VIS,G-NOJS,G-FIT,G-SELF
-          # G-SELF's patches, split by the gates they test (SELFTEST_ONLY / SELFTEST_EXCEPT).
-          # The merge makes their five reports one G-SELF result.
-          - group: selftest-bdd
+          # G-SELF's patches, split by the gates they test (SELFTEST_ONLY / SELFTEST_EXCEPT), and
+          # G-BDD's by engine (SELFTEST_ENGINES, ADR-0091). G-SELF sets BDD_ENGINES on its inner
+          # runs itself. The merge makes their seven reports one G-SELF result.
+          - group: selftest-bdd-chromium
             in_image: true
             select: --only G-SELF
             selftest_only: G-BDD
+            selftest_engines: chromium
+          - group: selftest-bdd-firefox
+            in_image: true
+            select: --only G-SELF
+            selftest_only: G-BDD
+            selftest_engines: firefox
+          - group: selftest-bdd-webkit
+            in_image: true
+            select: --only G-SELF
+            selftest_only: G-BDD
+            selftest_engines: webkit
           - group: selftest-lh
             in_image: true
             select: --only G-SELF
@@ -175,6 +189,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           SELFTEST_ONLY: ${{ matrix.selftest_only }}
           SELFTEST_EXCEPT: ${{ matrix.selftest_except }}
+          SELFTEST_ENGINES: ${{ matrix.selftest_engines }}
           BDD_ENGINES: ${{ matrix.bdd_engines }}
         run: node gates/run.mjs ${{ matrix.select }}
 

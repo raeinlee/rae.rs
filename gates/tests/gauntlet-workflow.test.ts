@@ -1,13 +1,19 @@
-// The gauntlet workflow (ADR-0059, ADR-0060, ADR-0061, ADR-0089, ADR-0090): jobs side by side run every pr
-// gate exactly once, but G-SELF, whose patches five jobs share, and G-BDD, whose engines three jobs
-// share; and one final job, named `gauntlet`, is the required check.
+// The gauntlet workflow (ADR-0059, ADR-0060, ADR-0061, ADR-0089, ADR-0090, ADR-0091): jobs side by
+// side run every pr gate exactly once, but G-SELF, whose patches seven jobs share (G-BDD's in one
+// job per engine), and G-BDD, whose engines three jobs share; and one final job, named `gauntlet`,
+// is the required check.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { loadManifests } from '../run.mjs';
-import { BDD_ENGINES, ENGINES, readEngines } from '../scripts/playwright-gate.ts';
+import {
+  BDD_ENGINES,
+  ENGINES,
+  readEngines,
+  STOP_AT_FIRST_FAILURE,
+} from '../scripts/playwright-gate.ts';
 import { parsePatchName, readSelection, selectPatches } from '../scripts/selftest.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
@@ -29,6 +35,7 @@ interface Group {
   bdd_engines?: string;
   selftest_only?: string;
   selftest_except?: string;
+  selftest_engines?: string;
 }
 interface Job {
   name?: string;
@@ -56,8 +63,9 @@ function gatesOf(select: string): string[] {
 }
 
 const groups = workflow.jobs.gates?.strategy?.matrix?.include ?? [];
+const SELFTEST_BDD_JOBS = ['selftest-bdd-chromium', 'selftest-bdd-firefox', 'selftest-bdd-webkit'];
 const SELFTEST_JOBS = [
-  'selftest-bdd',
+  ...SELFTEST_BDD_JOBS,
   'selftest-lh',
   'selftest-a11y',
   'selftest-pages',
@@ -71,17 +79,19 @@ function selectionOf(g: Group) {
   const read = readSelection({
     SELFTEST_ONLY: g.selftest_only ?? '',
     SELFTEST_EXCEPT: g.selftest_except ?? '',
+    SELFTEST_ENGINES: g.selftest_engines ?? '',
   });
   expect(read.problem).toBeNull();
   return read.selection;
 }
+const workflowText = readFileSync(join(ROOT, '.github/workflows/gauntlet.yml'), 'utf8');
 
 describe('the gauntlet workflow', () => {
   it('keeps its name, which the gate report listens for', () => {
     expect(workflow.name).toBe('gauntlet');
   });
 
-  it('runs G-LH alone, G-BDD in one job per engine, G-A11Y alone, the other page checks together, everything else in a further job, and G-SELF in five', () => {
+  it('runs G-LH alone, G-BDD in one job per engine, G-A11Y alone, the other page checks together, everything else in a further job, and G-SELF in seven', () => {
     const byGroup = Object.fromEntries(groups.map((g) => [g.group, gatesOf(g.select).sort()]));
     expect(byGroup.lighthouse).toEqual(['G-LH']);
     for (const name of BDD_JOBS) expect(byGroup[name]).toEqual(['G-BDD']);
@@ -126,12 +136,14 @@ describe('the gauntlet workflow', () => {
     expect(env).toMatchObject({ [BDD_ENGINES]: expr('matrix.bdd_engines') });
   });
 
-  it('splits G-SELF by its patches: G-BDD, G-LH and G-A11Y alone, G-VIS with G-NOJS and G-FIT, and a catch-all', () => {
+  it("splits G-SELF by its patches: G-BDD's in one job per engine, G-LH and G-A11Y alone, G-VIS with G-NOJS and G-FIT, and a catch-all", () => {
     const chosen = Object.fromEntries(
       groups.filter(isSelftest).map((g) => [g.group, selectionOf(g)]),
     );
     expect(chosen).toEqual({
-      'selftest-bdd': { only: ['G-BDD'] },
+      'selftest-bdd-chromium': { only: ['G-BDD'], engines: ['chromium'] },
+      'selftest-bdd-firefox': { only: ['G-BDD'], engines: ['firefox'] },
+      'selftest-bdd-webkit': { only: ['G-BDD'], engines: ['webkit'] },
       'selftest-lh': { only: ['G-LH'] },
       'selftest-a11y': { only: ['G-A11Y'] },
       'selftest-pages': { only: ['G-VIS', 'G-NOJS', 'G-FIT'] },
@@ -139,16 +151,23 @@ describe('the gauntlet workflow', () => {
     });
   });
 
-  it('proves every self-test patch in exactly one selftest job, so a new patch lands in the catch-all', () => {
+  it("proves every self-test patch in exactly one selftest job, G-BDD's once in each engine, so a new patch lands in the catch-all", () => {
     const patches = readdirSync(join(ROOT, 'gates', 'selftest')).flatMap((f) => {
       const p = parsePatchName(f);
       return p ? [p] : [];
     });
     expect(patches.length).toBeGreaterThan(0);
-    const proven = groups
-      .filter(isSelftest)
-      .flatMap((g) => selectPatches(patches, selectionOf(g)).map((p) => p.file));
-    expect([...proven].sort()).toEqual(patches.map((p) => p.file).sort());
+    // A proof of a G-BDD patch is a proof in each engine G-BDD is judged in.
+    const proofs = (file: string, gates: string[], engines: readonly string[]) =>
+      gates.includes('G-BDD') ? engines.map((e) => `${file} in ${e}`) : [file];
+    const proven = groups.filter(isSelftest).flatMap((g) => {
+      const selection = selectionOf(g);
+      const engines = (selection && 'only' in selection && selection.engines) || ENGINES;
+      return selectPatches(patches, selection).flatMap((p) => proofs(p.file, p.gates, engines));
+    });
+    const wanted = patches.flatMap((p) => proofs(p.file, p.gates, ENGINES));
+    expect(wanted.some((w) => w.endsWith(' in webkit'))).toBe(true);
+    expect([...proven].sort()).toEqual(wanted.sort());
     const newPatch = parsePatchName('G-HTML+G-UNIT--a-new-patch.patch');
     const takers = groups
       .filter(isSelftest)
@@ -168,7 +187,18 @@ describe('the gauntlet workflow', () => {
     expect(env).toMatchObject({
       SELFTEST_ONLY: expr('matrix.selftest_only'),
       SELFTEST_EXCEPT: expr('matrix.selftest_except'),
+      SELFTEST_ENGINES: expr('matrix.selftest_engines'),
     });
+  });
+
+  it("runs G-BDD's selftest jobs in the CI image, with SELFTEST_ENGINES and never BDD_ENGINES, and stops early only through G-SELF", () => {
+    for (const g of groups.filter((x) => SELFTEST_BDD_JOBS.includes(x.group))) {
+      expect(g.in_image, g.group).toBe(true);
+      expect(g.bdd_engines, g.group).toBeUndefined();
+    }
+    for (const g of groups.filter((x) => !SELFTEST_BDD_JOBS.includes(x.group)))
+      expect(g.selftest_engines, g.group).toBeUndefined();
+    expect(workflowText).not.toContain(STOP_AT_FIRST_FAILURE);
   });
 
   it('has a quick local profile: every pr gate but G-LH, the browser gates and G-SELF, the rest job', () => {

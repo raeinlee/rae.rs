@@ -1,5 +1,6 @@
-// The nightly workflow (ADR-0088): the nightly profile in jobs side by side. G-SELF's patches for
-// the browser gates run in the CI image, split as the gauntlet splits them; every other patch and
+// The nightly workflow (ADR-0088, ADR-0091): the nightly profile in jobs side by side. G-SELF's
+// patches for the browser gates run in the CI image, split as the gauntlet splits them, G-BDD's in
+// one job per engine; every other patch and
 // the full G-MUT run on the bare runner; one final job, `nightly`, merges the reports.
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -7,6 +8,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { loadManifests } from '../run.mjs';
+import { ENGINES, STOP_AT_FIRST_FAILURE } from '../scripts/playwright-gate.ts';
 import { parsePatchName, readSelection, selectPatches } from '../scripts/selftest.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
@@ -27,6 +29,7 @@ interface Group {
   in_image?: boolean;
   selftest_only?: string;
   selftest_except?: string;
+  selftest_engines?: string;
 }
 interface Job {
   name?: string;
@@ -53,6 +56,7 @@ function selectionOf(g: Group) {
   const read = readSelection({
     SELFTEST_ONLY: g.selftest_only ?? '',
     SELFTEST_EXCEPT: g.selftest_except ?? '',
+    SELFTEST_ENGINES: g.selftest_engines ?? '',
   });
   expect(read.problem).toBeNull();
   return read.selection;
@@ -67,19 +71,30 @@ describe('the nightly workflow', () => {
   it("splits G-SELF's patches as the gauntlet does, with the browser gates' patches in the image", () => {
     expect(Object.fromEntries(groups.map((g) => [g.group, selectionOf(g)]))).toEqual({
       rest: { except: ['G-BDD', 'G-LH', 'G-A11Y', 'G-VIS', 'G-NOJS', 'G-FIT'] },
-      'selftest-bdd': { only: ['G-BDD'] },
+      'selftest-bdd-chromium': { only: ['G-BDD'], engines: ['chromium'] },
+      'selftest-bdd-firefox': { only: ['G-BDD'], engines: ['firefox'] },
+      'selftest-bdd-webkit': { only: ['G-BDD'], engines: ['webkit'] },
       'selftest-lh': { only: ['G-LH'] },
       'selftest-a11y': { only: ['G-A11Y'] },
       'selftest-pages': { only: ['G-VIS', 'G-NOJS', 'G-FIT'] },
     });
     const inImage = groups.filter((g) => g.in_image === true).map((g) => g.group);
     expect(inImage.sort()).toEqual(
-      ['selftest-a11y', 'selftest-bdd', 'selftest-lh', 'selftest-pages'].sort(),
+      [
+        'selftest-a11y',
+        'selftest-bdd-chromium',
+        'selftest-bdd-firefox',
+        'selftest-bdd-webkit',
+        'selftest-lh',
+        'selftest-pages',
+      ].sort(),
     );
     expect(step("Run this job's gates")?.env).toMatchObject({
       SELFTEST_ONLY: expr('matrix.selftest_only'),
       SELFTEST_EXCEPT: expr('matrix.selftest_except'),
+      SELFTEST_ENGINES: expr('matrix.selftest_engines'),
     });
+    expect(step("Run this job's gates")?.env).not.toHaveProperty('BDD_ENGINES');
     expect(step("Run this job's gates")?.run).toBe(`node gates/run.mjs ${expr('matrix.select')}`);
   });
 
@@ -91,13 +106,24 @@ describe('the nightly workflow', () => {
       expect(g.select).toBe('--profile nightly --only G-SELF');
   });
 
-  it('proves every self-test patch in exactly one job, so a new patch lands in rest', () => {
+  it("proves every self-test patch in exactly one job, G-BDD's once in each engine, so a new patch lands in rest", () => {
     const patches = readdirSync(join(ROOT, 'gates', 'selftest')).flatMap((f) => {
       const p = parsePatchName(f);
       return p ? [p] : [];
     });
-    const proven = groups.flatMap((g) => selectPatches(patches, selectionOf(g)).map((p) => p.file));
-    expect([...proven].sort()).toEqual(patches.map((p) => p.file).sort());
+    const proofs = (file: string, gates: string[], engines: readonly string[]) =>
+      gates.includes('G-BDD') ? engines.map((e) => `${file} in ${e}`) : [file];
+    const proven = groups.flatMap((g) => {
+      const selection = selectionOf(g);
+      const engines = (selection && 'only' in selection && selection.engines) || ENGINES;
+      return selectPatches(patches, selection).flatMap((p) => proofs(p.file, p.gates, engines));
+    });
+    const wanted = patches.flatMap((p) => proofs(p.file, p.gates, ENGINES));
+    expect(wanted.some((w) => w.endsWith(' in webkit'))).toBe(true);
+    expect([...proven].sort()).toEqual(wanted.sort());
+    expect(readFileSync(join(ROOT, '.github/workflows/nightly.yml'), 'utf8')).not.toContain(
+      STOP_AT_FIRST_FAILURE,
+    );
     const newPatch = parsePatchName('G-HTML+G-UNIT--a-new-patch.patch');
     const takers = groups.filter(
       (g) => newPatch && selectPatches([newPatch], selectionOf(g)).length === 1,

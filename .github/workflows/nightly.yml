@@ -1,9 +1,9 @@
 # Scheduled runs (whitepaper §6.1, §6.4; ADR-0002, ADR-0017). Owner-controlled.
 #
 # - nightly: the gauntlet's nightly profile: the full mutation run (G-MUT, every mutant again)
-#   and G-SELF (every patch in gates/selftest/). It runs in five jobs, which share G-SELF's
-#   patches as the gauntlet's selftest jobs do; those for the browser gates run in the CI image
-#   (ADR-0088). A final job merges their reports into one result. `pnpm gauntlet:nightly` runs
+#   and G-SELF (every patch in gates/selftest/). It runs in seven jobs, which share G-SELF's
+#   patches as the gauntlet's selftest jobs do, G-BDD's in one job per engine (ADR-0091); those for
+#   the browser gates run in the CI image (ADR-0088). A final job merges their reports into one result. `pnpm gauntlet:nightly` runs
 #   the same gates locally, in one run.
 # - links: the weekly report on links to other sites (§6.1 G-LINK). It never blocks: the job
 #   stays green whatever it finds, and the findings go to the job summary and the artifact.
@@ -40,9 +40,9 @@ jobs:
     if: github.event.schedule == '17 3 * * *' || inputs.run == 'nightly'
     uses: ./.github/workflows/ci-image-pin.yml
 
-  # The nightly profile in jobs side by side, split the way the gauntlet splits G-SELF (ADR-0088):
-  # the patches for G-BDD, G-LH and G-A11Y each alone, G-VIS's, G-NOJS's and G-FIT's together,
-  # all four in the CI image; every other patch, so a new patch lands there, and the full G-MUT
+  # The nightly profile in jobs side by side, split the way the gauntlet splits G-SELF (ADR-0088,
+  # ADR-0091): the patches for G-BDD in one job per engine, G-LH's and G-A11Y's each alone, G-VIS's,
+  # G-NOJS's and G-FIT's together, all in the CI image; every other patch, so a new patch lands there, and the full G-MUT
   # run in `rest`, on the bare runner, where G-REPRO's network-free build has always run.
   gates:
     name: nightly (${{ matrix.group }})
@@ -61,10 +61,21 @@ jobs:
           - group: rest
             select: --profile nightly
             selftest_except: G-BDD,G-LH,G-A11Y,G-VIS,G-NOJS,G-FIT
-          - group: selftest-bdd
+          - group: selftest-bdd-chromium
             in_image: true
             select: --profile nightly --only G-SELF
             selftest_only: G-BDD
+            selftest_engines: chromium
+          - group: selftest-bdd-firefox
+            in_image: true
+            select: --profile nightly --only G-SELF
+            selftest_only: G-BDD
+            selftest_engines: firefox
+          - group: selftest-bdd-webkit
+            in_image: true
+            select: --profile nightly --only G-SELF
+            selftest_only: G-BDD
+            selftest_engines: webkit
           - group: selftest-lh
             in_image: true
             select: --profile nightly --only G-SELF
@@ -142,6 +153,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           SELFTEST_ONLY: ${{ matrix.selftest_only }}
           SELFTEST_EXCEPT: ${{ matrix.selftest_except }}
+          SELFTEST_ENGINES: ${{ matrix.selftest_engines }}
         run: node gates/run.mjs ${{ matrix.select }}
 
       # Only after the gates ran: a job that failed before them, at `pnpm install` say, would
