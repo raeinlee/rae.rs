@@ -53,7 +53,7 @@ behavior and evidence, not implementation.
 
 ## Finishing a turn
 
-Never run G-SELF unless the owner asks; it runs nightly and on gate-change PRs (OD-8). This makes the rule apply to any agent, not just my sessions.
+Never run G-SELF unless the owner asks; it runs nightly and on gate-change PRs (OD-8).
 
 Two hooks guard your work (whitepaper §6.7):
 
@@ -75,7 +75,7 @@ The final output should clearly separate the different types of information:
 - Required human actions beyond reviewing and merging in step-by-step instructions.
 - Required human decisions with suggested options.
 
-If no human attention is needed byeond reviewing and merging, indicate: "none".
+If no human attention is needed beyond reviewing and merging, indicate: "none".
 
 ## Owner-controlled files
 
