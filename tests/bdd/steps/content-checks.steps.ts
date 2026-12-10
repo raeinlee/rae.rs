@@ -3,9 +3,12 @@
 // to a copy of the sample site and builds it (site-build.ts). The build's own checks are never
 // called here: the steps read the build's output and the files it wrote.
 
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { Given, Then } from './fixtures.ts';
-import { finishedBuild, state, useSampleSite, writeEntry } from './site-build.ts';
+import { encodedForms, filesWithNames, plainForms, readFiles } from './redaction.steps.ts';
+import { copyDir, finishedBuild, state, useSampleSite, writeEntry } from './site-build.ts';
 
 const post = (date: string, body: string[]) =>
   [
@@ -59,3 +62,60 @@ Given(
     await $testInfo.attach('post', { body: text, contentType: 'text/plain' });
   },
 );
+
+// --- A redacted name in another document (R-CNT-08) ---
+
+/** A fictional organisation, for this scenario only. */
+const ORG = 'Zyxquorbian Lantern Trust';
+
+Given('a copy of the sample site with a redacted work entry', () => {
+  useSampleSite();
+  writeEntry(
+    'work',
+    'redacted-lantern.md',
+    [
+      '---',
+      '# Scenario work entry. Fictional, for a build scenario only.',
+      'mock: true',
+      'title: "Scenario work entry"',
+      'role: "Scenario lamplighter"',
+      `org: "${ORG}"`,
+      'orgVisibility: redacted',
+      'orgDescriptor: "Fictional keeper of scenario lanterns"',
+      'period:',
+      '  start: "2025-01"',
+      'order: 2',
+      '---',
+      '',
+      'A fictional job, for a build scenario.',
+      '',
+    ].join('\n'),
+  );
+});
+
+Given("a post whose body names that entry's organisation, in another letter case", () => {
+  writeEntry(
+    'posts',
+    'mentions-org.md',
+    post('2026-01-21', [`Once worked at ${ORG.toUpperCase()}, as the scenario says.`]),
+  );
+});
+
+Then("the build fails, naming the post's file but not the organisation", async ({ $testInfo }) => {
+  const { status, output } = finishedBuild();
+  await $testInfo.attach('build output', { body: output, contentType: 'text/plain' });
+  expect(status, output).not.toBe(0);
+  expect(output).toContain(state.writtenFile);
+  const folded = output.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ');
+  expect(folded.includes(ORG.toLowerCase())).toBe(false);
+});
+
+Then("no file in dist\\/ contains the organisation's name", () => {
+  // A build that stops before writing pages leaves no dist/, and so no file that names it.
+  const dist = join(copyDir(), 'dist');
+  if (!existsSync(dist)) return;
+  const files = readFiles(dist);
+  if (files.size === 0) return;
+  const forms = (name: string) => [...plainForms(name), ...encodedForms(name)];
+  expect(filesWithNames(files, [ORG], forms)).toEqual([]);
+});
