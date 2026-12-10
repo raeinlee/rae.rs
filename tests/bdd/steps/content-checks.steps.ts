@@ -47,3 +47,15 @@ Then("the error names the post's file and the line of that text", async ({ $test
   expect(expectedLine).toBeGreaterThan(1);
   expect(output).toContain(`${state.writtenFile}:${expectedLine}`);
 });
+
+// --- A day that doesn't exist (R-CNT-01) ---
+
+Given(
+  'a copy of the sample site with a post dated {string}',
+  async ({ $testInfo }, date: string) => {
+    useSampleSite();
+    const text = post(date, ['A post dated a day the calendar lacks.']);
+    writeEntry('posts', 'no-such-day.md', text);
+    await $testInfo.attach('post', { body: text, contentType: 'text/plain' });
+  },
+);
