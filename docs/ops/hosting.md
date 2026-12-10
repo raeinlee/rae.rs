@@ -7,8 +7,9 @@ dashboards. GitHub holds no Cloudflare secrets, and agents never handle Cloudfla
 1. **GitHub app.** Install the "Cloudflare Workers & Pages" app with access to this repository,
    then authorize it for your own account. These are two separate steps.
 2. **Import.** In the Cloudflare dashboard, under Workers & Pages, create a Worker by importing
-   this repository. Name it `personal`, the `name` in `wrangler.jsonc`. If the two differ,
-   deploys go to a different Worker.
+   this repository. Name it `rae-rs`, the `name` in `wrangler.jsonc`. If the two differ,
+   deploys go to a different Worker. Its address, `https://rae-rs.r-lee-intl.workers.dev`, is
+   production until the domain (S7.3), and the site's own links point to it (ADR-0094).
 3. **Build command.** Settings › Build: set the build command to `pnpm build`. Keep the default
    deploy command (`npx wrangler deploy`) and preview command (`npx wrangler preview`).
 4. **Branches.** Settings › Build › Branch control: the production branch is the repository's
@@ -43,6 +44,11 @@ dashboards. GitHub holds no Cloudflare secrets, and agents never handle Cloudfla
   scenarios against production after each deploy to `master`, daily, and by hand from the Actions
   tab. A failure shows as a failed check on `master`'s newest commit, and GitHub emails you when a
   scheduled run fails. To run the same check from your
-  machine: `SITE_URL=https://personal.r-lee-intl.workers.dev pnpm test:deployed` (after
+  machine: `SITE_URL=https://rae-rs.r-lee-intl.workers.dev pnpm test:deployed` (after
   `pnpm build`).
+- The site's own links (canonical addresses, `og:url`, JSON-LD, the feed, the sitemap and
+  `robots.txt`) lead to the production address, set once as `SITE_ADDRESS` in
+  `src/lib/page/feeds.ts`. To check that they lead to the deployed pages, run
+  `SITE_URL=https://rae-rs.r-lee-intl.workers.dev pnpm test:deployed`, which also runs
+  `features/site/deployed-links.feature`.
 - A push to `master` deploys to the production `workers.dev` address.
