@@ -815,7 +815,7 @@ hold until S2.7 changes them.
 | S1.9 M1 QA run | `m1/s1.9-qa` | none | done (PR #70): 5 failures, S1.10, S1.11 and an owner `gate-change` |
 | Worker names `rae-rs` and `rae-rs-engineering` (`spec-change`, owner) | `spec-change/worker-names` | none | done (ADR-0093) |
 | S1.10 Fix QA F1: the site's address and the production check | `m1/s1.10-site-address` | G-BDD, production check | done (PR #75, ADR-0094) |
-| S1.11 Fix QA F2 to F5: the build refuses bad content | `m1/s1.11-content-validation` | G-BDD, G-UNIT | todo |
+| S1.11 Fix QA F2 to F5: the build refuses bad content | `m1/s1.11-content-validation` | G-BDD, G-UNIT | in review (ADR-0096, ADR-0097) |
 | Gate-change for QA F1 (owner): the production check's host | `gate-change/m1-qa` | production check, G-SELF | in review (ADR-0095) |
 
 Slices run in this order. S1.5 runs before S1.3a so that post pages get their baselines once,
@@ -1146,6 +1146,13 @@ its ADR in the named slice.
     stays, since §6.6 and `redaction.feature` use it. No baseline changes.
 - **Exit criteria:** each test fails before its change and passes after; the mock content and the
   sample site still build.
+- **Done so far (ADR-0096, ADR-0097):** three new feature files, `inline-math.feature`,
+  `dates.feature` and `redaction-elsewhere.feature`, each committed failing before its fix. The
+  build names `file:line` for F2, the file and `date` for F3, and the file and fields but never
+  the name for F4, which also reads log entries, `site.yml` and other work entries. A failed
+  `pnpm build` removes `dist/`. F5 is accepted in ADR-0097. The unit and property tests follow
+  their fixes, since the pre-commit hook runs them. The new scenarios open no browser but run in
+  all three engines until the owner lists them in `ONE_ENGINE_SCENARIOS` (`gates/`).
 
 ### Gate-change for QA F1 (owner)
 
