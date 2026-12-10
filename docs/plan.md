@@ -814,9 +814,9 @@ hold until S2.7 changes them.
 | G-BDD faster: the visitor reuses a scenario's page and context, then one job per engine (`gate-change`) | `perf/bdd-reuse-context`, `gate-change/bdd-per-engine` | G-BDD, G-SELF | reuse done (PR #63); per-engine in review (ADR-0089) |
 | S1.9 M1 QA run | `m1/s1.9-qa` | none | done (PR #70): 5 failures, S1.10, S1.11 and an owner `gate-change` |
 | Worker names `rae-rs` and `rae-rs-engineering` (`spec-change`, owner) | `spec-change/worker-names` | none | done (ADR-0093) |
-| S1.10 Fix QA F1: the site's address and the production check | `m1/s1.10-site-address` | G-BDD, production check | in review (ADR-0094); the owner's `gate-change` follows it |
+| S1.10 Fix QA F1: the site's address and the production check | `m1/s1.10-site-address` | G-BDD, production check | done (PR #75, ADR-0094) |
 | S1.11 Fix QA F2 to F5: the build refuses bad content | `m1/s1.11-content-validation` | G-BDD, G-UNIT | todo |
-| Gate-change for QA F1 (owner): the production check's host | `gate-change/m1-qa` | production check, G-SELF | todo; after S1.10 |
+| Gate-change for QA F1 (owner): the production check's host | `gate-change/m1-qa` | production check, G-SELF | in review (ADR-0095) |
 
 Slices run in this order. S1.5 runs before S1.3a so that post pages get their baselines once,
 with math and code already rendered. S1.5b runs before S1.3a and S1.3b (owner, 2026-12-04): it
