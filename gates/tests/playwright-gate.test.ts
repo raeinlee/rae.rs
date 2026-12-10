@@ -1,6 +1,8 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { availableParallelism } from 'node:os';
 import { dirname, join } from 'node:path';
+import { AstBuilder, compile, GherkinClassicTokenMatcher, Parser } from '@cucumber/gherkin';
 import { describe, expect, it } from 'vitest';
 import {
   BDD_ENGINES,
@@ -757,6 +759,119 @@ describe('oneEngineGrep', () => {
     for (const listed of ONE_ENGINE_SCENARIOS) {
       expect(scenarios).toContainEqual(expect.objectContaining(listed));
     }
+  });
+});
+
+/** The fixtures that open a browser page: a step that takes one opens a page (ADR-0059, ADR-0098). */
+const PAGE_FIXTURES = ['visitor', 'page', 'context', 'browser'];
+const REPO = join(import.meta.dirname, '..', '..');
+const STEPS_DIR = join(REPO, 'tests', 'bdd', 'steps');
+
+/** The cucumber-expressions that playwright-bdd itself matches steps with, so the match is its own. */
+interface Expressions {
+  CucumberExpression: new (
+    expression: string,
+    registry: unknown,
+  ) => { match(text: string): unknown[] | null };
+  ParameterTypeRegistry: new () => unknown;
+}
+const expressions = createRequire(createRequire(import.meta.url).resolve('playwright-bdd'))(
+  '@cucumber/cucumber-expressions',
+) as Expressions;
+
+interface StepDefinition {
+  at: string;
+  /** A Cucumber expression, or a regular expression written as one. */
+  pattern: string | RegExp;
+  /** The fixtures its callback takes, or null when the callback is not written inline. */
+  fixtures: string[] | null;
+}
+
+/**
+ * Every Given, When and Then in tests/bdd/steps/ with its pattern and the fixtures its callback
+ * destructures. A string pattern with an interpolation (`${…}`) matches any text in its place.
+ */
+function stepDefinitions(): StepDefinition[] {
+  const call =
+    /\b(?:Given|When|Then)\(\s*(?:(['"`])((?:\\.|(?!\1)[^\\])*)\1|\/((?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\\\n])+)\/)\s*,\s*(?:async\s*)?(?:\(([^)]*)\)\s*=>)?/g;
+  return readdirSync(STEPS_DIR, { recursive: true, encoding: 'utf8' })
+    .filter((path) => path.endsWith('.ts'))
+    .flatMap((path) => {
+      const source = readFileSync(join(STEPS_DIR, path), 'utf8');
+      return [...source.matchAll(call)].map((m) => ({
+        at: `${path}:${source.slice(0, m.index).split('\n').length}`,
+        pattern: m[3] === undefined ? stringPattern(m[2] ?? '') : new RegExp(m[3]),
+        fixtures: fixturesTaken(m[4]),
+      }));
+    });
+}
+
+/** A string pattern as written, without escapes; an interpolation becomes an anonymous parameter. */
+const stringPattern = (text: string) => text.replace(/\$\{[^}]*\}/g, '{}').replace(/\\(.)/g, '$1');
+
+/** The names a callback's first parameter destructures; null when there is no inline callback. */
+function fixturesTaken(params: string | undefined): string[] | null {
+  if (params === undefined) return null;
+  const first = /^\s*\{([^}]*)\}/.exec(params)?.[1] ?? '';
+  return first
+    .split(',')
+    .map((p) => (p.split(':')[0] ?? '').trim())
+    .filter((p) => p !== '');
+}
+
+/** The text of each step of a scenario, without its keyword. */
+function stepsOf(listed: { file: string; name: string }): string[] {
+  let next = 0;
+  const newId = () => String(next++);
+  const parser = new Parser(new AstBuilder(newId), new GherkinClassicTokenMatcher());
+  const doc = parser.parse(readFileSync(join(REPO, listed.file), 'utf8'));
+  const pickle = compile(doc, listed.file, newId).find((p) => p.name === listed.name);
+  return pickle?.steps.map((s) => s.text) ?? [];
+}
+
+describe('ONE_ENGINE_SCENARIOS (ADR-0059, ADR-0098)', () => {
+  const definitions = stepDefinitions();
+  const registry = new expressions.ParameterTypeRegistry();
+  const matching = (text: string) =>
+    definitions.filter((d) =>
+      d.pattern instanceof RegExp
+        ? d.pattern.test(text)
+        : new expressions.CucumberExpression(d.pattern, registry).match(text),
+    );
+  /** Why a scenario's steps may open a page: each step must match one definition, written inline, that takes no page fixture. */
+  const pageProblems = (scenario: { file: string; name: string }): string[] => {
+    const steps = stepsOf(scenario);
+    if (steps.length === 0) return [`${scenario.file}: "${scenario.name}" has no steps`];
+    return steps.flatMap((text) => {
+      const where = `${scenario.file}: "${scenario.name}", step "${text}"`;
+      const found = matching(text);
+      if (found.length !== 1) return [`${where} matches ${found.length} step definitions`];
+      const [{ at, fixtures }] = found as [StepDefinition];
+      if (fixtures === null) return [`${where} has no inline callback (${at})`];
+      const opens = fixtures.filter((f) => PAGE_FIXTURES.includes(f));
+      return opens.length === 0 ? [] : [`${where} takes ${opens.join(', ')} (${at})`];
+    });
+  };
+
+  it('reads every step definition in tests/bdd/steps/', () => {
+    const calls = readdirSync(STEPS_DIR, { recursive: true, encoding: 'utf8' })
+      .filter((path) => path.endsWith('.ts'))
+      .flatMap((path) => [
+        ...readFileSync(join(STEPS_DIR, path), 'utf8').matchAll(/\b(?:Given|When|Then)\(/g),
+      ]);
+    expect(definitions).toHaveLength(calls.length);
+  });
+
+  it('lists only scenarios none of whose steps opens a page', () => {
+    expect(ONE_ENGINE_SCENARIOS.flatMap(pageProblems)).toEqual([]);
+  });
+
+  it('finds the step that opens a page in a scenario that builds and then opens one', () => {
+    const scenario = {
+      file: 'features/site/posts.feature',
+      name: 'Maths and code in a post render without a script',
+    };
+    expect(pageProblems(scenario).join('\n')).toMatch(/takes visitor/);
   });
 });
 
