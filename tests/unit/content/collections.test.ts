@@ -26,11 +26,15 @@ import {
   workSchema,
 } from '../../../src/lib/content/collections.ts';
 
+// Dates as the loader hands them to the schema: the text the file writes (ADR-0096).
 const post = {
   title: 'A post',
   summary: 'A summary.',
-  date: new Date('2026-01-01'),
+  date: '2026-01-01',
 };
+
+/** The day the schema makes of the fixtures' date. */
+const DAY = new Date('2026-01-01T00:00:00Z');
 
 const work = {
   title: 'A job',
@@ -41,7 +45,7 @@ const work = {
   order: 1,
 };
 
-const log = { date: new Date('2026-01-01'), kind: 'talk', title: 'A talk' };
+const log = { date: '2026-01-01', kind: 'talk', title: 'A talk' };
 
 /** The dotted paths of the fields a parse rejects. */
 function rejected(schema: { safeParse: (v: unknown) => unknown }, value: unknown): string[] {
@@ -56,6 +60,7 @@ describe('posts', () => {
   it('fills in the defaults', () => {
     expect(postSchema.parse(post)).toEqual({
       ...post,
+      date: DAY,
       tags: [],
       draft: false,
       lang: 'en',
@@ -64,7 +69,7 @@ describe('posts', () => {
 
   it('accepts every field set', () => {
     const full = { ...post, tags: ['a'], draft: true, lang: 'ja', mock: true };
-    expect(postSchema.parse(full)).toEqual(full);
+    expect(postSchema.parse(full)).toEqual({ ...full, date: DAY });
   });
 
   it('accepts a summary of exactly 160 characters, counting characters rather than code units', () => {
@@ -239,7 +244,7 @@ describe('log', () => {
 
   it('accepts a link and a note', () => {
     const full = { ...log, url: 'https://example.org/talk', note: 'A note', mock: true };
-    expect(logSchema.parse(full)).toEqual(full);
+    expect(logSchema.parse(full)).toEqual({ ...full, date: DAY });
   });
 
   it.each([
