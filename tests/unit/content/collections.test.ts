@@ -1,6 +1,6 @@
 // The collection schemas and where they read from (R-CNT-01, ADR-0032).
 
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -15,6 +15,7 @@ import {
   forbidMock,
   hasRealEntries,
   isProduction,
+  keepWrittenDates,
   LOG_KINDS,
   logSchema,
   MOCK_IN_PRODUCTION,
@@ -24,6 +25,7 @@ import {
   SUMMARY_MAX,
   sources,
   workSchema,
+  writtenDate,
 } from '../../../src/lib/content/collections.ts';
 
 // Dates as the loader hands them to the schema: the text the file writes (ADR-0096).
@@ -104,6 +106,10 @@ describe('posts', () => {
     ['a missing date', { date: undefined }, 'date'],
     ['a date that is not a day', { date: '2026-13-01' }, 'date'],
     ['a null date', { date: null }, 'date'],
+    ['a day the calendar lacks (QA F3)', { date: '2026-02-30' }, 'date'],
+    ['29 February outside a leap year', { date: '2026-02-29' }, 'date'],
+    ['a date with a time', { date: '2026-02-03T10:00:00Z' }, 'date'],
+    ['a date object, which only YAML timestamps make (ADR-0096)', { date: DAY }, 'date'],
     ['tags that are not a list', { tags: 'a' }, 'tags'],
     ['an empty tag', { tags: [''] }, 'tags.0'],
     ['a draft flag that is not true or false', { draft: 'yes' }, 'draft'],
@@ -250,12 +256,79 @@ describe('log', () => {
   it.each([
     ['an unknown kind', { kind: 'podcast' }, 'kind'],
     ['a missing date', { date: undefined }, 'date'],
+    ['a day the calendar lacks (QA F3)', { date: '2026-04-31' }, 'date'],
     ['a missing title', { title: undefined }, 'title'],
     ['a link that is not a web address', { url: 'not a url' }, 'url'],
     ['an empty note', { note: '' }, 'note'],
     ['an unknown field', { link: 'https://example.org/' }, ''],
   ])('rejects %s', (_, change, path) => {
     expect(rejected(logSchema, { ...log, ...change })).toEqual([path]);
+  });
+});
+
+describe('dates as the file writes them (ADR-0096)', () => {
+  const rolled = new Date('2026-03-02T00:00:00Z');
+
+  it("gives back a frontmatter's date as written, where YAML made it another day", () => {
+    const text = '---\ntitle: "T"\ndate: 2026-02-30\n---\n\nBody with date: 2020-01-01\n';
+    expect(writtenDate({ title: 'T', date: rolled }, text)).toEqual({
+      title: 'T',
+      date: '2026-02-30',
+    });
+  });
+
+  it('gives back the date of a frontmatter that ends the file', () => {
+    expect(writtenDate({ date: rolled }, '---\ndate: 2026-02-30\n---')).toEqual({
+      date: '2026-02-30',
+    });
+  });
+
+  it('says what a date must be', () => {
+    const result = postSchema.safeParse({ ...post, date: '2026-02-30' });
+    expect(result.error?.issues[0]?.message).toBe(
+      'must be a day the calendar has, written YYYY-MM-DD',
+    );
+  });
+
+  it("gives back a YAML file's date as written", () => {
+    expect(writtenDate({ date: rolled }, 'kind: talk\ndate: 2026-02-30\n')).toEqual({
+      date: '2026-02-30',
+    });
+  });
+
+  it('leaves data alone when its date is already text, missing or not plain text in the file', () => {
+    expect(writtenDate({ date: '2026-02-30' }, 'date: 2026-02-28\n')).toEqual({
+      date: '2026-02-30',
+    });
+    expect(writtenDate({ title: 'T' }, 'title: T\n')).toEqual({ title: 'T' });
+    expect(writtenDate(null, '')).toBeNull();
+    expect(writtenDate('text', 'date: 2026-01-01\n')).toBe('text');
+    expect(writtenDate({ date: rolled }, 'date: [2026-02-30]\n')).toEqual({ date: rolled });
+    expect(writtenDate({ date: rolled }, '')).toEqual({ date: rolled });
+  });
+
+  it("hands the schema each entry's date as its file writes it", async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'written-dates-'));
+    try {
+      const file = join(dir, 'a.yml');
+      writeFileSync(file, 'date: 2026-02-30\n');
+      const seen: unknown[] = [];
+      const inner = {
+        name: 'inner',
+        load: async (context: { parseData: (props: object) => Promise<unknown> }) => {
+          await context.parseData({ id: 'a', data: { date: rolled }, filePath: file });
+          await context.parseData({ id: 'b', data: { date: rolled } });
+        },
+      };
+      const loader = keepWrittenDates(inner as never);
+      expect(loader.name).toBe('inner');
+      await loader.load({
+        parseData: async (props: { data: unknown }) => seen.push(props.data),
+      } as never);
+      expect(seen).toEqual([{ date: '2026-02-30' }, { date: rolled }]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
