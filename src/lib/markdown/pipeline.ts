@@ -1,7 +1,8 @@
 // The Markdown pipeline for .md and .mdx (R-CNT-07, ADR-0039). astro.config.mjs hands it to
 // Astro as `markdown`; @astrojs/mdx inherits it, so posts and work entries render the same way.
 //
-// - Math: remark-math reads $…$ and $$…$$, rehype-katex renders them as MathML only. KaTeX's HTML
+// - Math: remark-math reads $…$ and $$…$$, rehype-katex renders them as MathML only. Inline math
+//   followed directly by a digit stops the build, naming the file and line (math-digits.ts). KaTeX's HTML
 //   output would need its stylesheet and about 20 font families (R-NFR-03 allows 2; Q2 in
 //   docs/plan.md); every supported browser renders MathML natively.
 // - Code: Shiki's css-variables theme colours tokens with --astro-code-* variables, which
@@ -16,10 +17,11 @@ import { unified } from '@astrojs/markdown-remark';
 import rehypeKatex from 'rehype-katex';
 import remarkMath from 'remark-math';
 import { classesNotStyles } from './code-classes.ts';
+import { remarkMathDigits } from './math-digits.ts';
 
 export const markdown = {
   processor: unified({
-    remarkPlugins: [remarkMath],
+    remarkPlugins: [remarkMath, remarkMathDigits],
     rehypePlugins: [[rehypeKatex, { output: 'mathml' }]],
   }),
   shikiConfig: { theme: 'css-variables' as const, transformers: [classesNotStyles] },
