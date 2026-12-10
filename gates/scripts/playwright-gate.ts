@@ -53,7 +53,8 @@ export const ONE_ENGINE = 'chromium';
 export const ONE_ENGINE_TAG = '@harness';
 /**
  * Scenarios whose steps only build the site, and read the build's exit code, output and files.
- * A listed scenario that no longer exists simply runs in every engine again.
+ * A scenario is listed only if none of its steps takes a fixture that opens a page (ADR-0098); the
+ * gate's tests check both that and that each listed scenario exists.
  */
 export const ONE_ENGINE_SCENARIOS: { file: string; feature: string; name: string }[] = [
   {
@@ -80,6 +81,36 @@ export const ONE_ENGINE_SCENARIOS: { file: string; feature: string; name: string
     file: 'features/content/mock-content.feature',
     feature: 'Mock content',
     name: 'A production build with a mock post fails, naming it',
+  },
+  {
+    file: 'features/content/dates.feature',
+    feature: 'Dates are days that exist',
+    name: 'A date that does not exist stops the build',
+  },
+  {
+    file: 'features/content/drafts.feature',
+    feature: 'Drafts stay unpublished',
+    name: "A post that doesn't say whether it is a draft is published",
+  },
+  {
+    file: 'features/content/inline-math.feature',
+    feature: 'Inline maths that reads like two prices stops the build',
+    name: 'Inline maths followed directly by a digit stops the build',
+  },
+  {
+    file: 'features/content/redaction-elsewhere.feature',
+    feature: 'A redacted name stops the build wherever it is written',
+    name: 'A redacted name in any other document stops the build',
+  },
+  {
+    file: 'features/content/redaction.feature',
+    feature: 'Redacted organisations stay redacted',
+    name: "A redacted name in the entry's own fields stops the build",
+  },
+  {
+    file: 'features/content/redaction.feature',
+    feature: 'Redacted organisations stay redacted',
+    name: "A redacted name in the entry's file name stops the build",
   },
   {
     file: 'features/site/reproducible-build.feature',
