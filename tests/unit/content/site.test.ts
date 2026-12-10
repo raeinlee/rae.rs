@@ -15,6 +15,7 @@ import {
   REQUIRED,
   SITE_FILE,
   type SiteFile,
+  siteDocuments,
 } from '../../../src/lib/content/site.ts';
 
 const copy = (tag: string) => ({
@@ -307,6 +308,20 @@ describe('loadSite', () => {
     'work/a.md': '',
     'log/a.yml': '',
   };
+
+  it('lists the site.yml files a build may read, for the redaction check (R-CNT-08)', () => {
+    const cwd = project({ 'site.yml': 'a: 1\n', '_mock/site.yml': 'b: 2\n' });
+    const env = { CONTENT_ROOT: 'content' };
+    expect(siteDocuments(env, cwd)).toEqual([
+      { filePath: 'content/site.yml', data: { a: 1 } },
+      { filePath: 'content/_mock/site.yml', data: { b: 2 } },
+    ]);
+    expect(siteDocuments({ ...env, SITE_ENV: 'production' }, cwd)).toEqual([
+      { filePath: 'content/site.yml', data: { a: 1 } },
+    ]);
+    expect(siteDocuments(env, project({ 'site.yml': 'just text\n' }))).toEqual([]);
+    expect(siteDocuments(env, project({ 'site.yml': '' }))).toEqual([]);
+  });
 
   it('reads the content folder CONTENT_ROOT names', () => {
     const cwd = project({ 'site.yml': yaml(copy('real')), ...allEntries });
