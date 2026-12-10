@@ -424,7 +424,7 @@ decided in the PR of its slice.
 ### S4.2 Production Worker configuration
 
 - **R-IDs:** R-NFR-06. **Gates:** G-HEADERS.
-- **Adds:** `wrangler.production.jsonc` for `personal` (direct upload, preview URLs off, §4.6.5).
+- **Adds:** `wrangler.production.jsonc` for `rae-rs` (direct upload, preview URLs off, §4.6.5).
   `wrangler.jsonc` stays as it is until S7.2.
 
 ### S4.3a G-CHAIN and the reference verifier in G-KAT (`gate-change`)
@@ -631,7 +631,7 @@ decided in the PR of its slice.
 
 - **R-IDs:** R-NFR-06. **Gates:** G-HEADERS.
 - **Needs:** E2 passed (`docs/ops/experiments/e2-hosting/results.md`).
-- **Adds:** `wrangler.jsonc` becomes `personal-engineering`; `docs/ops/hosting.md` rewritten. The
+- **Adds:** `wrangler.jsonc` becomes `rae-rs-engineering`; `docs/ops/hosting.md` rewritten. The
   owner's dashboard steps are in the PR.
 
 ### S7.3 Genesis, pin, adoption, block 1 (owner)
@@ -709,7 +709,7 @@ Each gets its ADR in the slice named.
   it from S4.3a, which §6.1 places in M4. ADR in S2.17.
 - **The fixture chain's block 1 is reproducible:** its time and `code` come from the commit
   being built, never from the clock (P6, G-REPRO). ADR in S4.1.
-- **`wrangler.jsonc` keeps the name `personal` until the cutover,** so engineering deploys keep
+- **`wrangler.jsonc` keeps the name `rae-rs` until the cutover,** so engineering deploys keep
   working; `wrangler.production.jsonc` exists from S4.2 for G-HEADERS. ADR in S4.2.
 
 ---
@@ -813,7 +813,8 @@ hold until S2.7 changes them.
 | CI image for the browser gates (`gate-change`): A image, A.1 its env, A.2 its fonts, B gauntlet in it, nightly in it | `gate-change/ci-image`, `-env`, `-fonts`, `-pin`, `-nightly` | G-BDD, G-LH, G-A11Y, G-VIS, G-NOJS, G-FIT, G-SELF | A, A.1, A.2, B done (PR #57, #58, #60, #59); nightly in review (PR #61) |
 | G-BDD faster: the visitor reuses a scenario's page and context, then one job per engine (`gate-change`) | `perf/bdd-reuse-context`, `gate-change/bdd-per-engine` | G-BDD, G-SELF | reuse done (PR #63); per-engine in review (ADR-0089) |
 | S1.9 M1 QA run | `m1/s1.9-qa` | none | done (PR #70): 5 failures, S1.10, S1.11 and an owner `gate-change` |
-| S1.10 Fix QA F1: the site's address and the production check | `m1/s1.10-site-address` | G-BDD, production check | todo; the owner's `gate-change` follows it |
+| Worker names `rae-rs` and `rae-rs-engineering` (`spec-change`, owner) | `spec-change/worker-names` | none | in review (ADR-0093) |
+| S1.10 Fix QA F1: the site's address and the production check | `m1/s1.10-site-address` | G-BDD, production check | todo; after the Worker-names `spec-change`; the owner's `gate-change` follows it |
 | S1.11 Fix QA F2 to F5: the build refuses bad content | `m1/s1.11-content-validation` | G-BDD, G-UNIT | todo |
 | Gate-change for QA F1 (owner): the production check's host | `gate-change/m1-qa` | production check, G-SELF | todo; after S1.10 |
 
@@ -1103,6 +1104,8 @@ its ADR in the named slice.
 - **Owner decision (2026-12-10):** production is `https://rae-rs.r-lee-intl.workers.dev` until S7.3,
   the host `master` deploys to. The address stays committed in one place, the site address
   setting (Q4), because it is part of the published bytes (P6, R-NFR-08).
+- **Depends on:** the `spec-change` PR for ADR-0093 (`spec-change/worker-names`): the whitepaper
+  and this plan name the Workers `rae-rs` and `rae-rs-engineering`. S1.10 merges after it.
 - **Adds:**
   - A failing test first: the scenario "The deployed site's own links lead to its pages"
     (`docs/qa/M1.md` Step 2, A10), run against the production host after each deploy.

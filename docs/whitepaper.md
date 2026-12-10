@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.11.3 |
+| Version | 0.11.4 |
 | Date | 2026-12-10 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.11.4: Renamed the Workers after the repository's rename to `rae.rs` (ADR-0093): production is `rae-rs` and the engineering Worker is `rae-rs-engineering`, in §4.1, §4.6.5, §8 (S7.2) and D-5. Nothing else changes.
 - 0.11.3: Brought §6.1 in line with the CI layout of ADR-0091. CI proves G-SELF's G-BDD patches in one job per engine, so each engine must catch them on its own, and the `gauntlet` check fails G-SELF unless each engine was proved in exactly one job. `pnpm gauntlet:selftest` still proves them in every engine in one local run.
 - 0.11.2: Brought §6.1 in line with the CI layout of ADR-0089. CI runs G-BDD in one job per engine, and the `gauntlet` check merges their reports into one G-BDD result. `pnpm gauntlet` still runs every engine in one local run.
 - 0.11.1: R-NFR-03 says what S1.8 decided and enforces (ADR-0084, ADR-0085). The fonts a page's first screen uses are preloaded and usually arrive before the page is shown, and then nothing moves. A font that arrives later may make prose re-wrap by whole lines, but the header, the navigation and the column stay put and no line changes height. Sizes and spacing don't depend on which font is showing. R-NFR-01 says Lighthouse measures a normal load and leaves late fonts to R-NFR-03. No threshold changes.
@@ -511,7 +512,7 @@ Versions checked on npm on 2026-11-27, and `@astrojs/markdown-remark` on 2026-12
 | Link checking | `linkinator` | 8.x |
 | Secrets | gitleaks | current |
 | CI | GitHub Actions | n/a |
-| Hosting | Cloudflare Workers Static Assets (no Worker code). Production: the Worker `personal`, by direct upload from the owner's publication workflow only. Engineering: the Worker `personal-engineering`, connected to Git, with mock-only previews per branch (D-5, §4.6, ADR-0071). No deploy secrets in GitHub. | n/a |
+| Hosting | Cloudflare Workers Static Assets (no Worker code). Production: the Worker `rae-rs`, by direct upload from the owner's publication workflow only. Engineering: the Worker `rae-rs-engineering`, connected to Git, with mock-only previews per branch (D-5, §4.6, ADR-0071). No deploy secrets in GitHub. | n/a |
 
 ### 4.2 Repository layout
 
@@ -1118,8 +1119,8 @@ Production uses only the code version the owner adopted (R-PUB-06, ADR-0070).
 
 Two Workers on the owner's Cloudflare account (D-5, ADR-0071):
 
-- **`personal` (production):** direct upload only, from the owner's publication workflow, with a token scoped to Workers kept in `~/vpw/secrets/`. Preview URLs are off, and the `workers.dev` address is turned off once a domain exists. Hosting rollbacks are forbidden: a rollback is a new block.
-- **`personal-engineering`:** connected to Git; it serves `preview` builds of every branch and of `master`.
+- **`rae-rs` (production):** direct upload only, from the owner's publication workflow, with a token scoped to Workers kept in `~/vpw/secrets/`. Preview URLs are off, and the `workers.dev` address is turned off once a domain exists. Hosting rollbacks are forbidden: a rollback is a new block.
+- **`rae-rs-engineering`:** connected to Git; it serves `preview` builds of every branch and of `master`.
 
 The production check (ADR-0026) runs after each deploy, daily and on demand, against the live sitemap's routes. The daily check also compares the live tip with the ledger's tip, and rebuilds the live state on Linux from public inputs (the published documents, the ledger's records and the tip's `code`), which must equal the live site byte for byte. In a trial, mock builds on macOS and on Linux from the same inputs were byte-identical. The trial is repeated once the fixture chain exists.
 
@@ -1571,7 +1572,7 @@ Slices for M2, M4, M5 and M7 are planned in `docs/plan.md`. Each new or changed 
 ### M7: Content and launch
 
 - S7.1 The owner writes `site.yml`, the work entries, the log and the first posts in the editorial store. Agents only report schema errors the owner shows them (§2.3).
-- S7.2 Hosting cutover, after the trial on disposable Workers: `personal` becomes direct upload only, and `personal-engineering` serves previews (§4.6.5).
+- S7.2 Hosting cutover, after the trial on disposable Workers: `rae-rs` becomes direct upload only, and `rae-rs-engineering` serves previews (§4.6.5).
 - S7.3 Genesis ceremony in the Signer account with the genesis message (D-4); genesis accepted into the ledger repository; the owner's pin PR (`chain.pin.json`) merges; the owner adopts that commit; the first publication creates block 1.
 - S7.4 Production domain and launch checklist: Search Console verification, RSS validation, social card check, the first anchored timestamp, and the reference verifier run from a clean environment, one that never had the TypeScript code, against production.
 
@@ -1598,7 +1599,7 @@ Agents use the default until the owner decides. A row marked "Decided" records t
 | D-2 | Domain name | Owner to choose | M7 |
 | D-3 | Typefaces | IBM Plex Mono and IBM Plex Sans (both OFL, designed as a family) | M1 |
 | D-4 | Genesis message | Owner writes it, in the genesis ceremony. It is committed inline in genesis and can never change after launch. | M7 |
-| D-5 | Hosting | Cloudflare Workers Static Assets. Production (`personal`) by direct upload from the owner's publication workflow; engineering previews (`personal-engineering`) through Cloudflare's Git integration. The cutover happens at launch, after a trial on disposable Workers (ADR-0071) | M7 |
+| D-5 | Hosting | Cloudflare Workers Static Assets. Production (`rae-rs`) by direct upload from the owner's publication workflow; engineering previews (`rae-rs-engineering`) through Cloudflare's Git integration. The cutover happens at launch, after a trial on disposable Workers (ADR-0071) | M7 |
 | D-6 | Analytics | None | M7 |
 | D-7 | Signing key | A dedicated Ed25519 key, permanent for protocol v1. If it is lost or compromised, the owner publishes a statement and starts a new genesis whose message names the old tip | M5 |
 | D-8 | Proof-of-work difficulty | Fixed at 16 bits by the protocol version | M2 |
