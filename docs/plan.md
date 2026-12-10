@@ -815,9 +815,10 @@ hold until S2.7 changes them.
 | S1.9 M1 QA run | `m1/s1.9-qa` | none | done (PR #70): 5 failures, S1.10, S1.11 and an owner `gate-change` |
 | Worker names `rae-rs` and `rae-rs-engineering` (`spec-change`, owner) | `spec-change/worker-names` | none | done (ADR-0093) |
 | S1.10 Fix QA F1: the site's address and the production check | `m1/s1.10-site-address` | G-BDD, production check | done (PR #75, ADR-0094) |
-| S1.11 Fix QA F2 to F5: the build refuses bad content | `m1/s1.11-content-validation` | G-BDD, G-UNIT | in review (ADR-0096, ADR-0097) |
+| S1.11 Fix QA F2 to F5: the build refuses bad content | `m1/s1.11-content-validation` | G-BDD, G-UNIT | done (PR #78, ADR-0096, ADR-0097) |
 | Gate-change for QA F1 (owner): the production check's host | `gate-change/m1-qa` | production check, G-SELF | in review (ADR-0095) |
-| Build-only scenarios in one engine (`gate-change`, owner-directed): S1.11's six build-only scenarios in Chromium only, and a test that a listed scenario opens no page | `gate-change/one-engine-build-scenarios` | G-BDD, G-UNIT, G-SELF | in review (ADR-0098) |
+| Build-only scenarios in one engine (`gate-change`, owner-directed): S1.11's six build-only scenarios in Chromium only, and a test that a listed scenario opens no page | `gate-change/one-engine-build-scenarios` | G-BDD, G-UNIT, G-SELF | done (PR #79, ADR-0098) |
+| Name `ONE_ENGINE_SCENARIOS` in whitepaper §6.1's G-BDD row (`spec-change`, owner-directed) | `spec-change/one-engine-wording` | none | in review (whitepaper 0.11.5) |
 
 Slices run in this order. S1.5 runs before S1.3a so that post pages get their baselines once,
 with math and code already rendered. S1.5b runs before S1.3a and S1.3b (owner, 2026-12-04): it
@@ -1152,8 +1153,8 @@ its ADR in the named slice.
   build names `file:line` for F2, the file and `date` for F3, and the file and fields but never
   the name for F4, which also reads log entries, `site.yml` and other work entries. A failed
   `pnpm build` removes `dist/`. F5 is accepted in ADR-0097. The unit and property tests follow
-  their fixes, since the pre-commit hook runs them. The new scenarios open no browser but run in
-  all three engines until the owner lists them in `ONE_ENGINE_SCENARIOS` (`gates/`).
+  their fixes, since the pre-commit hook runs them. The new scenarios open no browser, and ADR-0098
+  lists them in `ONE_ENGINE_SCENARIOS` (`gates/`), so they run in Chromium only.
 
 ### Gate-change for QA F1 (owner)
 
