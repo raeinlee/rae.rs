@@ -11,8 +11,7 @@ paths:
 
 The byte formats are the spec: protocol v1 in whitepaper §4.4. This file only says how to work on
 code that implements them. Where it and the whitepaper differ, the whitepaper wins. Never restate
-or guess a format here or in code comments: read §4.4. Until a version of the whitepaper states
-protocol v1 there, no code implements any block, record or tree format, old or new.
+or guess a format here or in code comments: read §4.4.
 
 ## Rules
 
