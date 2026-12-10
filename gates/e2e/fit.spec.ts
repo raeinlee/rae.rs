@@ -5,9 +5,12 @@
 //   ancestor up to <body> whose display isn't `inline` or `contents`, allowing 1 px for rounding.
 // - Text inside a box that scrolls sideways on purpose (overflow-x `auto` or `scroll`: code
 //   blocks, wide math, wide tables) is exempt from the second check, not the first.
+//
+// Each check opens its address in the worker's page for its width (page-reuse.ts, ADR-0092).
 
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { ATTACHMENT, fitCases, type Measurement } from '../scripts/fit.ts';
+import { test } from './page-reuse.ts';
 
 /** Runs in the page, so it must use nothing from outside itself. */
 function measure(): Measurement {
@@ -69,7 +72,8 @@ function measure(): Measurement {
 
 test.describe('fit', () => {
   for (const check of fitCases('dist')) {
-    test(check.title, async ({ page }, testInfo) => {
+    test(check.title, async ({ checkPages }, testInfo) => {
+      const page = await checkPages.open({ viewport: { width: check.width, height: 800 } });
       await page.setViewportSize({ width: check.width, height: 800 });
       await page.goto(check.address);
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
