@@ -9,7 +9,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   // The Worker's name in the Cloudflare dashboard. Change both together, or deploys go elsewhere.
-  "name": "personal",
+  "name": "rae-rs",
   "compatibility_date": "2026-11-27",
   "assets": {
     "directory": "./dist",

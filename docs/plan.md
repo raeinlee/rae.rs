@@ -813,8 +813,8 @@ hold until S2.7 changes them.
 | CI image for the browser gates (`gate-change`): A image, A.1 its env, A.2 its fonts, B gauntlet in it, nightly in it | `gate-change/ci-image`, `-env`, `-fonts`, `-pin`, `-nightly` | G-BDD, G-LH, G-A11Y, G-VIS, G-NOJS, G-FIT, G-SELF | A, A.1, A.2, B done (PR #57, #58, #60, #59); nightly in review (PR #61) |
 | G-BDD faster: the visitor reuses a scenario's page and context, then one job per engine (`gate-change`) | `perf/bdd-reuse-context`, `gate-change/bdd-per-engine` | G-BDD, G-SELF | reuse done (PR #63); per-engine in review (ADR-0089) |
 | S1.9 M1 QA run | `m1/s1.9-qa` | none | done (PR #70): 5 failures, S1.10, S1.11 and an owner `gate-change` |
-| Worker names `rae-rs` and `rae-rs-engineering` (`spec-change`, owner) | `spec-change/worker-names` | none | in review (ADR-0093) |
-| S1.10 Fix QA F1: the site's address and the production check | `m1/s1.10-site-address` | G-BDD, production check | todo; after the Worker-names `spec-change`; the owner's `gate-change` follows it |
+| Worker names `rae-rs` and `rae-rs-engineering` (`spec-change`, owner) | `spec-change/worker-names` | none | done (ADR-0093) |
+| S1.10 Fix QA F1: the site's address and the production check | `m1/s1.10-site-address` | G-BDD, production check | in review (ADR-0094); the owner's `gate-change` follows it |
 | S1.11 Fix QA F2 to F5: the build refuses bad content | `m1/s1.11-content-validation` | G-BDD, G-UNIT | todo |
 | Gate-change for QA F1 (owner): the production check's host | `gate-change/m1-qa` | production check, G-SELF | todo; after S1.10 |
 
@@ -1114,6 +1114,10 @@ its ADR in the named slice.
   - The production check itself changes in the owner's `gate-change` (below).
 - **Exit criteria:** the scenario fails against today's production and passes after; the
   `production` workflow runs after a merge and is green.
+- **Done so far (ADR-0094):** `features/site/deployed-links.feature` follows the published links
+  exactly as published when `SITE_URL` names a deployed site, and by path on G-BDD's local copy.
+  `pnpm test:deployed` runs it. It passes on production only once this slice has merged and
+  deployed; the `production` workflow runs it after the owner's `gate-change`.
 
 ### S1.11 Fix QA F2 to F5: the build refuses bad content
 
