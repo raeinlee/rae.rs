@@ -216,7 +216,10 @@ describe('mergeReports', () => {
 });
 
 describe('mergeReports with G-SELF split across jobs (ADR-0061)', () => {
-  type Selection = { only: string[] } | { except: string[] };
+  type Selection =
+    | { only: string[]; engines?: string[] }
+    | { except: string[]; engines?: string[] }
+    | { engines: string[] };
   /** A selftest job's report: its selection, and how many of its patches were caught. */
   function selfJob(
     input: string,
@@ -392,6 +395,120 @@ describe('mergeReports with G-SELF split across jobs (ADR-0061)', () => {
     expect(mergeReports(s.io)).toBe(0);
     expect(self(s.io.out)).toMatchObject({ status: 'pass', reason: null });
     expect(selfReport(s.io.out).result.value).toBe('6 of 6 patches caught');
+  });
+
+  describe("with G-BDD's patches split by engine (ADR-0091)", () => {
+    /** The catch-all and G-A's job; G-BDD's patches are left to each test. */
+    function byEngine() {
+      const s = sharded();
+      selfJob(s.input, 'selftest-a', { only: ['G-A'] }, [1, 1]);
+      selfJob(s.input, 'selftest-rest', { except: ['G-A', 'G-BDD'] }, [3, 3]);
+      return s;
+    }
+    const engineJob = (input: string, name: string, engines: string[], selection = {}) =>
+      selfJob(input, name, { only: ['G-BDD'], engines, ...selection }, [1, 1]);
+    const oneEach = (input: string) => {
+      for (const engine of MERGED_ENGINES) engineJob(input, `selftest-bdd-${engine}`, [engine]);
+    };
+
+    it("passes when each engine proved the patches in exactly one job, and records each job's engines", () => {
+      const s = byEngine();
+      oneEach(s.input);
+      expect(mergeReports(s.io)).toBe(0);
+      expect(self(s.io.out)).toMatchObject({ status: 'pass', reason: null });
+      const report = selfReport(s.io.out);
+      expect(report.result.value).toBe(
+        '7 of 7 patches caught (selftest-a 1 of 1, selftest-bdd-chromium 1 of 1, selftest-bdd-firefox 1 of 1, selftest-bdd-webkit 1 of 1, selftest-rest 3 of 3)',
+      );
+      expect(report.result.jobs).toContainEqual({
+        job: 'selftest-bdd-firefox',
+        status: 'pass',
+        engines: ['firefox'],
+        value: '1 of 1 patches caught',
+      });
+      expect(report.result.jobs).toContainEqual({
+        job: 'selftest-a',
+        status: 'pass',
+        value: '1 of 1 patches caught',
+      });
+    });
+
+    it('passes when one job proves G-BDD in two engines and another in the third', () => {
+      const s = byEngine();
+      engineJob(s.input, 'selftest-bdd-cf', ['chromium', 'firefox']);
+      engineJob(s.input, 'selftest-bdd-w', ['webkit']);
+      expect(mergeReports(s.io)).toBe(0);
+    });
+
+    it("fails when an engine's proof is missing", () => {
+      const s = byEngine();
+      engineJob(s.input, 'selftest-bdd-chromium', ['chromium']);
+      engineJob(s.input, 'selftest-bdd-firefox', ['firefox']);
+      mkdirSync(join(s.input, `${ARTIFACT_PREFIX}selftest-bdd-webkit`));
+      expect(mergeReports(s.io)).toBe(1);
+      expect(self(s.io.out).reason).toMatch(
+        /; no job proved the patches for G-BDD in webkit, so they did not run$/,
+      );
+    });
+
+    it('fails when an engine was proved twice', () => {
+      const s = byEngine();
+      oneEach(s.input);
+      engineJob(s.input, 'selftest-bdd-fw', ['firefox', 'webkit']);
+      expect(mergeReports(s.io)).toBe(1);
+      expect(self(s.io.out).reason).toMatch(
+        /; more than one job proved the patches for G-BDD in firefox \(selftest-bdd-firefox, selftest-bdd-fw\): each patch runs in exactly one job; more than one job proved the patches for G-BDD in webkit \(selftest-bdd-fw, selftest-bdd-webkit\): each patch runs in exactly one job$/,
+      );
+    });
+
+    it("fails when a per-engine job claims other gates' patches, or has no G-BDD-only selection", () => {
+      const s = byEngine();
+      oneEach(s.input);
+      engineJob(s.input, 'selftest-bdd-and-a', ['chromium'], { only: ['G-BDD', 'G-A'] });
+      selfJob(s.input, 'selftest-rest-engines', { except: ['G-B'], engines: ['webkit'] }, [1, 1]);
+      selfJob(s.input, 'selftest-engines-only', { engines: ['firefox'] }, [1, 1]);
+      expect(mergeReports(s.io)).toBe(1);
+      const reason = self(s.io.out).reason as string;
+      for (const job of ['selftest-bdd-and-a', 'selftest-rest-engines', 'selftest-engines-only'])
+        expect(reason).toContain(
+          `${job} proved patches by engine beside a selection other than SELFTEST_ONLY=G-BDD: SELFTEST_ENGINES splits only G-BDD's patches`,
+        );
+    });
+
+    it('fails when a job proves G-BDD in every engine beside the per-engine jobs', () => {
+      const s = byEngine();
+      oneEach(s.input);
+      selfJob(s.input, 'selftest-bdd', { only: ['G-BDD'] }, [1, 1]);
+      expect(mergeReports(s.io)).toBe(1);
+      expect(self(s.io.out).reason).toMatch(
+        /; selftest-bdd proved the patches for G-BDD in every engine, beside selftest-bdd-chromium, selftest-bdd-firefox, selftest-bdd-webkit, which proved them by engine: each patch runs in exactly one job$/,
+      );
+    });
+
+    it('fails when the catch-all also proves G-BDD, or leaves it to no job', () => {
+      const overlap = sharded();
+      selfJob(overlap.input, 'selftest-a', { only: ['G-A'] }, [1, 1]);
+      selfJob(overlap.input, 'selftest-rest', { except: ['G-A'] }, [3, 3]);
+      oneEach(overlap.input);
+      expect(mergeReports(overlap.io)).toBe(1);
+      expect(self(overlap.io.out).reason).toMatch(
+        /; selftest-bdd-chromium, selftest-bdd-firefox, selftest-bdd-webkit proved the patches for G-BDD, which selftest-rest proved too$/,
+      );
+      const gap = byEngine();
+      expect(mergeReports(gap.io)).toBe(1);
+      expect(self(gap.io.out).reason).toMatch(
+        /; no job proved the patches for G-BDD, so they did not run$/,
+      );
+    });
+
+    it('fails when one engine job failed or skipped while the others passed', () => {
+      const s = byEngine();
+      engineJob(s.input, 'selftest-bdd-chromium', ['chromium']);
+      engineJob(s.input, 'selftest-bdd-firefox', ['firefox']);
+      selfJob(s.input, 'selftest-bdd-webkit', { only: ['G-BDD'], engines: ['webkit'] }, [0, 1]);
+      expect(mergeReports(s.io)).toBe(1);
+      expect(self(s.io.out).reason).toMatch(/; failed: selftest-bdd-webkit$/);
+    });
   });
 
   it('fails G-SELF when no job reported it, as any other gate', () => {
