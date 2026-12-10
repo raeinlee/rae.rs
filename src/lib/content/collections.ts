@@ -3,9 +3,11 @@
 // naming the file and the field, when one breaks them. Each collection reads either the owner's
 // folder or the mock one, and production builds never read mock entries (R-CNT-10, ADR-0033).
 
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import type { Loader, LoaderContext } from 'astro/loaders';
 import { z } from 'astro/zod';
+import { parse } from 'yaml';
 
 export const COLLECTIONS = ['posts', 'work', 'log'] as const;
 export type Collection = (typeof COLLECTIONS)[number];
@@ -42,8 +44,14 @@ export const EXTENSIONS: Record<Collection, readonly string[]> = {
 /** Text with something in it besides spaces. */
 const text = z.string().trim().min(1);
 
-/** A day, as YAML's date or as `YYYY-MM-DD` text. */
-const day = z.union([z.date(), z.iso.date().transform((value) => new Date(value))]);
+/**
+ * A day the calendar has, written `YYYY-MM-DD`. Only text: the loader hands the schema the date
+ * as the file writes it (keepWrittenDates), so 30 February is refused instead of becoming
+ * 2 March (ADR-0096).
+ */
+const day = z.iso
+  .date({ error: 'must be a day the calendar has, written YYYY-MM-DD' })
+  .transform((value) => new Date(value));
 
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'must be a month written YYYY-MM');
 
@@ -164,4 +172,37 @@ export function forbidMock<T extends z.ZodType<{ mock?: boolean | undefined }>>(
       });
     }
   });
+}
+
+// The first block between two `---` lines: a Markdown file's frontmatter, which comes first. A
+// YAML file has none (Astro refuses a file of several YAML documents before this runs).
+const FRONTMATTER = /---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
+
+/**
+ * The entry's data with its `date` as the file writes it (ADR-0096). Astro reads an unquoted date
+ * as a YAML timestamp, which turns a day the calendar lacks into another day; reading the
+ * frontmatter (or the whole YAML file) again without timestamps gives back the text.
+ */
+export function writtenDate<T>(data: T, text: string): T {
+  if (!((data as { date?: unknown } | null)?.date instanceof Date)) return data;
+  const yaml = FRONTMATTER.exec(text)?.[1] ?? text;
+  const written = (parse(yaml) as { date?: unknown } | null)?.date;
+  return typeof written === 'string' ? ({ ...(data as object), date: written } as T) : data;
+}
+
+/** The loader, with each entry's date given to the schema as its file writes it (ADR-0096). */
+export function keepWrittenDates(loader: Loader): Loader {
+  return {
+    ...loader,
+    load: (context: LoaderContext) =>
+      loader.load({
+        ...context,
+        parseData: (props) =>
+          context.parseData(
+            props.filePath === undefined
+              ? props
+              : { ...props, data: writtenDate(props.data, readFileSync(props.filePath, 'utf8')) },
+          ),
+      }),
+  };
 }
