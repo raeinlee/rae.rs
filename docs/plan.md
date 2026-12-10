@@ -11,9 +11,9 @@ publication pipeline, the signer, the ledger and timestamps (M5), then content a
 M3 (ASCII), M6 (search) and MX keep their §8 contents. They can run any time after M2's editorial
 boundary (S2.10) and are planned when they start.
 
-**Order:** M1's S1.8 and S1.9 come first. Then M2a (editorial boundary) and M2b (protocol core),
-which may run side by side once S2.1 has merged. Then M4a, M4b and M5a in that order; M5b and
-M5c after M5a; M7 last.
+**Order:** M1's S1.8 and S1.9 come first, then the M1 QA fixes S1.10 and S1.11 with the owner's
+`gate-change`. Then M2a (editorial boundary) and M2b (protocol core), which may run side by side
+once S2.1 has merged. Then M4a, M4b and M5a in that order; M5b and M5c after M5a; M7 last.
 
 ## Requirements
 
@@ -812,7 +812,10 @@ hold until S2.7 changes them.
 | S1.8b Font timing in the layout-shift scenarios | `m1/s1.8b-font-timing` | G-BDD, G-UNIT | done (PR #56) |
 | CI image for the browser gates (`gate-change`): A image, A.1 its env, A.2 its fonts, B gauntlet in it, nightly in it | `gate-change/ci-image`, `-env`, `-fonts`, `-pin`, `-nightly` | G-BDD, G-LH, G-A11Y, G-VIS, G-NOJS, G-FIT, G-SELF | A, A.1, A.2, B done (PR #57, #58, #60, #59); nightly in review (PR #61) |
 | G-BDD faster: the visitor reuses a scenario's page and context, then one job per engine (`gate-change`) | `perf/bdd-reuse-context`, `gate-change/bdd-per-engine` | G-BDD, G-SELF | reuse done (PR #63); per-engine in review (ADR-0089) |
-| S1.9 M1 QA run | `m1/s1.9-qa` | none | todo |
+| S1.9 M1 QA run | `m1/s1.9-qa` | none | done (PR #70): 5 failures, S1.10, S1.11 and an owner `gate-change` |
+| S1.10 Fix QA F1: the site's address and the production check | `m1/s1.10-site-address` | G-BDD, production check | todo; the owner's `gate-change` follows it |
+| S1.11 Fix QA F2 to F5: the build refuses bad content | `m1/s1.11-content-validation` | G-BDD, G-UNIT | todo |
+| Gate-change for QA F1 (owner): the production check's host | `gate-change/m1-qa` | production check, G-SELF | todo; after S1.10 |
 
 Slices run in this order. S1.5 runs before S1.3a so that post pages get their baselines once,
 with math and code already rendered. S1.5b runs before S1.3a and S1.3b (owner, 2026-12-04): it
@@ -1078,9 +1081,79 @@ its ADR in the named slice.
 
 ### S1.9 M1 QA run
 
-- **Gates:** none. The verifier agent runs §6.6 on S1.8's preview in a fresh context and writes
-  `docs/qa/M1.md`, including the OD-6 check of the "later" parts listed in `docs/qa/M0.md`.
-  Failures become slices S1.10 onward.
+- **Gates:** none. The verifier agent runs §6.6 in a fresh context and writes `docs/qa/M1.md`,
+  including the OD-6 check of the "later" parts listed in `docs/qa/M0.md`. Failures become slices
+  S1.10 onward.
+- **Preview:** this slice's own preview (PR #70), built from `master`. S1.8's preview had expired,
+  and S1.8a and S1.8b landed after it (as in M0's S0.11).
+- **Result:** Steps 1, 5 and OD-6 pass, Step 4 is not applicable (no documents or chain until M2),
+  Steps 2 and 3 fail: F1 to F5. They become three PRs (owner, 2026-12-10): S1.10 (F1), S1.11
+  (F2 to F5) and one owner `gate-change` (F1's production check). F4's gate
+  part is S2.8 and S5.4.
+
+### S1.10 Fix QA F1: the site's address and the production check
+
+- **Gates:** G-BDD, the `production` workflow
+- **R-IDs:** R-CNT-05, R-NFR-05, R-NFR-06 (OD-9)
+- **Failure:** every absolute address the site publishes (canonical, `og:url`, JSON-LD, feed,
+  sitemap, `robots.txt`) points to `https://personal.r-lee-intl.workers.dev`, which still serves the
+  M0 page; there `/sitemap-index.xml`, `/rss.xml` and the post pages answer 404. Deploys now go to the
+  Worker `rae-rs`. The `production` workflow checks the old host: its scheduled runs failed on
+  2026-12-08 and 2026-12-09, and its runs after merges are skipped.
+- **Owner decision (2026-12-10):** production is `https://rae-rs.r-lee-intl.workers.dev` until S7.3,
+  the host `master` deploys to. The address stays committed in one place, the site address
+  setting (Q4), because it is part of the published bytes (P6, R-NFR-08).
+- **Adds:**
+  - A failing test first: the scenario "The deployed site's own links lead to its pages"
+    (`docs/qa/M1.md` Step 2, A10), run against the production host after each deploy.
+  - The one site-address setting (Q4), `wrangler.jsonc`'s name and `docs/ops/hosting.md` changed to
+    the chosen host, with an ADR.
+  - The production check itself changes in the owner's `gate-change` (below).
+- **Exit criteria:** the scenario fails against today's production and passes after; the
+  `production` workflow runs after a merge and is green.
+
+### S1.11 Fix QA F2 to F5: the build refuses bad content
+
+- **Gates:** G-BDD, G-UNIT
+- **R-IDs:** R-CNT-01, R-CNT-07, R-CNT-08, R-NFR-04
+- **Why one slice:** F2 to F4 each make the build stop on bad input and share the sample-site build
+  scenarios; F5 needs only an ADR (owner, 2026-12-10).
+- **Failures:**
+  - F2: a post saying `It costs $5 and then $10` builds and shows "5andthen" as maths. R-CNT-07
+    requires the build to fail, naming the file and line. No test covers the rule.
+  - F3: `date: 2026-02-30` builds, and the post is published as 2 March 2026 on its page, in its
+    JSON-LD and in the feed.
+  - F4: a post naming a redacted work entry's organisation (as typed, or in capitals) builds, and the
+    name is in the post's page and `rss.xml`.
+  - F5: the `lang: ar` mock post's body is laid out left to right, while its title is right to left.
+- **Adds:**
+  - Failing tests first: the scenarios "Inline maths followed directly by a digit stops the build"
+    (B1), "A date that does not exist stops the build" (B8) and "A redacted name in any other
+    document stops the build" (C1 to C3), all from `docs/qa/M1.md` Step 2, in new or
+    owner-approved feature files; a unit test of the Markdown pipeline with F2's text; a property
+    test that every date the schema accepts prints back as the same `YYYY-MM-DD`.
+  - Build checks for all three: F2 names the file and line, F3 the file and the field, F4 the file but
+    never the name. Strict dates for posts and log entries.
+  - An ADR for F5: post bodies are left to right only, because the owner writes only in
+    left-to-right languages. Titles keep `dir="auto"` (ADR-0040), and the right-to-left mock content
+    stays, since §6.6 and `redaction.feature` use it. No baseline changes.
+- **Exit criteria:** each test fails before its change and passes after; the mock content and the
+  sample site still build.
+
+### Gate-change for QA F1 (owner)
+
+- **Gates:** the `production` workflow, G-SELF
+- **Who:** the owner (`.github/` and `gates/` are locked), with an ADR.
+- **Adds:**
+  - `.github/workflows/production.yml`: the site address read from the repository's committed
+    setting instead of a second copy; any successful "Workers Builds: …" check on `master`'s newest
+    commit starts it, not one Worker's name; it also runs S1.10's deployed-links scenario.
+  - `.claude/agents/verifier.md`: the production host named the same way, without a second copy.
+  - G-REDACT is unchanged: S1.11's build check stops the leak, S2.8 makes G-REDACT read the names
+    from the mock and sample trees and check every build, and S5.4's `publish` profile checks the
+    real candidate (R-CNT-08).
+- **Exit criteria:** the `production` workflow runs after a merge and is green, and finds a broken
+  link when pointed at the old host.
 
 ## M1 coverage check
 
