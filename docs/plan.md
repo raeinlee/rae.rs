@@ -162,7 +162,7 @@ results are recorded). A slice that needs a result reads it there.
 
 | Trial | Kit | Status | Needed by |
 |---|---|---|---|
-| E3: account isolation, Signer login, network-deny sandbox, private preview (D-13) | `docs/ops/experiments/e3-accounts/` | todo | Before S2.1; S5.13 |
+| E3: account isolation, Signer login, network-deny sandbox, private preview (D-13) | `docs/ops/experiments/e3-accounts/` | passed 2026-12-12 (`results.md`) | Before S2.1; S5.13 |
 | E4: OpenTimestamps in a disposable public repository (R-CRY-14) | `docs/ops/experiments/e4-timestamps/` | todo | S5.15 |
 | E2: hosting on disposable Cloudflare Workers (§4.6.5) | `docs/ops/experiments/e2-hosting/` | todo | S7.2 |
 
