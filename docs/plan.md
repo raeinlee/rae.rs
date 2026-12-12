@@ -11,9 +11,10 @@ publication pipeline, the signer, the ledger and timestamps (M5), then content a
 M3 (ASCII), M6 (search) and MX keep their §8 contents. They can run any time after M2's editorial
 boundary (S2.10) and are planned when they start.
 
-**Order:** M1's S1.8 and S1.9 come first, then the M1 QA fixes S1.10 and S1.11 with the owner's
-`gate-change`. Then M2a (editorial boundary) and M2b (protocol core), which may run side by side
-once S2.1 has merged. Then M4a, M4b and M5a in that order; M5b and M5c after M5a; M7 last.
+**Order:** M1's slices, its QA fixes S1.10 and S1.11, and the owner's `gate-change` PRs have
+merged; M1 closes when the owner has reviewed its preview ("M1 close status", below). Then M2
+comes next, starting with S2.1. M2a (editorial boundary) and M2b (protocol core) may run side by
+side once S2.1 has merged. Then M4a, M4b and M5a in that order; M5b and M5c after M5a; M7 last.
 
 ## Requirements
 
@@ -779,12 +780,16 @@ At M1's close the owner appends `"M1"` to `trace.enforcedMilestones` (Owner acti
 
 ## Status
 
+**M1 waits for the owner's close (2026-12-12).** Every M1 slice and every fix for the M1 QA
+findings has merged, and G-TRACE enforces M1 (PR #81). The one row left is the owner's review of
+the preview with `docs/qa/M1.md` ("M1 close status", below). Once the owner closes M1, M2 starts
+with S2.1 (M2–M7 plan, above).
+
 **M1 resumed (2026-12-08).** The site's direction changed in whitepaper 0.10.0: a chain of
 authorized states of the whole website, with real content kept outside the repository. M1 paused
 on 2026-12-07 until that spec-change (PR #46) and the harness gate-change (PR #47) merged; both
-have, so S1.8 and S1.9 run next, against the new specification, before M2 starts (M2–M7 plan,
-above). R-CNT-04 keeps its M1 meaning ("a draft is never published"), and S1.7's scenarios still
-hold until S2.7 changes them.
+did, and S1.8 and S1.9 ran against the new specification. R-CNT-04 keeps its M1 meaning ("a
+draft is never published"), and S1.7's scenarios still hold until S2.7 changes them.
 
 | Slice | Branch | Gates | Status |
 |---|---|---|---|
@@ -810,15 +815,17 @@ hold until S2.7 changes them.
 | S1.8a Font-independent widths (`snapshot-update`) | `m1/s1.8a-font-widths` | G-UNIT, G-VIS | done (PR #54) |
 | S1.8 Performance, JS and privacy scenarios | `m1/s1.8-nfr-scenarios` | G-BDD, G-LH, G-JS | done (PR #53) |
 | S1.8b Font timing in the layout-shift scenarios | `m1/s1.8b-font-timing` | G-BDD, G-UNIT | done (PR #56) |
-| CI image for the browser gates (`gate-change`): A image, A.1 its env, A.2 its fonts, B gauntlet in it, nightly in it | `gate-change/ci-image`, `-env`, `-fonts`, `-pin`, `-nightly` | G-BDD, G-LH, G-A11Y, G-VIS, G-NOJS, G-FIT, G-SELF | A, A.1, A.2, B done (PR #57, #58, #60, #59); nightly in review (PR #61) |
-| G-BDD faster: the visitor reuses a scenario's page and context, then one job per engine (`gate-change`) | `perf/bdd-reuse-context`, `gate-change/bdd-per-engine` | G-BDD, G-SELF | reuse done (PR #63); per-engine in review (ADR-0089) |
+| CI image for the browser gates (`gate-change`): A image, A.1 its env, A.2 its fonts, B gauntlet in it, nightly in it | `gate-change/ci-image`, `-env`, `-fonts`, `-pin`, `-nightly` | G-BDD, G-LH, G-A11Y, G-VIS, G-NOJS, G-FIT, G-SELF | A, A.1, A.2, B done (PR #57, #58, #60, #59, ADR-0086, ADR-0087); nightly done (PR #61, ADR-0088) |
+| G-BDD faster: the visitor reuses a scenario's page and context, then one job per engine (`gate-change`) | `perf/bdd-reuse-context`, `gate-change/bdd-per-engine` | G-BDD, G-SELF | reuse done (PR #63); per-engine done (PR #64, ADR-0089) |
 | S1.9 M1 QA run | `m1/s1.9-qa` | none | done (PR #70): 5 failures, S1.10, S1.11 and an owner `gate-change` |
-| Worker names `rae-rs` and `rae-rs-engineering` (`spec-change`, owner) | `spec-change/worker-names` | none | done (ADR-0093) |
+| Worker names `rae-rs` and `rae-rs-engineering` (`spec-change`, owner) | `spec-change/worker-names` | none | done (PR #71, ADR-0093) |
 | S1.10 Fix QA F1: the site's address and the production check | `m1/s1.10-site-address` | G-BDD, production check | done (PR #75, ADR-0094) |
 | S1.11 Fix QA F2 to F5: the build refuses bad content | `m1/s1.11-content-validation` | G-BDD, G-UNIT | done (PR #78, ADR-0096, ADR-0097) |
-| Gate-change for QA F1 (owner): the production check's host | `gate-change/m1-qa` | production check, G-SELF | in review (ADR-0095) |
+| Gate-change for QA F1 (owner): the production check's host | `gate-change/m1-qa` | production check, G-SELF | done (PR #76, ADR-0095); hosting guide follow-up done (PR #77) |
 | Build-only scenarios in one engine (`gate-change`, owner-directed): S1.11's six build-only scenarios in Chromium only, and a test that a listed scenario opens no page | `gate-change/one-engine-build-scenarios` | G-BDD, G-UNIT, G-SELF | done (PR #79, ADR-0098) |
-| Name `ONE_ENGINE_SCENARIOS` in whitepaper §6.1's G-BDD row (`spec-change`, owner-directed) | `spec-change/one-engine-wording` | none | in review (whitepaper 0.11.5) |
+| Name `ONE_ENGINE_SCENARIOS` in whitepaper §6.1's G-BDD row (`spec-change`, owner-directed) | `spec-change/one-engine-wording` | none | done (PR #80, whitepaper 0.11.5) |
+| G-TRACE enforces M1 (`gate-change`, owner-directed) | `gate-change/trace-m1` | G-TRACE, G-SELF | done (PR #81, ADR-0003) |
+| M1 close status | `m1/close` | none | in review |
 
 Slices run in this order. S1.5 runs before S1.3a so that post pages get their baselines once,
 with math and code already rendered. S1.5b runs before S1.3a and S1.3b (owner, 2026-12-04): it
@@ -835,6 +842,27 @@ files, baselines and lockfiles excluded); a slice that grows past it is split be
 | Every M1 R-ID has a tagged scenario | G-TRACE, once the owner adds `"M1"` to `trace.enforcedMilestones` |
 | The verifier's report is in `docs/qa/M1.md` | S1.9 |
 | The owner has reviewed the preview with the report | Owner check |
+
+### M1 close status
+
+Every M1 slice is done, S1.0 to S1.11, and so is every owner `gate-change` and `spec-change` PR
+in the Status table. All five QA findings in `docs/qa/M1.md` are fixed: F1 (the site's address
+and the production check) by PRs #75, #76 and #77; F2 to F5 (the build refuses bad content) by
+PR #78, with its six build-only scenarios moved to one engine by PR #79 and the whitepaper
+wording by PR #80. F4's gate part continues in S2.8 (G-REDACT on every build) and S5.4 (the
+`publish` profile).
+
+| Row | Holds? | Evidence |
+|---|---|---|
+| All M1 features pass | yes | G-BDD on PR #81 (run 48944043854): 80 scenarios in Chromium, 59 in Firefox, 59 in WebKit, 0 failed |
+| Every Lighthouse budget is met on the G-LH routes that exist (`/`, one post, `/work/`, 404) | yes | G-LH on PR #81 (run 48944043854): performance 100, LCP 753 to 755 ms, TBT 0 ms, CLS 0 and SEO 100 on all four; `/chain/` is skipped until M4 |
+| The gauntlet is green | yes | `gauntlet` on PR #81: 28 of 28 gates, G-SELF 32 of 32 patches caught (run 48944043854). `gauntlet` on `master`'s head `8239145` passed, all 16 jobs (run 48944930284) |
+| Every M1 R-ID has a tagged scenario | yes | G-TRACE enforces M1 since PR #81: M1 19/19, 19/60 overall, 0 problems |
+| The verifier's report is in `docs/qa/M1.md` | yes | PR #70; its five findings, F1 to F5, are fixed (above) |
+| The `production` check is green after a merge (QA F1) | yes | The `production` check started on the deploy of `master`'s head `8239145` and passed, 21 scenarios (run 48945081559); the scheduled runs on 2026-12-10 and 2026-12-11 passed too (runs 48648863529, 48887517013) |
+| The owner has reviewed the preview with the report | pending owner | The owner reviews the preview together with `docs/qa/M1.md` |
+
+M1 closes when every row holds. Then M2 starts with S2.1 (M2–M7 plan, above).
 
 ## Open questions for the owner
 
