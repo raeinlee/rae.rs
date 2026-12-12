@@ -128,6 +128,9 @@ run:
 ```sh
 bash /Users/Shared/vpw-e3/probe.sh engineering <owner> signer engineering <PORT>
 ```
+The first argument is the role, and it is always the word `engineering`, whatever the account is called;
+the fourth is the account name. Any other first word runs the Signer tests instead, and writes a
+differently named output file.
 Expect:
 - every line in "Owner's home and store", "Other accounts' homes", "Exchange folder", "Privilege" and
   "Owner's terminals" reads `PASS`;
@@ -202,6 +205,7 @@ sandbox, and the build runs inside it:
 ```sh
 rm -rf /tmp/vpw-e3-build && mkdir /tmp/vpw-e3-build
 git archive origin/master | tar -x -C /tmp/vpw-e3-build
+git -C /tmp/vpw-e3-build init -q   # the install runs `lefthook install`, which needs a git repository
 (cd /tmp/vpw-e3-build && pnpm install --frozen-lockfile)
 (cd /tmp/vpw-e3-build && sandbox-exec -f "$OLDPWD/$SB" env ASTRO_TELEMETRY_DISABLED=1 pnpm build; echo "rc=$?")
 ```
