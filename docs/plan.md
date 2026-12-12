@@ -11,9 +11,8 @@ publication pipeline, the signer, the ledger and timestamps (M5), then content a
 M3 (ASCII), M6 (search) and MX keep their §8 contents. They can run any time after M2's editorial
 boundary (S2.10) and are planned when they start.
 
-**Order:** M1's slices, its QA fixes S1.10 and S1.11, and the owner's `gate-change` PRs have
-merged; M1 closes when the owner has reviewed its preview ("M1 close status", below). Then M2
-comes next, starting with S2.1. M2a (editorial boundary) and M2b (protocol core) may run side by
+**Order:** M1 closed on 2026-12-12 ("M1 close status", below). M2 comes next, starting with
+S2.1, once the owner's "Before S2.1" steps (below) are done. M2a (editorial boundary) and M2b (protocol core) may run side by
 side once S2.1 has merged. Then M4a, M4b and M5a in that order; M5b and M5c after M5a; M7 last.
 
 ## Requirements
@@ -154,7 +153,8 @@ excluded); a slice that grows past it is split before its PR opens, except S2.7 
 
 **Before S2.1** (owner): E3 has passed and the three accounts exist; agent sessions run only in the
 Engineering account from then on (§2.5). The owner has moved `src/content/site.yml` out of the
-repository (D-22), so G-BOUNDARY is green on `master`.
+repository (D-22), so G-BOUNDARY is green on `master`. The move is done (`23906bf`, 2026-12-12); E3
+and the accounts are still to do.
 
 **Owner trials.** Three slices wait on a trial only the owner can run. The kits, with their steps,
 expected observations and results templates, are in `docs/ops/experiments/` (its README says how
@@ -780,10 +780,9 @@ At M1's close the owner appends `"M1"` to `trace.enforcedMilestones` (Owner acti
 
 ## Status
 
-**M1 waits for the owner's close (2026-12-12).** Every M1 slice and every fix for the M1 QA
-findings has merged, and G-TRACE enforces M1 (PR #81). The one row left is the owner's review of
-the preview with `docs/qa/M1.md` ("M1 close status", below). Once the owner closes M1, M2 starts
-with S2.1 (M2–M7 plan, above).
+**M1 closed (2026-12-12).** Every M1 slice and every fix for the M1 QA findings has merged,
+G-TRACE enforces M1 (PR #81), and the owner has reviewed the preview with `docs/qa/M1.md` ("M1
+close status", below). M2 starts with S2.1 (M2–M7 plan, above).
 
 **M1 resumed (2026-12-08).** The site's direction changed in whitepaper 0.10.0: a chain of
 authorized states of the whole website, with real content kept outside the repository. M1 paused
@@ -825,7 +824,7 @@ draft is never published"), and S1.7's scenarios still hold until S2.7 changes t
 | Build-only scenarios in one engine (`gate-change`, owner-directed): S1.11's six build-only scenarios in Chromium only, and a test that a listed scenario opens no page | `gate-change/one-engine-build-scenarios` | G-BDD, G-UNIT, G-SELF | done (PR #79, ADR-0098) |
 | Name `ONE_ENGINE_SCENARIOS` in whitepaper §6.1's G-BDD row (`spec-change`, owner-directed) | `spec-change/one-engine-wording` | none | done (PR #80, whitepaper 0.11.5) |
 | G-TRACE enforces M1 (`gate-change`, owner-directed) | `gate-change/trace-m1` | G-TRACE, G-SELF | done (PR #81, ADR-0003) |
-| M1 close status | `m1/close` | none | in review |
+| M1 close status | `m1/close`, `m1/close-owner-review` | none | done (PR #82); owner review recorded (this PR) |
 
 Slices run in this order. S1.5 runs before S1.3a so that post pages get their baselines once,
 with math and code already rendered. S1.5b runs before S1.3a and S1.3b (owner, 2026-12-04): it
@@ -860,9 +859,9 @@ wording by PR #80. F4's gate part continues in S2.8 (G-REDACT on every build) an
 | Every M1 R-ID has a tagged scenario | yes | G-TRACE enforces M1 since PR #81: M1 19/19, 19/60 overall, 0 problems |
 | The verifier's report is in `docs/qa/M1.md` | yes | PR #70; its five findings, F1 to F5, are fixed (above) |
 | The `production` check is green after a merge (QA F1) | yes | The `production` check started on the deploy of `master`'s head `8239145` and passed, 21 scenarios (run 48945081559); the scheduled runs on 2026-12-10 and 2026-12-11 passed too (runs 48648863529, 48887517013) |
-| The owner has reviewed the preview with the report | pending owner | The owner reviews the preview together with `docs/qa/M1.md` |
+| The owner has reviewed the preview with the report | yes | The owner reviewed the preview together with `docs/qa/M1.md` and closed M1 on 2026-12-12 |
 
-M1 closes when every row holds. Then M2 starts with S2.1 (M2–M7 plan, above).
+Every row holds: M1 closed on 2026-12-12. M2 starts with S2.1 (M2–M7 plan, above).
 
 ## Open questions for the owner
 
