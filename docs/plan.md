@@ -1,6 +1,6 @@
 # M2–M7 plan: the snapshot ledger
 
-Source: `docs/whitepaper.md` v0.12.1 (§2.3, §2.5, §3, §4.4, §4.6, §6.1, §8, §9). This file
+Source: `docs/whitepaper.md` v0.13.0 (§2.3, §2.5, §3, §4.4, §4.6, §6.1, §8, §9). This file
 records current state and has the lowest authority (§0.8): feature files and gates win, then the
 whitepaper. M1's plan and the M0 plan follow below. Their "How each slice is built", Owner actions,
 Backlog and Assumptions still apply.
@@ -103,6 +103,8 @@ ADR-0003).
 | Slice | Branch | Gates | Status |
 |---|---|---|---|
 | S2.0 M2–M7 plan | `docs/plan-snapshot-ledger` | none | done (PR #49) |
+| S2.0a Agents in the Owner account (`spec-change`, ADR-0100) | `spec-change/drop-engineering-account` | none | in review |
+| S2.0b Claude Code read denial for the store, `~/.ssh/` and the exchange folder; `CLAUDE.md`'s Accounts section (`gate-change`) | `gate-change/agent-read-deny` | none (harness) | todo |
 | S2.1 G-BOUNDARY, the `snapshot` mutation area, the TEST-key allowlist (`gate-change`) | `gate-change/g-boundary` | G-BOUNDARY (new), G-MUT, G-SECRETS, G-SELF | todo |
 | S2.2 G-COPY (`gate-change`) | `gate-change/g-copy` | G-COPY (new), G-SELF | todo |
 | S2.3 Copy-coverage scenarios | `m2/s2.3-copy-coverage` | G-BDD | todo |
@@ -162,10 +164,11 @@ ADR-0003).
 Sizes are estimates against P7's 400 lines (content, fixtures, baselines and lockfiles
 excluded); a slice that grows past it is split before its PR opens, except S2.7 (Q10).
 
-**Before S2.1** (owner): E3 has passed and the three accounts exist; agent sessions run only in the
-Engineering account from then on (§2.5). The owner has moved `src/content/site.yml` out of the
-repository (D-22), so G-BOUNDARY is green on `master`. The move is done (`23906bf`, 2026-12-12); E3
-and the accounts are still to do.
+**Before S2.1** (owner): the owner has moved `src/content/site.yml` out of the repository (D-22),
+so G-BOUNDARY is green on `master` (done, `23906bf`, 2026-12-12). E3 passed on 2026-12-12. The
+owner then withdrew the Engineering account (2026-12-13, ADR-0100): agents run in the Owner
+account, and S2.0a and S2.0b land before S2.1. The owner deletes the `engineer` macOS account;
+the Signer account, the `vpw` group and the exchange folder stay.
 
 **Owner trials.** Three slices wait on a trial only the owner can run. The kits, with their steps,
 expected observations and results templates, are in `docs/ops/experiments/` (its README says how
@@ -173,7 +176,7 @@ results are recorded). A slice that needs a result reads it there.
 
 | Trial | Kit | Status | Needed by |
 |---|---|---|---|
-| E3: account isolation, Signer login, network-deny sandbox, private preview (D-13) | `docs/ops/experiments/e3-accounts/` | passed 2026-12-12 (`results.md`) | Before S2.1; S5.13 |
+| E3: account isolation, Signer login, network-deny sandbox, private preview (D-13) | `docs/ops/experiments/e3-accounts/` | passed 2026-12-12 (`results.md`); its Engineering part is history (ADR-0100), and its Signer probe is the isolation check | S5.13; after each macOS upgrade |
 | E4: OpenTimestamps in a disposable public repository (R-CRY-14) | `docs/ops/experiments/e4-timestamps/` | todo | S5.15 |
 | E2: hosting on disposable Cloudflare Workers (§4.6.5) | `docs/ops/experiments/e2-hosting/` | todo | S7.2 |
 
@@ -188,7 +191,7 @@ report is in `docs/qa/M<n>.md`.
 
 | Milestone | Exit criterion | Met by |
 |---|---|---|
-| M2 | The Engineering account can't read the owner's home, the store or the exchange folder | Owner check (E3), before S2.1 |
+| M2 | Claude Code's settings deny agents reading the store, `~/.ssh/` and the exchange folder | S2.0b (owner check), before S2.1 |
 | M2 | G-BOUNDARY and G-COPY are red on their patches and green on `master` | S2.1, S2.2 |
 | M2 | A production build of the sample site never opens `drafts/`, and fails on an unknown path and on a `draft` key | S2.6 (unit, file-access probe), S2.7 (scenarios) |
 | M2 | `private` renders a marked draft only behind its token | S2.9 |
@@ -203,7 +206,7 @@ report is in `docs/qa/M<n>.md`.
 | M5 | Both implementations' fixtures are byte-identical; each accepts the other's and rejects every adversarial case (moved from M2, ADR-0099) | S2.16, S5.12a to S5.12c |
 | M5 | Every failure class in §4.6.3 has a passing scenario: retry, void before acceptance, refusal after acceptance, fixing forward | S5.6 |
 | M5 | A no-op publishes nothing; a resume is byte-identical; code changes only through adoption; assembly can't differ from the rehearsal unnoticed | S5.1, S5.6, S5.7, S5.3 |
-| M5 | The Owner and Engineering accounts can't read the seed or the history; the login window is required; S1–S5 and crash cases hold; recovery is fail-closed; a genesis rehearsal verifies with the reference verifier | S5.11, S5.12, S5.13 (owner dry run) |
+| M5 | The Owner account can't read the seed or the history; the login window is required; S1–S5 and crash cases hold; recovery is fail-closed; a genesis rehearsal verifies with the reference verifier | S5.11, S5.12, S5.13 (owner dry run) |
 | M5 | A scratch ledger repository stamps on push; "anchored" needs 2 or more agreeing sources; the daily check is red on a tip mismatch or an ineligible `code` | S5.15 (owner's scratch repository), S5.17 |
 | M7 | The publication gate is green on real content; the hosting trial (E2) passed before the cutover | S7.2, S7.3 |
 | M7 | Genesis, pin, adoption and block 1 are done, and block 1 verifies | S7.3 |
@@ -217,7 +220,7 @@ records their effect on the plan.
 
 | # | Decision | Effect on this plan |
 |---|---|---|
-| D-13 | Three macOS accounts: Engineering, Owner, Signer (ADR-0068); reaffirmed 2026-12-12, with its exit path (ADR-0099) | Agents run only in Engineering from S2.1; E3 is the gate; S5.13's install is the owner's |
+| D-13 | Three macOS accounts (ADR-0068), reaffirmed 2026-12-12 (ADR-0099); changed 2026-12-13 to Owner and Signer only (ADR-0100) | Agents run in the Owner account behind S2.0b's read denial; S5.13's install is the owner's, after the Signer-side isolation check |
 | D-14 | Eligibility by location: the publishable tree plus `drafts/`; no `draft` field (ADR-0072) | S2.6, S2.7 |
 | D-15 | Explicit adoption through `release.json` (ADR-0070) | S5.7 |
 | D-16 | Authorized, accepted and deployed are separate; void only before acceptance; canonicity by first acceptance; fail-closed recovery (ADR-0069) | S5.3, S5.6, S5.11, S5.12 |
