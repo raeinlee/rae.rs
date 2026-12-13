@@ -4,5 +4,9 @@
   "order": 20,
   "blocking": true,
   "profiles": ["pr", "quick"],
-  "run": ["pnpm exec biome ci --error-on-warnings .", "pnpm exec node gates/scripts/pins.ts biome"]
+  "run": [
+    "pnpm exec biome ci --error-on-warnings .",
+    "pnpm exec node gates/scripts/pins.ts biome",
+    "pnpm exec node gates/scripts/tiers.ts"
+  ]
 }
