@@ -4,8 +4,8 @@
 //
 // Runs Stryker with gates/stryker.config.json on src/lib/**: incrementally on the pr profile,
 // every mutant again on the nightly profile (§6.1). Then it fails when:
-// - an area's mutation score is below its limit in gates/thresholds.json: crypto, chain and ec
-//   at 90; ascii, bloom, and the rest of src/lib/ ("other") at 80;
+// - an area's mutation score is below its limit in gates/thresholds.json: crypto, snapshot, chain
+//   and ec at 90; ascii, bloom, and the rest of src/lib/ ("other") at 80;
 // - a comment under src/ that switches Stryker mutants off has no entry in gates/equivalent-mutants.md (§2.4),
 //   or that file holds a malformed entry.
 // It lists every surviving mutant, and how many results Stryker reused from its incremental file.
@@ -30,7 +30,7 @@ export const REPORT_FILE = 'reports/mutation/mutation.json';
 export const EQUIVALENT_FILE = 'gates/equivalent-mutants.md';
 
 /** The areas §6.1 names. Everything else under src/lib/ is "other". */
-export const AREAS = ['crypto', 'chain', 'ec', 'ascii', 'bloom'] as const;
+export const AREAS = ['crypto', 'snapshot', 'chain', 'ec', 'ascii', 'bloom'] as const;
 export type Area = (typeof AREAS)[number] | 'other';
 
 const LIB = 'src/lib/';
@@ -129,7 +129,7 @@ export function scoreAreas(root: string, report: MutationReport): AreaScore[] {
 const round = (n: number) => Math.floor(n * 100 + 1e-9) / 100;
 
 const areaLabel = (area: Area) =>
-  area === 'other' ? 'src/lib/ outside the five areas' : `${LIB}${area}/`;
+  area === 'other' ? 'src/lib/ outside the six areas' : `${LIB}${area}/`;
 
 /** Areas whose score is below their limit. An area with no score passes. */
 export function scoreProblems(scores: AreaScore[], thresholds: Thresholds): string[] {
