@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.12.1 |
+| Version | 0.13.0 |
 | Date | 2026-12-13 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.13.0: The owner's decision of 2026-12-13 (ADR-0100). Coding agents run in the Owner account; the Engineering account is withdrawn, and ADR-0068 is superseded in that part. The Signer account, the `700` homes and the exchange folder stay. Claude Code's settings deny agents reading `~/vpw/`, `~/.ssh/` and the exchange folder (§6.7). Agents use the owner's GitHub login, which can reach the ledger repository; the owner accepts this, because forging a record still needs the key. The owner's isolation check covers the Signer side only. §2.5, §4.6.1, §4.7, §8 (M2, M5), §9 (D-13) and §10 follow.
 - 0.12.1: §6.1's "Both tiers" states the owner's coverage decision of 2026-12-13 (ADR-0099, amended): G-COV's whole-repo limit keeps measuring light-tier script files and no coverage exclude widens; islands stay thin wiring, and logic that can be tested without a browser lives in `src/lib/`, in the strict tier. Nothing else changes.
 - 0.12.0: The owner's decisions of 2026-12-12 (ADR-0099). Two tiers of rigor, defined by folder and never by a lower threshold (§6.1): the strict tier keeps every current rule; the light tier (presentation code: M3's scenes, islands and their wiring, M6's search UI, styling, layout and page polish) needs no test first and no mutation testing, and is accepted by smoke scenarios (G-BDD) and visual checks (G-VIS). Budgets visitors feel stay strict in both, and strict code never depends on light code. P3, P4, §6.1, §8's M3 and M6 exit criteria and Appendices A and B follow. The Python reference verifier (R-CRY-18) moves from M2 to M5, before the genesis rehearsal; until it lands, G-KAT, G-CHAIN and every other check given to both verifiers run the TypeScript side alone (R-CRY-06, R-CRY-18, §6.1, §6.6, §8). M2's exit criterion on byte-identical fixtures moves to M5. D-13 is reaffirmed; the ADR records its exit path.
 - 0.11.5: Brought §6.1 in line with ADR-0098. G-BDD's build-only scenarios that run in Chromium only are the ones listed in `ONE_ENGINE_SCENARIOS` in `gates/scripts/playwright-gate.ts` (ADR-0059, ADR-0098), not only those ADR-0059 lists. Nothing else changes.
@@ -220,21 +221,20 @@ Proposals to change a gate go in a separate PR labeled `gate-change`, with an AD
 
 ### 2.5 Accounts, stores and trust boundaries
 
-Three macOS accounts on the owner's Mac separate the three trust domains. The operating system enforces the separation, so it holds for every process, whatever started it (ADR-0068, D-13).
+Two macOS accounts on the owner's Mac separate the key from everything else. The operating system enforces the separation, so it holds for every process, whatever started it (ADR-0068, ADR-0100, D-13). Coding agents run in the Owner account, kept away from the store and secrets by policy and by Claude Code's settings (§6.7), not by the operating system.
 
 | Account | Kind | Holds | Runs |
 |---|---|---|---|
-| **Engineering** | standard user | a clone of the engineering repository: code, mock content, sample sites | coding agents of any vendor; their hooks, servers and dependencies |
-| **Owner** | admin | the editorial store `~/vpw/` | private previews and publication, from clean extracts of adopted code |
+| **Owner** | admin | the editorial store `~/vpw/`; a clone of the engineering repository: code, mock content, sample sites | coding agents, with their hooks, servers and dependencies; private previews and publication, from clean extracts of adopted code |
 | **Signer** | standard user | the signing seed and the signing history | the signer, `vpw-sign`, and nothing else |
 
-- Coding agents MUST run only in the Engineering account. The Owner account never runs a coding agent and never builds from an agent's working tree.
-- The owner's home folder and the store are mode `700`, so no other account can read them.
+- Coding agents run in the Owner account and MUST NOT read the store, `~/.ssh/` or the exchange folder (§2.3, §2.4). Claude Code's settings deny these reads (§6.7). `production` and `private` builds never use an agent's working tree.
+- The owner's home folder and the store are mode `700`, so the Signer account can't read them.
 - Code reaches the Owner account only as a clean extract, from public GitHub, of the adopted commit (§4.6) or of a commit being evaluated for adoption.
 - The Owner and Signer accounts exchange files through one folder, in a group of exactly those two accounts (mode `2770`).
 - The owner enters the Signer account at the login window, so each approval happens on the system's secure input path.
-- The agents' GitHub account can't reach the ledger repository. Only the owner pushes to it.
-- Before anything relies on this separation, and again after each macOS upgrade, the owner checks it: the Engineering account can't read the owner's home, the store or the exchange folder.
+- Only the owner pushes to the ledger repository. Agents use the owner's GitHub login, which can reach it; the owner accepts this, because a record that verifies still needs the key, the ledger repository's CI rejects any change to a record (R-CRY-07), and the daily check is red on a tip mismatch (§4.6.5, ADR-0100).
+- Before anything relies on this separation, and again after each macOS upgrade, the owner checks it: the Signer account can't read the owner's home or the store, and the Owner account can't read the Signer's home.
 
 **The editorial store** (ADR-0072):
 
@@ -252,7 +252,7 @@ Three macOS accounts on the owner's Mac separate the three trust domains. The op
 
 | Process | Real content | Key | Deploy token, ledger push | Network | Enforced by |
 |---|---|---|---|---|---|
-| Coding agents | no | no | no | yes | the account boundary (§2.5) |
+| Coding agents | no | no | deploy token no; ledger push possible, accepted (ADR-0100) | yes | policy (§2.3, §2.4); Claude Code's read denial (§6.7); the Signer account for the key |
 | Engineering CI and the engineering Worker | mock only | no | no | yes | the boundary gate (§6.1) |
 | Private preview (owner) | the store, drafts included | no | no | denied | a clean extract; `127.0.0.1`; an unguessable base path (§4.6) |
 | Prepare and assemble (owner) | the store, read only | no | no | denied | network denial for every step that reads the store |
@@ -1064,7 +1064,7 @@ Islands exist only where R-CNT-02 lists them. Hero, globe and 404 load with `cli
 |---|---|---|---|
 | `production` | the publishable tree only (R-PUB-05) | the Owner account, from a clean extract of the adopted code | the production Worker |
 | `private` | the publishable tree and `drafts/`; a missing type falls back to `src/content/_mock/`, with the mock marker | the Owner account, from a clean extract | `127.0.0.1` only, under an unguessable base path that never appears on a command line, with a host check; never deployed (R-PUB-04) |
-| `preview` | `src/content/_mock/` only | engineering CI and the Engineering account | the engineering Worker, as a TEST chain, with `X-Robots-Tag: noindex` |
+| `preview` | `src/content/_mock/` only | engineering CI and the agents' clone in the Owner account | the engineering Worker, as a TEST chain, with `X-Robots-Tag: noindex` |
 
 In `private` mode, drafts are listed in a sidecar, `preview.json`, and rendered with a marker worded in `site.yml`; the documents themselves are byte-identical to what would be published. A build outside `private` mode MUST refuse `preview.json`.
 
@@ -1134,7 +1134,7 @@ Boundaries are of four types: **C** cryptographic, **O** enforced by the operati
 | Threat | Type | Mitigation | Residual |
 |---|---|---|---|
 | A draft published by accident | O/P | The publishable tree: production never opens `drafts/`, and the signer's path allowlist can't express a draft path. A planted canary draft, leak scans, the signer's diff | The owner moves a document into the tree without reading the diff |
-| Drafts or secrets reaching agents | O | The Engineering account; home and store `700`; the exchange folder restricted to its group | An admin or root compromise |
+| Drafts or secrets reaching agents | P | §2.3 and §2.4 forbid it; Claude Code's settings deny agents reading the store, `~/.ssh/` and the exchange folder (§6.7); the key stays in the Signer account | Another vendor's agent, a process started outside Claude Code's sandbox, or a dependency an agent installs reads what the owner can (ADR-0100) |
 | Drafts on the private preview | O/P | An unguessable base path kept off the command line; `127.0.0.1`; a host check | none material |
 | A draft read by a compromised dependency in the Owner account | O/P | Network denied for steps that read the store; dependency install scripts denied; G-DEPS | Exfiltration if network denial fails |
 | Leak of historical content | E/P | Blocks carry roots only. No old manifests are published. The ledger holds records and proofs only. Voided records are erased | Third-party archives; guessable roots |
@@ -1355,6 +1355,8 @@ Instructions in Markdown guide an agent, but Claude Code treats them as context,
 | `Stop` and `SubagentStop` | `stop-gate.sh` | The agent cannot end its turn after changing a locked file on the branch, committed or not (this also catches edits made through Bash). On failure, the error output becomes the agent's next instruction. |
 | git `pre-commit` (lefthook, `lefthook.yml`) | `pnpm fix`, `lint`, `typecheck`, `test:fast` | Every commit, by an agent or the owner, runs in order and stops at the first failure: `fix` (rewritten files are re-staged), `lint` with zero warnings, `typecheck`, `test:fast`. A failure rejects the commit. `pnpm install` installs the hook (`prepare` script), in worktrees too. An uncommitted tree can be red when a turn ends; CI runs every gate regardless (ADR-0057). |
 
+**Read denial** (ADR-0100). Agents run in the Owner account (§2.5), so `.claude/settings.json` (owner-controlled) denies them reading `~/vpw/`, `~/.ssh/` and the exchange folder: through Claude Code's own tools, and through the commands it runs wherever Claude Code's sandbox supports it. It is a policy boundary (type P, §4.7): it covers Claude Code only.
+
 **Before a PR.** Agents run `pnpm gauntlet:quick`, the `quick` profile: every gate of the `pr` profile except G-LH, the browser gates (G-BDD, G-A11Y, G-VIS, G-FIT, G-NOJS) and G-SELF. CI runs every gate on the PR, and its `gauntlet` check decides (ADR-0059, ADR-0060).
 
 Claude Code caps consecutive stop-hook continuations (8 by default) and resets the count whenever the agent calls a tool. So an agent that is actively fixing errors keeps going, and one that is stuck stops instead of looping forever.
@@ -1525,11 +1527,11 @@ Each milestone ends with the verifier's QA report and an owner review of the pre
 
 Slices for M2, M4, M5 and M7 are planned in `docs/plan.md`. Each new or changed gate ships as its own `gate-change` PR, before or with the first slice it guards.
 
-- **Editorial boundary.** The owner sets up the three accounts (§2.5) and moves `site.yml` out of the repository. The preparation step and the publishable tree; the `draft` field and the render-time filter removed; MDX removed; a single content root for every build; `private` mode behind its token; per-mode `_headers`; Astro telemetry off (R-PUB-04, R-PUB-05, R-CNT-12). Its gate-change brings G-BOUNDARY (replacing G-HUMAN), G-COPY, and the changes to G-MOCK, G-REDACT and G-FIT. The feature files for drafts as a location, mock content and the single root, private preview and copy coverage come with these slices.
+- **Editorial boundary.** The owner sets up the Owner and Signer accounts (§2.5) and moves `site.yml` out of the repository. The preparation step and the publishable tree; the `draft` field and the render-time filter removed; MDX removed; a single content root for every build; `private` mode behind its token; per-mode `_headers`; Astro telemetry off (R-PUB-04, R-PUB-05, R-CNT-12). Its gate-change brings G-BOUNDARY (replacing G-HUMAN), G-COPY, and the changes to G-MOCK, G-REDACT and G-FIT. The feature files for drafts as a location, mock content and the single root, private preview and copy coverage come with these slices.
 - **Protocol core.** The libraries for protocol v1 (§4.4): projection, documents, tree and proofs, records, mining and verification (R-CRY-01, R-CRY-02, R-CRY-04 to R-CRY-06). Known-answer tests for JCS (RFC 8785), RFC 6962 and Wycheproof, and protocol fixtures produced by the TypeScript implementation. The Python reference verifier comes in M5 (R-CRY-18).
 
 **Exit criteria:**
-- the Engineering account can't read the owner's home, the store or the exchange folder (the owner's check, §2.5);
+- Claude Code's settings deny agents reading the store, `~/.ssh/` and the exchange folder (the owner's check, §6.7);
 - G-BOUNDARY and G-COPY are red on their self-test patches and green on `master`;
 - a production build of the sample site never opens `drafts/`, and fails on an unknown path and on a `draft` key;
 - `private` mode renders a marked draft only behind its token;
@@ -1578,7 +1580,7 @@ M3's first PR is the `gate-change` that brings the tiers (§6.1). The engine cor
 - the fixtures of both implementations are byte-identical, and each implementation accepts the other's and rejects every adversarial case;
 - every failure class in §4.6.3 has a passing scenario: retry, void before acceptance, refusal after acceptance, fixing forward;
 - a no-op publishes nothing; a resumed publication is byte-identical; the code changes only through adoption; assembly can't differ from the rehearsal unnoticed;
-- the Owner and Engineering accounts can't read the seed or the history; the login window is required; recovery is fail-closed; a genesis rehearsal verifies with the reference verifier;
+- the Owner account can't read the seed or the history; the login window is required; recovery is fail-closed; a genesis rehearsal verifies with the reference verifier;
 - a scratch ledger repository stamps on push; "anchored" appears only once 2 or more sources agree; the daily check is red on a tip mismatch or an ineligible `code`.
 
 ### M6: Search
@@ -1631,7 +1633,7 @@ Agents use the default until the owner decides. A row marked "Decided" records t
 | D-10 | Named or redacted orgs | Owner decides per entry. Default: redacted. | M7 |
 | D-11 | Comments | None | n/a |
 | D-12 | Languages | English at launch. The `lang` field is ready for more. | n/a |
-| D-13 | Account model | Decided (owner, 2026-12-07): three macOS accounts, Engineering, Owner and Signer (§2.5, ADR-0068). It stands once the owner's isolation check passes | M2 |
+| D-13 | Account model | Decided (owner, 2026-12-07): three macOS accounts, Engineering, Owner and Signer (§2.5, ADR-0068). Changed (owner, 2026-12-13): two accounts, Owner and Signer; coding agents run in the Owner account behind Claude Code's read denial (ADR-0100) | M2 |
 | D-14 | Eligibility | Decided (owner, 2026-12-07): the publishable tree plus `drafts/`; the `draft` field is removed (§2.3, ADR-0072) | M2 |
 | D-15 | Software version | Decided (owner, 2026-12-07): explicit adoption through `release.json` (§4.6.4, ADR-0070) | M5 |
 | D-16 | Lifecycle | Decided (owner, 2026-12-07): authorized, accepted and deployed are separate states; void only before acceptance; canonicity by first acceptance; fail-closed recovery with an attestation (§4.6.3, ADR-0069) | M5 |
@@ -1674,7 +1676,7 @@ Agents use the default until the owner decides. A row marked "Decided" records t
 | Completeness and rendering fidelity rest on engineering checks | G-COPY, text containment, the daily public rebuild. Never presented as cryptographic (§4.7) |
 | `code` inherits git's SHA-1 | Git's collision detection; an accepted limit |
 | The earlier commits of `site.yml` stay in the public history | Accepted by the owner (D-22) |
-| Upkeep: the timestamp tool, three accounts across macOS upgrades, backup restore tests | The isolation check after each macOS upgrade; a restore test every quarter (§2.5) |
+| Upkeep: the timestamp tool, two accounts across macOS upgrades, backup restore tests | The isolation check after each macOS upgrade; a restore test every quarter (§2.5) |
 
 ---
 
