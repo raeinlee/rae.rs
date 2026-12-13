@@ -1,4 +1,4 @@
-# Requirements: every R-ID in docs/whitepaper.md §3 (v0.10.0), one line each.
+# Requirements: every R-ID in docs/whitepaper.md §3 (v0.12.1), one line each.
 #
 # Total: 60 requirements (R-CNT 12, R-CRY 18, R-ASC 10, R-EXP 4, R-NFR 10, R-PUB 6).
 # R-CRY-08 (amendments) was removed in v0.10.0; its ID is not reused.
@@ -14,10 +14,10 @@
 #              with the ID (§8). G-TRACE enforces coverage for the milestones listed in
 #              gates/thresholds.json (trace.enforcedMilestones). See ADR-0003.
 #
-# Per milestone: M1 19, M2 9, M3 11, M4 8, M5 8, M6 1, MX 4. No requirement belongs to M0.
+# Per milestone: M1 19, M2 8, M3 11, M4 8, M5 9, M6 1, MX 4. No requirement belongs to M0.
 
 version: 1
-source: docs/whitepaper.md v0.10.0 §3
+source: docs/whitepaper.md v0.12.1 §3
 total: 60
 
 requirements:
