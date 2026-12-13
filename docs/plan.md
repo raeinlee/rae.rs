@@ -1,6 +1,6 @@
 # M2–M7 plan: the snapshot ledger
 
-Source: `docs/whitepaper.md` v0.14.0 (§2.3, §2.5, §3, §4.4, §4.6, §6.1, §8, §9). This file
+Source: `docs/whitepaper.md` v0.15.0 (§2.3, §2.5, §3, §4.4, §4.6, §6.1, §8, §9). This file
 records current state and has the lowest authority (§0.8): feature files and gates win, then the
 whitepaper. M1's plan and the M0 plan follow below. Their "How each slice is built", Owner actions,
 Backlog and Assumptions still apply.
@@ -27,13 +27,12 @@ M2 comes next, starting with S2.1, once the owner's "Before S2.1" steps (below) 
 
 ## Requirements
 
-25 R-IDs are due by the close of M2, M4 and M5 (`docs/requirements.yml`); none is due in M7. A
+24 R-IDs are due by the close of M2, M4 and M5 (`docs/requirements.yml`); none is due in M7. A
 requirement's milestone is when its first tagged scenario is due (ADR-0003); later slices add
 scenarios for its later parts.
 
 | R-ID | Due | Slices |
 |---|---|---|
-| R-CNT-12 Copy coverage | M2 | S2.2, S2.3 |
 | R-CRY-01 Published documents | M2 | S2.5, S2.13, S4.1 |
 | R-CRY-02 Content hash | M2 | S2.13, S4.7 |
 | R-CRY-04 Proof of work | M2 | S2.14, S4.5 |
@@ -111,9 +110,9 @@ ADR-0003).
 | S2.0 M2–M7 plan | `docs/plan-snapshot-ledger` | none | done (PR #49) |
 | S2.0a Agents in the Owner account (`spec-change`, ADR-0100) | `spec-change/drop-engineering-account` | none | done (PR #87) |
 | S2.0b Claude Code read denial for the store, `~/.ssh/` and the exchange folder; the two tiers (the strict-imports-no-light check in G-LINT); `CLAUDE.md` and `testing.md` (`gate-change`, ADR-0101) | `gate-change/read-deny-and-light-tier` | G-LINT, G-SELF | done (PR #88) |
-| S2.1 G-BOUNDARY, the `snapshot` mutation area, the TEST-key allowlist (`gate-change`) | `gate-change/g-boundary` | G-BOUNDARY (new), G-MUT, G-SECRETS, G-SELF | in review (ADR-0103) |
-| S2.2 G-COPY (`gate-change`) | `gate-change/g-copy` | G-COPY (new), G-SELF | todo |
-| S2.3 Copy-coverage scenarios | `m2/s2.3-copy-coverage` | G-BDD | todo |
+| S2.1 G-BOUNDARY, the `snapshot` mutation area, the TEST-key allowlist (`gate-change`) | `gate-change/g-boundary` | G-BOUNDARY (new), G-MUT, G-SECRETS, G-SELF | done (PR #90, ADR-0103) |
+| S2.2 G-COPY (`gate-change`) | none | none | dropped (ADR-0104) |
+| S2.3 Copy-coverage scenarios | none | none | dropped (ADR-0104) |
 | S2.4 Markdown only | `m2/s2.4-markdown-only` | G-UNIT, G-DEPS, G-VIS | todo |
 | S2.5 Projection v1 | `m2/s2.5-projection` | G-UNIT, G-KAT, G-MUT | todo |
 | S2.6 Publishable tree and preparation | `m2/s2.6-prepare` | G-UNIT, G-COV | todo |
@@ -187,8 +186,8 @@ results are recorded). A slice that needs a result reads it there.
 | E2: hosting on disposable Cloudflare Workers (§4.6.5) | `docs/ops/experiments/e2-hosting/` | todo | S7.2 |
 
 The agent-run experiments behind this plan (E1, E5, E7, E8, E9) are finished. Their results are in
-the whitepaper and the ADRs, and E9's design input for G-COPY is in
-`docs/ops/experiments/e9-copy-coverage.md`.
+the whitepaper and the ADRs. E9's prototype of G-COPY, dropped before it was built (ADR-0104),
+is kept as a record in `docs/ops/experiments/e9-copy-coverage.md`.
 
 ## Exit criteria (§8) and where they are met
 
@@ -198,7 +197,7 @@ report is in `docs/qa/M<n>.md`.
 | Milestone | Exit criterion | Met by |
 |---|---|---|
 | M2 | Claude Code's settings deny agents reading the store, `~/.ssh/` and the exchange folder | S2.0b. **Met:** owner check 2026-12-14, all six deny rules listed in `/permissions` |
-| M2 | G-BOUNDARY and G-COPY are red on their patches and green on `master` | S2.1, S2.2 |
+| M2 | G-BOUNDARY is red on its patch and green on `master` | S2.1. **Met:** in PR #90, G-SELF caught its patch and G-BOUNDARY passed |
 | M2 | A production build of the sample site never opens `drafts/`, and fails on an unknown path and on a `draft` key | S2.6 (unit, file-access probe), S2.7 (scenarios) |
 | M2 | `private` renders a marked draft only behind its token | S2.9 |
 | M2 | A redacted entry's document has no `org` | S2.5, S2.8 |
@@ -230,7 +229,7 @@ records their effect on the plan.
 | D-14 | Eligibility by location: the publishable tree plus `drafts/`; no `draft` field (ADR-0072) | S2.6, S2.7 |
 | D-15 | Explicit adoption through `release.json` (ADR-0070) | S5.7 |
 | D-16 | Authorized, accepted and deployed are separate; void only before acceptance; canonicity by first acceptance; fail-closed recovery (ADR-0069) | S5.3, S5.6, S5.11, S5.12 |
-| D-17 | G-COPY with an owner-approved structural allowlist (ADR-0075) | S2.2: the owner approves the allowlist in that PR |
+| D-17 | G-COPY with an owner-approved structural allowlist (ADR-0075); changed 2026-12-14: G-COPY dropped, the rule stays (ADR-0104) | S2.2 and S2.3 dropped |
 | D-18 | A software seed now; a hardware key later without a protocol change | S5.11 keeps the signing call behind one function |
 | D-19 | Seed offline from the Signer account; content and journal to 2 encrypted destinations | S5.8 and S5.13 document it; the tool is the owner's, before S7.3 |
 | D-20 | Block fields only under `/chain*` | S4.5, S4.6; S1.3a's "block columns" are dropped |
@@ -257,7 +256,7 @@ protocol v1. A later owner decision may change them without a minor version of t
 ## Open questions for the owner
 
 **Decided 2026-12-08:** the owner accepted the defaults of Q8 to Q10; Q9's is narrowed to the
-expected changes only. Each still gets its ADR in the named slice. Q11 and Q12 are open; each is
+expected changes only. Each still gets its ADR in the named slice. Q11 was closed on 2026-12-14 (ADR-0104). Q12 is open; it is
 decided in the PR of its slice.
 
 | # | Question | Decision | Slice |
@@ -265,7 +264,7 @@ decided in the PR of its slice.
 | Q8 | §6.1 sets no mutation score for `signer/`, and G-UNIT, G-COV and G-MUT don't reach `signer/` or `ops/ledger-repo/`. | **Accepted:** S5.9 brings both folders into G-UNIT and G-COV, and `signer/` into G-MUT at 90, like `chain` | S5.9 |
 | Q9 | "Adding a mock post changes no G-VIS baseline outside `/chain*`" (§8 M4): the pages that list posts (`/`, `/posts/`) show the new post by design. | **Accepted, narrowly:** besides `/chain*`, only the baselines of `/` and `/posts/` may change, and only where the new post's entry appears (on `/`, also the entry it moves out of the latest 5). The new post's own page adds a baseline (ADR-0007). Every other baseline, each existing post page included, is unchanged: their proofs and roots change, but sit in a closed `<details>`. Any other difference fails the check | S4.7 |
 | Q10 | S2.7 changes three locked feature files with the code that makes them pass, and may exceed 400 lines. Splitting it means two unlocked sessions. | **Accepted:** a P7 exception, as with Q7, stated under "Decisions you're locking in". Moot since P7's removal (ADR-0102) | S2.7 |
-| Q11 | Two pieces of punctuation are written by code, not by `site.yml`: the `", "` between role and org (`src/lib/page/meta.ts`) and the ellipsis on shortened titles (`src/lib/page/title.ts`). G-COPY scans words, so it doesn't require moving them (E9). | **Open.** Suggested: keep them in code; the alternative is `site.yml` templates such as `"{role}, {org}"`. Asked in S2.2's PR | S2.2 |
+| Q11 | Two pieces of punctuation are written by code, not by `site.yml`: the `", "` between role and org (`src/lib/page/meta.ts`) and the ellipsis on shortened titles (`src/lib/page/title.ts`). G-COPY scans words, so it doesn't require moving them (E9). | **Closed** (owner, 2026-12-14, ADR-0104): they stay in code; G-COPY is dropped | none |
 | Q12 | G-A11Y dominates the rehearsal and grows with the site: about 0.4 s per page, so about 6 to 7 minutes at 200 posts, past the 5-minute budget (E5). Not needed at launch. | **Open.** Options: (a) in the `publish` profile, run G-A11Y on the changed pages plus every listing page, home and 404, since engineering CI already covers the templates; (b) keep every page and raise the budget. Decided in S5.4's PR | S5.4 |
 
 ## Slices
@@ -287,22 +286,11 @@ decided in the PR of its slice.
 - **Exit criteria:** one red `--only` run with the patch; green on `master`; G-SELF catches every
   patch in CI.
 
-### S2.2 G-COPY (`gate-change`)
+### S2.2 and S2.3 (dropped)
 
-- **R-IDs:** R-CNT-12. **Gates:** G-COPY (new), G-SELF.
-- **Adds:** G-COPY (ADR-0075): a full and an empty pseudo-localized mock build, scanned in
-  `dist/`, the feeds and the JSON-LD; the structural allowlist in `gates/`, approved by the owner
-  in this PR. Patch `G-COPY--hard-coded-word.patch` (§6.4).
-- **Design input:** `docs/ops/experiments/e9-copy-coverage.md`: the starting allowlist (6 rules,
-  10 entries), the gate's design rules, and Q11.
-- **Exit criteria:** red on its patch; green on `master` with no hard-coded copy to fix.
-
-### S2.3 Copy-coverage scenarios
-
-- **R-IDs:** R-CNT-12. **Gates:** G-BDD.
-- **Feature:** `features/content/copy-coverage.feature`: every visitor-readable word of a
-  pseudo-localized mock build is pseudo-localized or structural, in pages, feeds and JSON-LD;
-  hashes, dates, paths and allowlisted command lines pass as structure.
+G-COPY and its copy-coverage scenarios were dropped before they were built, with R-CNT-12 (owner,
+2026-12-14, whitepaper 0.15.0, ADR-0104). The rule that every visible word comes from a committed
+document stays in whitepaper §2.3, without a gate.
 
 ### S2.4 Markdown only
 
@@ -689,7 +677,6 @@ decided in the PR of its slice.
 | Gate or patch | Slice |
 |---|---|
 | G-BOUNDARY, replacing G-HUMAN, and its §6.4 patch | S2.1 |
-| G-COPY and its §6.4 patch | S2.2 |
 | G-MUT `snapshot` at 90 | S2.1 |
 | G-UNIT: trim edge whitespace (§6.4) | S2.5 |
 | G-KAT: no point predicate on R; ZIP-215 (§6.4) | S2.12 |
@@ -730,9 +717,9 @@ is resolved by S2.0b (ADR-0101). Resolved entries follow.
 
 Each gets its ADR in the slice named.
 
-- **Three M2 `gate-change` PRs, not one** (S2.1, S2.2, S2.8). §8 names one gate-change for the
-  editorial boundary. The single-root changes can only follow S2.7 (design rule 2), and G-COPY
-  needs the owner's approval of its allowlist, so it gets a review of its own. ADR in S2.1.
+- **Two M2 `gate-change` PRs, not one** (S2.1, S2.8). §8 names the editorial boundary's
+  gate-changes together. The single-root changes can only follow S2.7 (design rule 2). ADR in
+  S2.1.
 - **G-MUT's `snapshot` area lands in S2.1,** with the boundary, not with the protocol core
   (§6.1), because the projection (S2.5) is the first code in `src/lib/snapshot/`. ADR in S2.1.
 - **G-MOCK, G-REDACT and G-FIT change right after S2.7, not before it.** Before S2.7 the changed
