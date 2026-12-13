@@ -1,0 +1,8 @@
+{
+  "id": "G-BOUNDARY",
+  "title": "Editorial boundary",
+  "order": 210,
+  "blocking": true,
+  "profiles": ["pr", "quick"],
+  "run": ["pnpm exec node gates/scripts/boundary.ts"]
+}

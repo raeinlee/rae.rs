@@ -42,7 +42,7 @@ function filesUnder(dir: string): string[] {
 }
 
 /** A content file's data: its frontmatter, or the whole YAML file. Undefined for other files. */
-function readData(root: string, file: string): unknown {
+export function readData(root: string, file: string): unknown {
   const ext = extname(file).toLowerCase();
   let text = readFileSync(join(root, file), 'utf8');
   if (FRONTMATTER.has(ext)) {
@@ -59,7 +59,7 @@ function readData(root: string, file: string): unknown {
   }
 }
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
+export const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Copy worth searching for: text with at least two words, so "en" never matches. */

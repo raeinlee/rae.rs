@@ -154,8 +154,8 @@
       "durationMs": 1000
     },
     {
-      "id": "G-HUMAN",
-      "title": "Human-owned content",
+      "id": "G-BOUNDARY",
+      "title": "Editorial boundary",
       "blocking": true,
       "status": "pass",
       "reason": null,

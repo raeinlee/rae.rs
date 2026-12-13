@@ -1,0 +1,18 @@
+Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-BOUNDARY.
+Adds a post under src/content/posts/ that isn't marked mock: true (§6.4, ADR-0074). The gate
+judges the tree, whoever committed it. The post is plainly a placeholder, never the owner's
+words (§2.3).
+
+diff --git a/src/content/posts/selftest-unmarked-post.md b/src/content/posts/selftest-unmarked-post.md
+new file mode 100644
+index 0000000..c0f4a91
+--- /dev/null
++++ b/src/content/posts/selftest-unmarked-post.md
+@@ -0,0 +1,7 @@
++---
++title: "Self-test stand-in: an unmarked post that G-BOUNDARY must reject"
++date: 2000-01-01
++---
++
++Placeholder text from gates/selftest. This file is not the owner's writing and must never merge.
++It sits outside src/content/_mock/ and is not marked mock: true, which §2.3 forbids.
