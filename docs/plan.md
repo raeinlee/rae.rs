@@ -314,7 +314,8 @@ document stays in whitepaper §2.3, without a gate.
   `object-fit: contain` (light tier). A mock post shows the placeholder image and a linked
   thumbnail.
 - **Feature:** one scenario: an image's box keeps its size when the image loads.
-- **Needs:** the hostname of the owner's Cloudflare image store.
+- **Needs:** the hostname of the owner's Cloudflare image store: met, `blob.rae.rs` (owner,
+  2026-12-14). The allowlist names the host only; any `https:` path on it is accepted.
 
 ### S2.5 Projection v1
 
