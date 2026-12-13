@@ -319,6 +319,33 @@ describe('secretsGate, with the real gitleaks', () => {
     expect((await run(root)).code).toBe(0);
   });
 
+  describe('the TEST key (whitepaper §4.4.11, ADR-0103)', () => {
+    const TEST_KEY_FILE = 'tests/fixtures/chain/test-key.json';
+    // The public TEST seed of §4.4.11, SHA-256("vpw-test-seed-v1"), split so this file holds it
+    // in no form gitleaks could match.
+    const SEED = ['52ac5c7bd81d4bb2', 'cab35862118be2fd', '4c591a412f82746b', 'a6752153282b1eb5'];
+    const keyFile = (seed: string) => `{"label":"TEST","secretKey":"${seed}"}\n`;
+    const other = [...SEED].reverse().join('');
+
+    it('allows the TEST seed in the TEST-key file', async () => {
+      const root = repo();
+      commit(root, { [TEST_KEY_FILE]: keyFile(SEED.join('')) });
+      expect((await run(root)).code).toBe(0);
+    });
+
+    it('fails the TEST seed in any other file', async () => {
+      const root = repo();
+      commit(root, { 'tests/fixtures/chain/other.json': keyFile(SEED.join('')) });
+      expect((await run(root)).code).toBe(1);
+    });
+
+    it('fails any other key in the TEST-key file', async () => {
+      const root = repo();
+      commit(root, { [TEST_KEY_FILE]: keyFile(other) });
+      expect((await run(root)).code).toBe(1);
+    });
+  });
+
   it('ignores every way to allow a secret except gates/gitleaks.toml', async () => {
     const root = repo();
     const first = commit(root, { 'scripts/deploy.sh': `${LEAK.trim()} # gitleaks:allow\n` });
