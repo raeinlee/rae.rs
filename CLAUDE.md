@@ -113,7 +113,7 @@ content and drafts live only in the owner's editorial store, outside this reposi
   `src/content/_mock/drafts/`), marked `mock: true`. Make it creative and layout-stressing (long
   titles, CJK, math, code), never something that could pass as the owner's words.
 - Every visible word comes from committed content: components read copy from `site.yml`, and
-  code renders data only in locale-neutral forms (G-COPY, R-CNT-12). Tests never hard-code copy.
+  code renders data only in locale-neutral forms (whitepaper §2.3). Tests never hard-code copy.
 
 ## Never
 
