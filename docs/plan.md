@@ -110,8 +110,8 @@ ADR-0003).
 |---|---|---|---|
 | S2.0 M2–M7 plan | `docs/plan-snapshot-ledger` | none | done (PR #49) |
 | S2.0a Agents in the Owner account (`spec-change`, ADR-0100) | `spec-change/drop-engineering-account` | none | done (PR #87) |
-| S2.0b Claude Code read denial for the store, `~/.ssh/` and the exchange folder; the two tiers (the strict-imports-no-light check in G-LINT); `CLAUDE.md` and `testing.md` (`gate-change`, ADR-0101) | `gate-change/read-deny-and-light-tier` | G-LINT, G-SELF | in review |
-| S2.1 G-BOUNDARY, the `snapshot` mutation area, the TEST-key allowlist (`gate-change`) | `gate-change/g-boundary` | G-BOUNDARY (new), G-MUT, G-SECRETS, G-SELF | todo |
+| S2.0b Claude Code read denial for the store, `~/.ssh/` and the exchange folder; the two tiers (the strict-imports-no-light check in G-LINT); `CLAUDE.md` and `testing.md` (`gate-change`, ADR-0101) | `gate-change/read-deny-and-light-tier` | G-LINT, G-SELF | done (PR #88) |
+| S2.1 G-BOUNDARY, the `snapshot` mutation area, the TEST-key allowlist (`gate-change`) | `gate-change/g-boundary` | G-BOUNDARY (new), G-MUT, G-SECRETS, G-SELF | in review (ADR-0103) |
 | S2.2 G-COPY (`gate-change`) | `gate-change/g-copy` | G-COPY (new), G-SELF | todo |
 | S2.3 Copy-coverage scenarios | `m2/s2.3-copy-coverage` | G-BDD | todo |
 | S2.4 Markdown only | `m2/s2.4-markdown-only` | G-UNIT, G-DEPS, G-VIS | todo |
@@ -197,7 +197,7 @@ report is in `docs/qa/M<n>.md`.
 
 | Milestone | Exit criterion | Met by |
 |---|---|---|
-| M2 | Claude Code's settings deny agents reading the store, `~/.ssh/` and the exchange folder | S2.0b (owner check), before S2.1 |
+| M2 | Claude Code's settings deny agents reading the store, `~/.ssh/` and the exchange folder | S2.0b. **Met:** owner check 2026-12-14, all six deny rules listed in `/permissions` |
 | M2 | G-BOUNDARY and G-COPY are red on their patches and green on `master` | S2.1, S2.2 |
 | M2 | A production build of the sample site never opens `drafts/`, and fails on an unknown path and on a `draft` key | S2.6 (unit, file-access probe), S2.7 (scenarios) |
 | M2 | `private` renders a marked draft only behind its token | S2.9 |
