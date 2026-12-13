@@ -12,9 +12,14 @@ stronger. This file summarizes the whitepaper and CLAUDE.md; where they differ, 
 
 ## Test first
 
-- Write the failing test before the code: a unit or property test, a known-answer test, or a
-  Gherkin scenario. Run it and see it fail before writing the code, and put the failing output
-  in the PR's Evidence (P3). The pre-commit hook rejects a red commit; never bypass it.
+- In the strict tier (every code folder except the light tier's), write the failing test before
+  the code: a unit or property test, a known-answer test, or a Gherkin scenario. Run it and see
+  it fail before writing the code, and put the failing output in the PR's Evidence (P3). The
+  pre-commit hook rejects a red commit; never bypass it.
+- The light tier (`src/components/`, `src/layouts/`, `src/islands/`, `src/styles/`, `src/pages/`
+  except `src/pages/verify/`; `gates/scripts/tiers.ts` names them) has no test-first rule. Its
+  smoke scenarios (G-BDD) and G-VIS baselines accept it, and it isn't mutated. Islands stay thin
+  wiring: logic that can be tested without a browser goes in `src/lib/`, in the strict tier.
 - New behavior a visitor can see gets a scenario in `features/`, tagged with its `@R-…` IDs from
   `docs/requirements.yml`. Harness behavior is tagged `@harness`. Any other `@R-…` tag fails
   G-TRACE.
