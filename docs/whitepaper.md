@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.13.1 |
+| Version | 0.14.0 |
 | Date | 2026-12-14 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.14.0: The owner's decision of 2026-12-14 (ADR-0102). P7, small slices with a 400-line target per PR, is removed, and its ID is not reused (§2.1). No requirement, gate or threshold changes.
 - 0.13.1: Brought the spec in line with ADR-0101. G-LINT also fails strict code that imports light-tier code, and a G-SELF patch proves it (§6.1, §6.4). The tiers are in place before M3, not with its first PR (§6.1, §8). §6.7's read denial says what it covers: Claude Code's file tools and the shell commands whose paths it can read; the Bash sandbox is off. No requirement or threshold changes.
 - 0.13.0: The owner's decision of 2026-12-13 (ADR-0100). Coding agents run in the Owner account; the Engineering account is withdrawn, and ADR-0068 is superseded in that part. The Signer account, the `700` homes and the exchange folder stay. Claude Code's settings deny agents reading `~/vpw/`, `~/.ssh/` and the exchange folder (§6.7). Agents use the owner's GitHub login, which can reach the ledger repository; the owner accepts this, because forging a record still needs the key. The owner's isolation check covers the Signer side only. §2.5, §4.6.1, §4.7, §8 (M2, M5), §9 (D-13) and §10 follow.
 - 0.12.1: §6.1's "Both tiers" states the owner's coverage decision of 2026-12-13 (ADR-0099, amended): G-COV's whole-repo limit keeps measuring light-tier script files and no coverage exclude widens; islands stay thin wiring, and logic that can be tested without a browser lives in `src/lib/`, in the strict tier. Nothing else changes.
@@ -162,9 +163,10 @@ Robert C. Martin ("Uncle Bob") describes not reading the code his agents write. 
 | P4 | Tests must bite | Coverage shows code ran. Mutation testing shows tests notice when it's wrong. Both are gated; mutation testing covers the strict tier (§6.1). |
 | P5 | Ratchet | Thresholds only go up. CI fails if any threshold or measured score drops below `master`. |
 | P6 | Determinism | Same inputs give the same hashes, frames and build output, and that is tested. |
-| P7 | Small slices | One slice is one PR covering a few R-IDs. Target 400 changed lines or fewer, excluding content, generated files and lockfiles. |
 | P8 | Nobody grades their own work | The implementing agent never approves its own PR. A verifier agent with a fresh context runs the QA procedure (§6.6). |
 | P9 | No silent trust | No new runtime dependency without an ADR. Production cryptography comes only from audited libraries (`@noble/*`) and is never hand-rolled. Hand-written math is allowed only for the educational toy curve (§3.3), and it is tested like cryptography. |
+
+P7 (small slices, with a 400-line target per PR) was removed in 0.14.0 (ADR-0102). Its ID is not reused. A slice's size is a matter of judgment.
 
 ### 2.2 What the owner reviews
 
