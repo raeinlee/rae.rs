@@ -1,6 +1,6 @@
 # M2–M7 plan: the snapshot ledger
 
-Source: `docs/whitepaper.md` v0.13.0 (§2.3, §2.5, §3, §4.4, §4.6, §6.1, §8, §9). This file
+Source: `docs/whitepaper.md` v0.13.1 (§2.3, §2.5, §3, §4.4, §4.6, §6.1, §8, §9). This file
 records current state and has the lowest authority (§0.8): feature files and gates win, then the
 whitepaper. M1's plan and the M0 plan follow below. Their "How each slice is built", Owner actions,
 Backlog and Assumptions still apply.
@@ -14,12 +14,12 @@ right after M2's editorial boundary (S2.10); M6 and MX can run any time after it
 **Order** (owner, 2026-12-12, ADR-0099)**:** M1 closed on 2026-12-12 ("M1 close status", below).
 M2 comes next, starting with S2.1, once the owner's "Before S2.1" steps (below) are done.
 1. M2a, the editorial boundary (S2.1 to S2.10).
-2. M3, the ASCII engine. It is planned in this file when it starts, and its first PR is the
-   `gate-change` that brings the two tiers of rigor (whitepaper §6.1): the light-tier folders and
-   the check that strict code imports no light code. It keeps G-COV as it is (owner, 2026-12-13,
+2. M3, the ASCII engine. It is planned in this file when it starts. The two tiers of rigor
+   (whitepaper §6.1), the light-tier folders and the check that strict code imports no light
+   code, came earlier, in S2.0b (owner, 2026-12-14, ADR-0101). They keep G-COV as it is (owner, 2026-12-13,
    option (a), whitepaper §6.1, ADR-0099 amended): the whole-repo limit (90%) measures light-tier
    script files and no coverage exclude widens, so islands stay thin wiring and logic that can be
-   tested without a browser goes in `src/lib/`, in the strict tier. M3's light-tier slices follow it.
+   tested without a browser goes in `src/lib/`, in the strict tier.
 3. M2b, the protocol core (S2.11 to S2.16), and M2's QA run (S2.19).
 4. M4a, M4b and M5a in that order; M5b and M5c after M5a. The Python reference verifier
    (S5.12a to S5.12c) is part of M5b and lands before S5.13, the genesis rehearsal (R-CRY-18).
@@ -95,16 +95,22 @@ ADR-0003).
    `src/content/_mock/site.yml`. The owner writes the same key in the real `site.yml` before the
    first publication; a production build fails while one is missing (R-CNT-10).
 7. **No real content, accounts or credentials.** Pipeline, signer and ledger tests run against
-   fixture stores, a TEST key and local bare repositories under a temporary folder. Only the owner
-   runs anything in the Owner or Signer account, the ledger repository or Cloudflare.
+   fixture stores, a TEST key and local bare repositories under a temporary folder. Agents run in
+   the Owner account (ADR-0100) but never touch the store, the Signer account, the ledger
+   repository or Cloudflare; only the owner does.
+8. **`requirements.yml` cites the whitepaper version only when §3 changes** (owner, 2026-12-14).
+   Its header and `source:` line keep the version in which §3 last changed, so a whitepaper bump
+   that leaves §3 alone doesn't touch the file. When §3 does change, the same PR regenerates
+   `gates/selftest/G-TRACE--requirement-without-scenario.patch`, whose context includes the
+   `source:` line, and proves it with `node gates/run.mjs --only G-TRACE`.
 
 ## Status
 
 | Slice | Branch | Gates | Status |
 |---|---|---|---|
 | S2.0 M2–M7 plan | `docs/plan-snapshot-ledger` | none | done (PR #49) |
-| S2.0a Agents in the Owner account (`spec-change`, ADR-0100) | `spec-change/drop-engineering-account` | none | in review |
-| S2.0b Claude Code read denial for the store, `~/.ssh/` and the exchange folder; `CLAUDE.md`'s Accounts section (`gate-change`) | `gate-change/agent-read-deny` | none (harness) | todo |
+| S2.0a Agents in the Owner account (`spec-change`, ADR-0100) | `spec-change/drop-engineering-account` | none | done (PR #87) |
+| S2.0b Claude Code read denial for the store, `~/.ssh/` and the exchange folder; the two tiers (the strict-imports-no-light check in G-LINT); `CLAUDE.md` and `testing.md` (`gate-change`, ADR-0101) | `gate-change/read-deny-and-light-tier` | G-LINT, G-SELF | in review |
 | S2.1 G-BOUNDARY, the `snapshot` mutation area, the TEST-key allowlist (`gate-change`) | `gate-change/g-boundary` | G-BOUNDARY (new), G-MUT, G-SECRETS, G-SELF | todo |
 | S2.2 G-COPY (`gate-change`) | `gate-change/g-copy` | G-COPY (new), G-SELF | todo |
 | S2.3 Copy-coverage scenarios | `m2/s2.3-copy-coverage` | G-BDD | todo |
@@ -695,7 +701,7 @@ decided in the PR of its slice.
 | The `publish` profile | S5.4 |
 | `signer/` and `ops/ledger-repo/` in G-UNIT, G-COV, G-MUT | S5.9 |
 | The daily public check | S5.17 |
-| The tiers: light-tier folders and the strict-imports-no-light check (§6.1) | M3's first PR (`gate-change`) |
+| The tiers: light-tier folders and the strict-imports-no-light check (§6.1) | S2.0b (ADR-0101) |
 | G-JS hero island; G-BDD reduced motion; G-BENCH (§6.4) | M3 |
 
 This replaces M0's "After M0" table, whose placements predate the snapshot ledger.
@@ -710,13 +716,8 @@ no production ledger in this repository.
 
 ## Spec conflicts
 
-Open, found in the `spec-change/tiers-and-order` PR (whitepaper 0.12.0, ADR-0099). Each is in an
-owner-controlled file, so the owner fixes it in the `gate-change` that brings the tiers (M3's
-first PR) unless noted.
-
-- **Test first without a tier.** `CLAUDE.md` ("How to work": "Test first. Write the failing unit,
-  property or Gherkin test before the implementation") and `.claude/rules/testing.md` ("Test
-  first") require test first everywhere; P3 now requires it in the strict tier only.
+None open. The last one, test first without a tier in `CLAUDE.md` and `.claude/rules/testing.md`,
+is resolved by S2.0b (ADR-0101). Resolved entries follow.
 
 - **R-NFR-03 and late fonts** (resolved by whitepaper v0.11.1, found in S1.8, PR #53). R-NFR-03
   said metric-matched fallbacks make font swapping cause no layout shift, but prose can re-wrap
