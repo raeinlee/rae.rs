@@ -23,7 +23,11 @@ behavior and evidence, not implementation.
 
 - One slice from `docs/plan.md` per branch and per PR. Never commit to `master`.
   Branch names: `m<milestone>/s<slice>-<short-name>`, for example `m0/s0.3-unit-gates`.
-- Test first. Write the failing unit, property or Gherkin test before the implementation.
+- Test first in the strict tier: write the failing unit, property or Gherkin test before the
+  implementation. Light-tier code (`src/components/`, `src/layouts/`, `src/islands/`,
+  `src/styles/`, `src/pages/` except `src/pages/verify/`) may get its tests after; it is
+  accepted by smoke scenarios and G-VIS (whitepaper §6.1). Keep it thin: logic that can be tested
+  without a browser goes in `src/lib/`, which is strict. Strict code never imports light code.
 - Every PR references its R-IDs and uses the PR template (whitepaper Appendix C).
 - Spec silent or ambiguous: choose the simplest option consistent with whitepaper §1 and §5,
   write an ADR in `docs/adr/`, list it under "Assumptions", and keep going.
