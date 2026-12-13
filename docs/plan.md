@@ -245,7 +245,7 @@ records their effect on the plan.
 | D-27 | The normative point predicate; adversarial vectors kept for both implementations | S2.12, S5.12b |
 | D-28 | Edge whitespace is rejected, not trimmed (ADR-0079) | S2.5 |
 | D-29 | The publication gate's operational parameters (below) | S5.4 |
-| D-30 | Images and videos are linked from allowlisted hosts; the layout sets their size; videos link out (ADR-0105) | S2.4a |
+| D-30 | Images and videos are linked from allowlisted hosts; the layout sets their size; videos link out (ADR-0105). The owner's hosts are listed in `site.yml`, not in code (ADR-0106) | S2.4a |
 
 ### Operational parameters (whitepaper D-29)
 
@@ -306,15 +306,19 @@ document stays in whitepaper §2.3, without a gate.
 ### S2.4a Linked images and videos
 
 - **R-IDs:** R-NFR-01, R-NFR-06 (§4.8). **Gates:** G-UNIT, G-BDD, G-VIS, G-HEADERS.
-- **Adds:** the host allowlist in `src/lib/` (strict, test first): a build fails, naming file
-  and line, on an image whose address isn't `https:` or whose host isn't listed; mock builds also
-  accept a same-origin placeholder, production builds don't. The CSP's `img-src` lists exactly
-  `'self'`, `data:` and the hosts, checked by a unit test against the list. Images render lazily
+- **Adds:** the host allowlist in `src/lib/` (strict, test first): `i.ytimg.com` in code plus
+  `image_hosts` from `site.yml` (ADR-0106), validated by the site schema as bare lowercase
+  hostnames; the mock `site.yml` lists a reserved example host. A build fails, naming file and
+  line, on an image whose address isn't `https:` or whose host isn't listed; mock builds also
+  accept a same-origin placeholder, production builds don't. The build writes the CSP's `img-src`
+  into `dist/_headers`, exactly `'self'`, `data:`, `i.ytimg.com` and the listed hosts, checked by
+  a unit test against the two lists. Images render lazily
   with `referrerpolicy="no-referrer"` in a fixed 16:9 box with a still `--rule` placeholder and
   `object-fit: contain` (light tier). A mock post shows the placeholder image and a linked
   thumbnail.
 - **Feature:** one scenario: an image's box keeps its size when the image loads.
-- **Needs:** the hostname of the owner's Cloudflare image store.
+- **Needs:** nothing from the owner: the real host goes in the owner's `site.yml`, never in the
+  repository (ADR-0106).
 
 ### S2.5 Projection v1
 
