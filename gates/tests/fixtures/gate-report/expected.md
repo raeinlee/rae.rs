@@ -23,7 +23,7 @@
 | G-HTML HTML validity | pass | 2 page(s), 0 problems | ±0 |
 | G-LINK Links | pass | 0 internal link(s) on 2 page(s), 0 broken | ±0 |
 | G-NOJS Works without JS | pass | 2 page(s) without JavaScript in chromium, firefox, webkit | ±0 |
-| G-HUMAN Human-owned content | pass | 1 commit checked, 1 agent-signed | — |
+| G-BOUNDARY Editorial boundary | pass | 20 files under src/content/, 20 mock content files checked | — |
 | G-REDACT Redaction | pass | 1 redacted org(s), 2 file(s) in dist/, 0 leaks | ±0 |
 | G-DEPS Dependencies | pass | 0 shipped package(s), 0 high or critical advisories, 754 tool package(s) reported | ±0 |
 | G-SECRETS Secrets | pass | 2 commit(s) since 475e1a8, 0 finding(s) | ±0 |

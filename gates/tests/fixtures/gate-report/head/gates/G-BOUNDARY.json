@@ -1,6 +1,6 @@
 {
-  "id": "G-HUMAN",
-  "title": "Human-owned content",
+  "id": "G-BOUNDARY",
+  "title": "Editorial boundary",
   "blocking": true,
   "status": "pass",
   "reason": null,
@@ -8,7 +8,7 @@
   "steps": [],
   "log": "",
   "result": {
-    "value": "1 commit checked, 1 agent-signed",
+    "value": "20 files under src/content/, 20 mock content files checked",
     "problems": []
   }
 }

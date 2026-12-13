@@ -12,7 +12,7 @@
 // Each run happens in a fresh git worktree of HEAD in the system's temporary directory: the
 // control run first, then one worktree per patch, one at a time (the browser gates use fixed
 // ports). A patch is applied, installed (with the lockfile pnpm writes, if it changes
-// package.json), committed with an agent co-author trailer (G-HUMAN and G-SECRETS read commits),
+// package.json), committed with an agent co-author trailer (G-SECRETS reads commits),
 // and its gates run with `node gates/run.mjs --profile pr --only <gates>`. The inner runs see
 // neither the PR's event file nor the job summary, so they judge the patch alone and leave the
 // PR's page alone. Their output goes to reports/selftest/<patch>.log.
@@ -65,7 +65,7 @@ import { readPullRequest } from './snapshots.ts';
 export const SELFTEST_DIR = 'gates/selftest';
 export const MANIFESTS_DIR = 'gates/gauntlet';
 export const LOG_DIR = 'reports/selftest';
-/** The signature G-HUMAN looks for: every patch is committed as an agent would commit it. */
+/** Every patch is committed as an agent would commit it, so gates that read commits judge it so. */
 export const AGENT_TRAILER = 'Co-Authored-By: Claude <noreply@anthropic.com>';
 /** The longest one inner run may take. */
 const RUN_TIMEOUT_MS = 20 * 60 * 1000;
