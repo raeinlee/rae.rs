@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.12.0 |
+| Version | 0.12.1 |
 | Date | 2026-12-13 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.12.1: §6.1's "Both tiers" states the owner's coverage decision of 2026-12-13 (ADR-0099, amended): G-COV's whole-repo limit keeps measuring light-tier script files and no coverage exclude widens; islands stay thin wiring, and logic that can be tested without a browser lives in `src/lib/`, in the strict tier. Nothing else changes.
 - 0.12.0: The owner's decisions of 2026-12-12 (ADR-0099). Two tiers of rigor, defined by folder and never by a lower threshold (§6.1): the strict tier keeps every current rule; the light tier (presentation code: M3's scenes, islands and their wiring, M6's search UI, styling, layout and page polish) needs no test first and no mutation testing, and is accepted by smoke scenarios (G-BDD) and visual checks (G-VIS). Budgets visitors feel stay strict in both, and strict code never depends on light code. P3, P4, §6.1, §8's M3 and M6 exit criteria and Appendices A and B follow. The Python reference verifier (R-CRY-18) moves from M2 to M5, before the genesis rehearsal; until it lands, G-KAT, G-CHAIN and every other check given to both verifiers run the TypeScript side alone (R-CRY-06, R-CRY-18, §6.1, §6.6, §8). M2's exit criterion on byte-identical fixtures moves to M5. D-13 is reaffirmed; the ADR records its exit path.
 - 0.11.5: Brought §6.1 in line with ADR-0098. G-BDD's build-only scenarios that run in Chromium only are the ones listed in `ONE_ENGINE_SCENARIOS` in `gates/scripts/playwright-gate.ts` (ADR-0059, ADR-0098), not only those ADR-0059 lists. Nothing else changes.
 - 0.11.4: Renamed the Workers after the repository's rename to `rae.rs` (ADR-0093): production is `rae-rs` and the engineering Worker is `rae-rs-engineering`, in §4.1, §4.6.5, §8 (S7.2) and D-5. Nothing else changes.
@@ -1250,7 +1251,7 @@ The runtime budget of the rehearsal is an operational parameter, not part of the
   - P3's test-first rule doesn't apply;
   - G-MUT doesn't run: Stryker mutates only `src/lib/**`, and no light-tier folder is under it;
   - acceptance is by smoke scenarios (G-BDD) and visual checks (G-VIS).
-- **Both tiers:** every budget visitors feel stays strict: G-LH, G-JS (`size-limit`), G-A11Y, G-BENCH and R-NFR-02. Every other gate runs on both tiers as the table says; G-COV's whole-repo limit still measures light-tier script files.
+- **Both tiers:** every budget visitors feel stays strict: G-LH, G-JS (`size-limit`), G-A11Y, G-BENCH and R-NFR-02. Every other gate runs on both tiers as the table says. G-COV's whole-repo limit (90%) keeps measuring light-tier script files, and no coverage exclude widens for them; islands stay thin wiring, and logic that can be tested without a browser lives in `src/lib/`, in the strict tier (ADR-0099).
 - **Direction:** strict code MUST NOT depend on light code. No file in a strict folder imports from a light-tier folder; the `gate-change` that brings the tiers adds a check that fails such an import.
 
 **When each gate change lands.** A gate whose subject doesn't exist yet would be vacuous or red, so each change ships in its own `gate-change` PR, before or with the first slice it guards, with its self-test patch proven once with `node gates/run.mjs --only <gate>`:

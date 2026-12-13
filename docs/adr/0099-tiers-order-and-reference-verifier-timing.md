@@ -5,6 +5,7 @@
 - Date: 2026-12-13 (the owner's decisions of 2026-12-12)
 - Whitepaper: 0.12.0, §2.1 (P3, P4), §3.2 (R-CRY-06, R-CRY-18), §6.1, §6.6, §8, Appendices A and B
 - Reaffirms: ADR-0068 (D-13, the three accounts).
+- Amended 2026-12-13: light-tier coverage (whitepaper 0.12.1, §6.1), below.
 
 ## Context
 
@@ -98,3 +99,12 @@ genesis (D-7). That is why the project starts strict.
   only when the reference verifier lands, still before anything is signed for real.
 - The owner-controlled guidance (`CLAUDE.md`, `.claude/rules/testing.md`) still says "test first"
   without a tier. The `gate-change` that brings the tiers updates it.
+
+## Amended 2026-12-13: light-tier coverage
+
+The owner chose option (a) for the open point under Consequences: G-COV's whole-repo limit (90%)
+keeps measuring light-tier script files, and no coverage exclude widens. Islands stay thin wiring;
+logic that can be tested without a browser lives in `src/lib/`, in the strict tier. Why: excluding
+light-tier files would be the widened exclude the tiers rule out (§6.1), and logic kept in
+`src/lib/` stays where test first, G-COV's 98% and mutation testing reach it. Whitepaper 0.12.1
+states the rule in §6.1's "Both tiers".
