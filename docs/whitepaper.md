@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.13.0 |
-| Date | 2026-12-13 |
+| Version | 0.13.1 |
+| Date | 2026-12-14 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.13.1: Brought the spec in line with ADR-0101. G-LINT also fails strict code that imports light-tier code, and a G-SELF patch proves it (§6.1, §6.4). The tiers are in place before M3, not with its first PR (§6.1, §8). §6.7's read denial says what it covers: Claude Code's file tools and the shell commands whose paths it can read; the Bash sandbox is off. No requirement or threshold changes.
 - 0.13.0: The owner's decision of 2026-12-13 (ADR-0100). Coding agents run in the Owner account; the Engineering account is withdrawn, and ADR-0068 is superseded in that part. The Signer account, the `700` homes and the exchange folder stay. Claude Code's settings deny agents reading `~/vpw/`, `~/.ssh/` and the exchange folder (§6.7). Agents use the owner's GitHub login, which can reach the ledger repository; the owner accepts this, because forging a record still needs the key. The owner's isolation check covers the Signer side only. §2.5, §4.6.1, §4.7, §8 (M2, M5), §9 (D-13) and §10 follow.
 - 0.12.1: §6.1's "Both tiers" states the owner's coverage decision of 2026-12-13 (ADR-0099, amended): G-COV's whole-repo limit keeps measuring light-tier script files and no coverage exclude widens; islands stay thin wiring, and logic that can be tested without a browser lives in `src/lib/`, in the strict tier. Nothing else changes.
 - 0.12.0: The owner's decisions of 2026-12-12 (ADR-0099). Two tiers of rigor, defined by folder and never by a lower threshold (§6.1): the strict tier keeps every current rule; the light tier (presentation code: M3's scenes, islands and their wiring, M6's search UI, styling, layout and page polish) needs no test first and no mutation testing, and is accepted by smoke scenarios (G-BDD) and visual checks (G-VIS). Budgets visitors feel stay strict in both, and strict code never depends on light code. P3, P4, §6.1, §8's M3 and M6 exit criteria and Appendices A and B follow. The Python reference verifier (R-CRY-18) moves from M2 to M5, before the genesis rehearsal; until it lands, G-KAT, G-CHAIN and every other check given to both verifiers run the TypeScript side alone (R-CRY-06, R-CRY-18, §6.1, §6.6, §8). M2's exit criterion on byte-identical fixtures moves to M5. D-13 is reaffirmed; the ADR records its exit path.
@@ -1192,7 +1193,7 @@ All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate
 | ID | Gate | Tool | Pass condition | Runs |
 |---|---|---|---|---|
 | G-TYPE | Types | `tsc --noEmit` and `astro check`, with `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` | 0 errors | PR |
-| G-LINT | Lint and format | Biome | 0 errors and 0 warnings. Rules include `noExplicitAny`, `noNonNullAssertion`, `noFocusedTests`, `noSkippedTests`, and cognitive complexity ≤ 10 (or current equivalents) | PR |
+| G-LINT | Lint and format | Biome; script | 0 errors and 0 warnings. Rules include `noExplicitAny`, `noNonNullAssertion`, `noFocusedTests`, `noSkippedTests`, and cognitive complexity ≤ 10 (or current equivalents). Strict code imports no light-tier code (below, ADR-0101) | PR |
 | G-CODESIZE | Code size | script | In `src/lib/**`, files ≤ 300 lines and functions ≤ 40 lines | PR |
 | G-SUPPRESS | No silent suppressions | script | Every suppression comment has an `ADR-NNNN` reference on the same line | PR |
 | G-UNIT | Unit and property tests | Vitest, `fast-check` | 100% pass. Each property test runs at least 1,000 cases in CI. | PR |
@@ -1252,11 +1253,10 @@ The runtime budget of the rehearsal is an operational parameter, not part of the
   - G-MUT doesn't run: Stryker mutates only `src/lib/**`, and no light-tier folder is under it;
   - acceptance is by smoke scenarios (G-BDD) and visual checks (G-VIS).
 - **Both tiers:** every budget visitors feel stays strict: G-LH, G-JS (`size-limit`), G-A11Y, G-BENCH and R-NFR-02. Every other gate runs on both tiers as the table says. G-COV's whole-repo limit (90%) keeps measuring light-tier script files, and no coverage exclude widens for them; islands stay thin wiring, and logic that can be tested without a browser lives in `src/lib/`, in the strict tier (ADR-0099).
-- **Direction:** strict code MUST NOT depend on light code. No file in a strict folder imports from a light-tier folder; the `gate-change` that brings the tiers adds a check that fails such an import.
+- **Direction:** strict code MUST NOT depend on light code. No file in a strict folder imports from a light-tier folder; G-LINT fails such an import (`gates/scripts/tiers.ts`, which also names the light-tier folders, ADR-0101).
 
 **When each gate change lands.** A gate whose subject doesn't exist yet would be vacuous or red, so each change ships in its own `gate-change` PR, before or with the first slice it guards, with its self-test patch proven once with `node gates/run.mjs --only <gate>`:
 - **M2:** G-BOUNDARY (replacing G-HUMAN), G-COPY, and the changes to G-MOCK, G-REDACT and G-FIT; G-MUT's `snapshot` area at 90, with the protocol core;
-- **M3:** the tiers: the light-tier folders and the check that strict code imports no light code, before M3's first light-tier slice;
 - **M4:** G-CHAIN with the TypeScript verifier, the G-VIS mask on `/chain*`, the new G-KAT vectors, and G-HEADERS for both Worker configurations;
 - **M5:** the reference verifier in G-KAT and G-CHAIN, with the cross-implementation fixtures, before the genesis rehearsal (R-CRY-18); the `publish` profile.
 
@@ -1294,6 +1294,7 @@ Gates are code too, so they get tested. `gates/selftest/` holds known-bad patche
 | Remove the reduced-motion check | G-BDD |
 | Add a requirement ID with no scenario | G-TRACE |
 | Add `@ts-ignore` without an ADR reference | G-SUPPRESS |
+| Import light-tier code from a strict folder | G-LINT |
 | A production build that includes a `mock: true` post | G-MOCK |
 | Add a post under `src/content/posts/` that isn't marked `mock: true` | G-BOUNDARY |
 | Hard-code a visible word in a component | G-COPY |
@@ -1355,7 +1356,7 @@ Instructions in Markdown guide an agent, but Claude Code treats them as context,
 | `Stop` and `SubagentStop` | `stop-gate.sh` | The agent cannot end its turn after changing a locked file on the branch, committed or not (this also catches edits made through Bash). On failure, the error output becomes the agent's next instruction. |
 | git `pre-commit` (lefthook, `lefthook.yml`) | `pnpm fix`, `lint`, `typecheck`, `test:fast` | Every commit, by an agent or the owner, runs in order and stops at the first failure: `fix` (rewritten files are re-staged), `lint` with zero warnings, `typecheck`, `test:fast`. A failure rejects the commit. `pnpm install` installs the hook (`prepare` script), in worktrees too. An uncommitted tree can be red when a turn ends; CI runs every gate regardless (ADR-0057). |
 
-**Read denial** (ADR-0100). Agents run in the Owner account (§2.5), so `.claude/settings.json` (owner-controlled) denies them reading `~/vpw/`, `~/.ssh/` and the exchange folder: through Claude Code's own tools, and through the commands it runs wherever Claude Code's sandbox supports it. It is a policy boundary (type P, §4.7): it covers Claude Code only.
+**Read denial** (ADR-0100). Agents run in the Owner account (§2.5), so `.claude/settings.json` (owner-controlled) denies them reading `~/vpw/`, `~/.ssh/` and the exchange folder: through Claude Code's file tools, and through the shell commands whose paths it can read (`cat`, `head`, `sed` and the like). Claude Code's Bash sandbox, which would also cover commands that open files themselves, is off (ADR-0101). It is a policy boundary (type P, §4.7): it covers Claude Code only.
 
 **Before a PR.** Agents run `pnpm gauntlet:quick`, the `quick` profile: every gate of the `pr` profile except G-LH, the browser gates (G-BDD, G-A11Y, G-VIS, G-FIT, G-NOJS) and G-SELF. CI runs every gate on the PR, and its `gauntlet` check decides (ADR-0059, ADR-0060).
 
@@ -1550,7 +1551,7 @@ Slices for M2, M4, M5 and M7 are planned in `docs/plan.md`. Each new or changed 
 - S3.9 Globe bitmask build step and globe scene on `/about/` (R-ASC-02).
 - S3.10 Benchmark gate (R-ASC-09).
 
-M3's first PR is the `gate-change` that brings the tiers (§6.1). The engine core, the grid and tones, the scenes' math and the toy curve (S3.1, the math of S3.2 and S3.9, S3.8's curve, S3.10) are strict tier; the first frame's component, the islands, their wiring and the pages (S3.3 to S3.7, the field scene's 404 page, the globe on `/about/`) are light tier.
+The tiers (§6.1) are in place before M3 (ADR-0101). The engine core, the grid and tones, the scenes' math and the toy curve (S3.1, the math of S3.2 and S3.9, S3.8's curve, S3.10) are strict tier; the first frame's component, the islands, their wiring and the pages (S3.3 to S3.7, the field scene's 404 page, the globe on `/about/`) are light tier.
 
 **Exit criteria:**
 - G-BENCH passes, and the home, about and 404 pages meet their R-NFR-02 budgets;
