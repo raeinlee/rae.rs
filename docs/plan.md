@@ -1,6 +1,6 @@
 # M2–M7 plan: the snapshot ledger
 
-Source: `docs/whitepaper.md` v0.12.0 (§2.3, §2.5, §3, §4.4, §4.6, §6.1, §8, §9). This file
+Source: `docs/whitepaper.md` v0.12.1 (§2.3, §2.5, §3, §4.4, §4.6, §6.1, §8, §9). This file
 records current state and has the lowest authority (§0.8): feature files and gates win, then the
 whitepaper. M1's plan and the M0 plan follow below. Their "How each slice is built", Owner actions,
 Backlog and Assumptions still apply.
@@ -16,7 +16,10 @@ M2 comes next, starting with S2.1, once the owner's "Before S2.1" steps (below) 
 1. M2a, the editorial boundary (S2.1 to S2.10).
 2. M3, the ASCII engine. It is planned in this file when it starts, and its first PR is the
    `gate-change` that brings the two tiers of rigor (whitepaper §6.1): the light-tier folders and
-   the check that strict code imports no light code. M3's light-tier slices follow it.
+   the check that strict code imports no light code. It keeps G-COV as it is (owner, 2026-12-13,
+   option (a), whitepaper §6.1, ADR-0099 amended): the whole-repo limit (90%) measures light-tier
+   script files and no coverage exclude widens, so islands stay thin wiring and logic that can be
+   tested without a browser goes in `src/lib/`, in the strict tier. M3's light-tier slices follow it.
 3. M2b, the protocol core (S2.11 to S2.16), and M2's QA run (S2.19).
 4. M4a, M4b and M5a in that order; M5b and M5c after M5a. The Python reference verifier
    (S5.12a to S5.12c) is part of M5b and lands before S5.13, the genesis rehearsal (R-CRY-18).
