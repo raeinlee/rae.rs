@@ -90,9 +90,11 @@ and why in the PR description; the owner opens a `gate-change` or `spec-change` 
 
 ## Accounts (whitepaper §2.5)
 
-Coding agents run only in the Engineering account, which holds this repository: code, mock
-content and sample sites. The owner's editorial store and the signing key live in other accounts
-that you can't reach. Don't try, and don't ask for access.
+Coding agents run in the owner's account (ADR-0100). The signing key lives in the Signer account,
+which you can't reach. The owner's editorial store (`~/vpw/`), `~/.ssh/` and the exchange folder
+(`/Users/Shared/vpw-exchange`) are in reach but off limits: never read, list or search them, by
+any route, and don't ask for access. Claude Code's settings deny these reads; a denial is the
+rule working, not a problem to work around.
 
 ## Content is human-owned (whitepaper §2.3)
 

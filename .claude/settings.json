@@ -1,4 +1,14 @@
 {
+  "permissions": {
+    "deny": [
+      "Read(~/vpw/**)",
+      "Edit(~/vpw/**)",
+      "Read(~/.ssh/**)",
+      "Edit(~/.ssh/**)",
+      "Read(//Users/Shared/vpw-exchange/**)",
+      "Edit(//Users/Shared/vpw-exchange/**)"
+    ]
+  },
   "hooks": {
     "PreToolUse": [
       {
