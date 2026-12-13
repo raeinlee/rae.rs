@@ -14,6 +14,4 @@ featured: true
 order: 3
 ---
 
-export const pages = 0;
-
 Mock MDX body for a named, featured entry with no outcomes and no links.

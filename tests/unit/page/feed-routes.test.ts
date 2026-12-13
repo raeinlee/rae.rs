@@ -29,8 +29,6 @@ vi.mock('astro:content', () => ({
   getCollection: async () => posts,
   render: async (post: { id: string }) => ({ Content: { id: post.id } }),
 }));
-vi.mock('astro:container', () => ({ loadRenderers: async () => [] }));
-vi.mock('@astrojs/mdx/container-renderer', () => ({ getContainerRenderer: () => ({}) }));
 vi.mock('astro/container', () => ({
   experimental_AstroContainer: { create: async () => ({ renderToString }) },
 }));

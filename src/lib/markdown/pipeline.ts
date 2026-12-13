@@ -1,5 +1,5 @@
-// The Markdown pipeline for .md and .mdx (R-CNT-07, ADR-0039). astro.config.mjs hands it to
-// Astro as `markdown`; @astrojs/mdx inherits it, so posts and work entries render the same way.
+// The Markdown pipeline (R-CNT-07, ADR-0039). astro.config.mjs hands it to Astro as `markdown`,
+// so posts and work entries, Markdown only (ADR-0076), render the same way.
 //
 // - Math: remark-math reads $…$ and $$…$$, rehype-katex renders them as MathML only. Inline math
 //   followed directly by a digit stops the build, naming the file and line (math-digits.ts). KaTeX's HTML
