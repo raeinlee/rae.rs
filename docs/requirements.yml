@@ -1,7 +1,8 @@
-# Requirements: every R-ID in docs/whitepaper.md §3 (v0.13.0), one line each.
+# Requirements: every R-ID in docs/whitepaper.md §3 (v0.15.0), one line each.
 #
-# Total: 60 requirements (R-CNT 12, R-CRY 18, R-ASC 10, R-EXP 4, R-NFR 10, R-PUB 6).
-# R-CRY-08 (amendments) was removed in v0.10.0; its ID is not reused.
+# Total: 59 requirements (R-CNT 11, R-CRY 18, R-ASC 10, R-EXP 4, R-NFR 10, R-PUB 6).
+# R-CRY-08 (amendments) was removed in v0.10.0, and R-CNT-12 (copy coverage) in v0.15.0; their
+# IDs are not reused.
 #
 # Source for G-TRACE. Owner-controlled: locked once this file is on master (whitepaper §2.4).
 # Change it only through a spec-change PR.
@@ -17,8 +18,8 @@
 # Per milestone: M1 19, M2 8, M3 11, M4 8, M5 9, M6 1, MX 4. No requirement belongs to M0.
 
 version: 1
-source: docs/whitepaper.md v0.13.0 §3
-total: 60
+source: docs/whitepaper.md v0.15.0 §3
+total: 59
 
 requirements:
   # 3.1 Content and pages
@@ -66,10 +67,6 @@ requirements:
     title: "Empty states"
     summary: "With real content but empty collections, production still builds: the no-posts line from site.yml shows, empty sections and their nav links are hidden; a genesis-only chain is never deployed."
     milestone: M1
-  - id: R-CNT-12
-    title: "Copy coverage"
-    summary: "Every word a visitor can read or hear comes from a committed document: G-COPY builds the pseudo-localized mock site and fails on any visitor-readable word that is neither pseudo-localized nor on the owner-approved structural allowlist."
-    milestone: M2
 
   # 3.2 Cryptographic layer
   - id: R-CRY-01

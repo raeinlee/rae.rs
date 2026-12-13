@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.14.0 |
+| Version | 0.15.0 |
 | Date | 2026-12-14 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.15.0: The owner's decision of 2026-12-14 (ADR-0104, D-17 changed). G-COPY is dropped before it was built, and R-CNT-12 (copy coverage) is removed; its ID is not reused. The rule stays: every word a visitor reads comes from a committed document, and code renders data in locale-neutral forms (§2.3); review and the owner's preview check it, not a gate. Command lines and protocol names are structural output with no allowlist. P1, §3.1, §4.7, §6.1, §6.4, §8 (M2), D-17 and §10 follow.
 - 0.14.0: The owner's decision of 2026-12-14 (ADR-0102). P7, small slices with a 400-line target per PR, is removed, and its ID is not reused (§2.1). No requirement, gate or threshold changes.
 - 0.13.1: Brought the spec in line with ADR-0101. G-LINT also fails strict code that imports light-tier code, and a G-SELF patch proves it (§6.1, §6.4). The tiers are in place before M3, not with its first PR (§6.1, §8). §6.7's read denial says what it covers: Claude Code's file tools and the shell commands whose paths it can read; the Bash sandbox is off. No requirement or threshold changes.
 - 0.13.0: The owner's decision of 2026-12-13 (ADR-0100). Coding agents run in the Owner account; the Engineering account is withdrawn, and ADR-0068 is superseded in that part. The Signer account, the `700` homes and the exchange folder stay. Claude Code's settings deny agents reading `~/vpw/`, `~/.ssh/` and the exchange folder (§6.7). Agents use the owner's GitHub login, which can reach the ledger repository; the owner accepts this, because forging a record still needs the key. The owner's isolation check covers the Signer side only. §2.5, §4.6.1, §4.7, §8 (M2, M5), §9 (D-13) and §10 follow.
@@ -157,7 +158,7 @@ Robert C. Martin ("Uncle Bob") describes not reading the code his agents write. 
 
 | ID | Principle | What it means here |
 |---|---|---|
-| P1 | Constraints before code | M0 builds the full gauntlet around an empty site. No feature work starts until every gate whose target exists runs and is proven to fail on bad input (G-SELF). G-CHAIN, G-MOCK, G-BENCH, G-BOUNDARY and G-COPY land with their targets, each with its self-test patch in the same slice or in the `gate-change` PR that comes before it. |
+| P1 | Constraints before code | M0 builds the full gauntlet around an empty site. No feature work starts until every gate whose target exists runs and is proven to fail on bad input (G-SELF). G-CHAIN, G-MOCK, G-BENCH and G-BOUNDARY land with their targets, each with its self-test patch in the same slice or in the `gate-change` PR that comes before it. |
 | P2 | Behavior lives in Gherkin | Feature files are the contract and the owner's main review surface. |
 | P3 | Test first | In the strict tier (§6.1), every behavior change starts with a failing test: unit, property or acceptance. The PR SHOULD show the new tests failing before the implementation (the failing run in its evidence). The light tier (§6.1) has no test-first requirement: its tests MAY follow the code, and it is accepted by smoke scenarios (G-BDD) and visual checks (G-VIS). |
 | P4 | Tests must bite | Coverage shows code ran. Mutation testing shows tests notice when it's wrong. Both are gated; mutation testing covers the strict tier (§6.1). |
@@ -195,11 +196,11 @@ The gauntlet covers code. Content is different: **every word a visitor reads as 
 
 **The publishable tree** (R-PUB-05, ADR-0072). A content root holds the publishable tree, an allowlist of exactly `site.yml`, `posts/<id>.md`, `work/<id>.md` and `log/<id>.yml`, and `drafts/`, with the same layout. A document is published **if and only if** it sits at an allowlisted path outside `drafts/`. No field grants or withholds eligibility: there is no `draft` field, and a `draft` key fails the build. Production builds read only allowlisted paths, never open `drafts/`, and fail on any other path. Publishing a new document is a move from `drafts/` into the tree. Editing a published document is plain editing; the next publication commits the new state.
 
-**Editorial text and structural output** (R-CNT-12, ADR-0075).
+**Editorial text and structural output** (ADR-0075, ADR-0104).
 - **Editorial text** is every natural-language word a visitor can read or hear: text nodes, `alt`, `title`, `aria-label` and `aria-description`, `placeholder`, `<title>`, the meta description, Open Graph and Twitter tags, string values in JSON-LD, and feed text. It includes labels, navigation, headings, captions, descriptions of ASCII scenes, empty states, error pages, and the prose of verification instructions. It MUST come from a committed document: the collections, `site.yml` (templates with placeholders such as `{height}`), or the genesis message.
-- **Structural output** is derived by code from committed data or from the protocol, and is not content: hashes, heights, numbers, ISO dates, URLs and paths; HTML, CSS and SVG structure, fingerprints and ASCII glyphs; markup for math and code generated from committed Markdown; JSON keys, `@type` and language codes; and command lines and protocol names from a short, owner-approved allowlist kept in `gates/`.
-- Code MUST render data in locale-neutral forms only (ISO dates, digits). Any word comes from committed content. G-COPY enforces this (§6.1). A new content type needs its own rules in this whitepaper, or its words fail G-COPY.
-- Completeness (nothing rendered comes from outside the committed state) is an engineering guarantee, checked on every PR. It is never presented as cryptographic (§4.7).
+- **Structural output** is derived by code from committed data or from the protocol, and is not content: hashes, heights, numbers, ISO dates, URLs and paths; HTML, CSS and SVG structure, fingerprints and ASCII glyphs; markup for math and code generated from committed Markdown; JSON keys, `@type` and language codes; and command lines and protocol names.
+- Code MUST render data in locale-neutral forms only (ISO dates, digits). Any word comes from committed content.
+- Completeness (nothing rendered comes from outside the committed state) is a rule for code, checked in review and in the owner's preview of each publication, not by a gate (ADR-0104). It is never presented as cryptographic (§4.7).
 
 ### 2.4 Rules agents MUST NOT break
 
@@ -323,7 +324,7 @@ Block hashes, fingerprints and other block fields appear only under `/chain*` (D
 
 **R-CNT-11 Empty states.** With real content but empty collections, production still builds: `/posts/` and the home page show the line from `site.yml` for "no posts yet"; the work and log sections are hidden; nav links to empty sections are hidden. A site whose chain holds only genesis is never deployed (R-CRY-05).
 
-**R-CNT-12 Copy coverage.** Every word a visitor can read or hear comes from a committed document (§2.3). G-COPY builds the mock site with every editorial string pseudo-localized (each letter replaced by a look-alike letter, keeping its length) and fails on any visitor-readable word, in `dist/`, the feeds or the JSON-LD, that is neither pseudo-localized nor matched by the owner-approved structural allowlist in `gates/` (ADR-0075).
+R-CNT-12 (copy coverage) was removed in 0.15.0 (ADR-0104); its ID is not reused. The rule it checked, that every word a visitor can read or hear comes from a committed document, stays in §2.3.
 
 **R-CNT-09 No-JS.** Every route shows its main content with JavaScript disabled. `/verify/` instead shows instructions for verifying with command-line tools.
 
@@ -1143,11 +1144,11 @@ Boundaries are of four types: **C** cryptographic, **O** enforced by the operati
 | Leak of historical content | E/P | Blocks carry roots only. No old manifests are published. The ledger holds records and proofs only. Voided records are erased | Third-party archives; guessable roots |
 | Leak through a root accepted but never deployed | C/P | Validation runs before signing; voiding is possible until acceptance; acceptance happens only after assembly | A low-entropy secret in an accepted root |
 | Key theft | O | The Signer account (seed `0600`, excluded from Time Machine); a separate offline seed backup | A root compromise |
-| Malicious or defective agent code | O/P | The signer is owner-controlled and parses no content. Publication runs adopted code from clean extracts. The boundary gate. G-COPY | Adopted code mishandling drafts in the Owner account |
+| Malicious or defective agent code | O/P | The signer is owner-controlled and parses no content. Publication runs adopted code from clean extracts. The boundary gate | Adopted code mishandling drafts in the Owner account |
 | Unauthorized signing | O/C | The login window for every approval; a typed height; the signer derives everything it shows | none material |
 | Display spoofing (escapes, bidirectional text) | O/C | Preparation rejects controls; the signer checks bytes and shows invisible characters | none material |
 | Content changed after authorization | C | The signer's own copy; assembly equal to the rehearsal outside the block's slots; the verifiers; the deploy uploads exactly the gated build; the live check | none material |
-| Rendered output differs from what was committed, or copy that isn't committed | P | The build reads only prepared documents. G-COPY. A text-containment check at publication. A daily public rebuild | An engineering guarantee, not a cryptographic one |
+| Rendered output differs from what was committed, or copy that isn't committed | P | The build reads only prepared documents. A text-containment check at publication. A daily public rebuild. The owner's preview of each publication | An engineering and procedural guarantee, not a cryptographic one |
 | Truncation, replacement or equivocation | C/P | The pin; append-only checks in the ledger's CI and the gate; the signer's invariants; canonicity by acceptance; OpenTimestamps; checkpoints | First-time visitors without a checkpoint |
 | Replay of an older state, or rollback | P | The live tip must equal the ledger's tip; hosting rollbacks are forbidden; the daily check | Undetectable by a first-time visitor |
 | Concurrent publications | O/C | A lock on the store; at most one pending authorization; the push is refused unless the remote tip equals `prev`; one signing machine | none |
@@ -1162,9 +1163,9 @@ Boundaries are of four types: **C** cryptographic, **O** enforced by the operati
 **What each kind of boundary guarantees:**
 - **Cryptographic:** a document matches its hash; a document belongs to a state; the pinned key authorized a record; the chain is continuous; a record existed before its Bitcoin anchor.
 - **Enforced by the operating system:** the key's isolation; the isolation of agents from content and secrets.
-- **Engineering:** rendering fidelity; completeness of the copy (§2.3).
+- **Engineering:** rendering fidelity.
 - **Operational:** freshness; the confidentiality of drafts against adopted code.
-- **Editorial:** human authorship.
+- **Editorial:** human authorship; completeness of the copy (§2.3).
 
 ---
 
@@ -1216,7 +1217,6 @@ All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate
 | G-CHAIN | Chain and website | the TypeScript verifier and the reference verifier (R-CRY-18), over the built site | Both verifiers accept the built site and its chain by §4.4.7 (R-CRY-06, R-CRY-17), with the pin once it exists, and agree on every result. Until the reference verifier lands in M5, the TypeScript verifier alone | PR |
 | G-MOCK | No mock in production | script over a production build | A production build of the sample content under `tests/` has 0 mock items, 0 mock strings and doesn't use the fixtures ledger. The repository holds no real content; the publication gate checks the owner's real candidate (R-CNT-10, §4.6). | PR |
 | G-BOUNDARY | Editorial boundary | script over the tree being merged | No file under `src/content/` outside `src/content/_mock/`, and every content file under `_mock/` is marked `mock: true`: the repository holds no real content, whoever committed it (§2.3, ADR-0074). Replaces G-HUMAN | PR |
-| G-COPY | Copy coverage | script over pseudo-localized mock builds | Every visitor-readable word in `dist/`, the feeds and the JSON-LD of a full and an empty mock build is pseudo-localized, or matched by the owner-approved structural allowlist in `gates/` for its position (R-CNT-12, ADR-0075) | PR |
 | G-REDACT | Redaction | script over `dist/` | 0 occurrences of redacted org names | PR |
 | G-REPRO | Reproducible build | script | Two clean builds produce identical output; on Linux, one of them runs with no network | PR (nightly if slow) |
 | G-BENCH | Frame benchmark | Vitest bench | Torus at 64×32: median ≤ 8 ms fails the build, ≤ 4 ms is the target and warns above it | PR |
@@ -1258,7 +1258,7 @@ The runtime budget of the rehearsal is an operational parameter, not part of the
 - **Direction:** strict code MUST NOT depend on light code. No file in a strict folder imports from a light-tier folder; G-LINT fails such an import (`gates/scripts/tiers.ts`, which also names the light-tier folders, ADR-0101).
 
 **When each gate change lands.** A gate whose subject doesn't exist yet would be vacuous or red, so each change ships in its own `gate-change` PR, before or with the first slice it guards, with its self-test patch proven once with `node gates/run.mjs --only <gate>`:
-- **M2:** G-BOUNDARY (replacing G-HUMAN), G-COPY, and the changes to G-MOCK, G-REDACT and G-FIT; G-MUT's `snapshot` area at 90, with the protocol core;
+- **M2:** G-BOUNDARY (replacing G-HUMAN), and the changes to G-MOCK, G-REDACT and G-FIT; G-MUT's `snapshot` area at 90, with the protocol core;
 - **M4:** G-CHAIN with the TypeScript verifier, the G-VIS mask on `/chain*`, the new G-KAT vectors, and G-HEADERS for both Worker configurations;
 - **M5:** the reference verifier in G-KAT and G-CHAIN, with the cross-implementation fixtures, before the genesis rehearsal (R-CRY-18); the `publish` profile.
 
@@ -1299,7 +1299,6 @@ Gates are code too, so they get tested. `gates/selftest/` holds known-bad patche
 | Import light-tier code from a strict folder | G-LINT |
 | A production build that includes a `mock: true` post | G-MOCK |
 | Add a post under `src/content/posts/` that isn't marked `mock: true` | G-BOUNDARY |
-| Hard-code a visible word in a component | G-COPY |
 | A busy loop that pushes the torus frame past 8 ms | G-BENCH |
 
 Every gate except G-SELF has at least one patch.
@@ -1530,12 +1529,12 @@ Each milestone ends with the verifier's QA report and an owner review of the pre
 
 Slices for M2, M4, M5 and M7 are planned in `docs/plan.md`. Each new or changed gate ships as its own `gate-change` PR, before or with the first slice it guards.
 
-- **Editorial boundary.** The owner sets up the Owner and Signer accounts (§2.5) and moves `site.yml` out of the repository. The preparation step and the publishable tree; the `draft` field and the render-time filter removed; MDX removed; a single content root for every build; `private` mode behind its token; per-mode `_headers`; Astro telemetry off (R-PUB-04, R-PUB-05, R-CNT-12). Its gate-change brings G-BOUNDARY (replacing G-HUMAN), G-COPY, and the changes to G-MOCK, G-REDACT and G-FIT. The feature files for drafts as a location, mock content and the single root, private preview and copy coverage come with these slices.
+- **Editorial boundary.** The owner sets up the Owner and Signer accounts (§2.5) and moves `site.yml` out of the repository. The preparation step and the publishable tree; the `draft` field and the render-time filter removed; MDX removed; a single content root for every build; `private` mode behind its token; per-mode `_headers`; Astro telemetry off (R-PUB-04, R-PUB-05). Its gate-changes bring G-BOUNDARY (replacing G-HUMAN) and the changes to G-MOCK, G-REDACT and G-FIT. The feature files for drafts as a location, mock content and the single root, and private preview come with these slices.
 - **Protocol core.** The libraries for protocol v1 (§4.4): projection, documents, tree and proofs, records, mining and verification (R-CRY-01, R-CRY-02, R-CRY-04 to R-CRY-06). Known-answer tests for JCS (RFC 8785), RFC 6962 and Wycheproof, and protocol fixtures produced by the TypeScript implementation. The Python reference verifier comes in M5 (R-CRY-18).
 
 **Exit criteria:**
 - Claude Code's settings deny agents reading the store, `~/.ssh/` and the exchange folder (the owner's check, §6.7);
-- G-BOUNDARY and G-COPY are red on their self-test patches and green on `master`;
+- G-BOUNDARY is red on its self-test patch and green on `master`;
 - a production build of the sample site never opens `drafts/`, and fails on an unknown path and on a `draft` key;
 - `private` mode renders a marked draft only behind its token;
 - the mutation score of the protocol libraries is at least 90.
@@ -1640,7 +1639,7 @@ Agents use the default until the owner decides. A row marked "Decided" records t
 | D-14 | Eligibility | Decided (owner, 2026-12-07): the publishable tree plus `drafts/`; the `draft` field is removed (§2.3, ADR-0072) | M2 |
 | D-15 | Software version | Decided (owner, 2026-12-07): explicit adoption through `release.json` (§4.6.4, ADR-0070) | M5 |
 | D-16 | Lifecycle | Decided (owner, 2026-12-07): authorized, accepted and deployed are separate states; void only before acceptance; canonicity by first acceptance; fail-closed recovery with an attestation (§4.6.3, ADR-0069) | M5 |
-| D-17 | Copy coverage | Decided (owner, 2026-12-07): G-COPY, with a short owner-approved structural allowlist; command lines in code, all prose in `site.yml` (§2.3, ADR-0075) | M2 |
+| D-17 | Copy coverage | Decided (owner, 2026-12-07): G-COPY, with a short owner-approved structural allowlist; command lines in code, all prose in `site.yml` (§2.3, ADR-0075). Changed (owner, 2026-12-14): G-COPY is dropped; command lines stay in code and all prose in `site.yml`, as a rule without a gate (ADR-0104) | M2 |
 | D-18 | Key medium | Decided (owner, 2026-12-07): a software seed in the Signer account now; a hardware key may replace it later without a protocol change | M5 |
 | D-19 | Backups | Decided (owner, 2026-12-07): the seed offline only, from the Signer account; the content and the journal to 2 encrypted destinations, one off site, with a restore test every quarter. The tool is the owner's choice, made before the first real publication (§2.5) | M7 |
 | D-20 | Where block hashes appear | Decided (owner, 2026-12-07): only under `/chain*` (R-CNT-03, R-CRY-10) | M4 |
@@ -1676,7 +1675,7 @@ Agents use the default until the owner decides. A row marked "Decided" records t
 | A root or admin compromise of the Mac | Defeats every local boundary. Out of scope; the accounts protect against everything short of it |
 | An accepted root containing a low-entropy secret can confirm a guess about it | Validation before signing, and voiding before acceptance. Reduced, not eliminated |
 | A stale authorization surfaces after a recovery | Non-canonical by rule (§4.6.3), but it still shows the key signed it |
-| Completeness and rendering fidelity rest on engineering checks | G-COPY, text containment, the daily public rebuild. Never presented as cryptographic (§4.7) |
+| Completeness and rendering fidelity rest on engineering checks and review | Text containment, the daily public rebuild, the owner's preview. Never presented as cryptographic (§4.7) |
 | `code` inherits git's SHA-1 | Git's collision detection; an accepted limit |
 | The earlier commits of `site.yml` stay in the public history | Accepted by the owner (D-22) |
 | Upkeep: the timestamp tool, two accounts across macOS upgrades, backup restore tests | The isolation check after each macOS upgrade; a restore test every quarter (§2.5) |
