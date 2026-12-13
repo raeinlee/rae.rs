@@ -24,3 +24,12 @@ regexes = [
   '''^f5e5767cf153319517630f226876b86c8160cc583bc013744c6bf255f5cc0ee5$''',
   '''^833fe62409237b9d62ec77587520911e9a759cec1d19755b7da901b96dca3d42$''',
 ]
+
+[[allowlists]]
+description = "The public TEST seed of whitepaper §4.4.11, SHA-256(\"vpw-test-seed-v1\"), in the one labelled TEST-key file only (§2.4, ADR-0103)."
+condition = "AND"
+paths = ['''^tests/fixtures/chain/test-key\.json$''']
+regexTarget = "secret"
+regexes = [
+  '''^52ac5c7bd81d4bb2cab35862118be2fd4c591a412f82746ba6752153282b1eb5$''',
+]
