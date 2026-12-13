@@ -1,6 +1,6 @@
 # M2–M7 plan: the snapshot ledger
 
-Source: `docs/whitepaper.md` v0.11.0 (§2.3, §2.5, §3, §4.4, §4.6, §6.1, §8, §9). This file
+Source: `docs/whitepaper.md` v0.12.0 (§2.3, §2.5, §3, §4.4, §4.6, §6.1, §8, §9). This file
 records current state and has the lowest authority (§0.8): feature files and gates win, then the
 whitepaper. M1's plan and the M0 plan follow below. Their "How each slice is built", Owner actions,
 Backlog and Assumptions still apply.
@@ -8,12 +8,19 @@ Backlog and Assumptions still apply.
 These milestones turn M1's site into a chain of authorized states of the whole website (§4.4):
 the editorial boundary and the protocol core (M2), the verifiable site and `/verify/` (M4), the
 publication pipeline, the signer, the ledger and timestamps (M5), then content and launch (M7).
-M3 (ASCII), M6 (search) and MX keep their §8 contents. They can run any time after M2's editorial
-boundary (S2.10) and are planned when they start.
+M3 (ASCII), M6 (search) and MX keep their §8 contents and are planned when they start. M3 runs
+right after M2's editorial boundary (S2.10); M6 and MX can run any time after it.
 
-**Order:** M1 closed on 2026-12-12 ("M1 close status", below). M2 comes next, starting with
-S2.1, once the owner's "Before S2.1" steps (below) are done. M2a (editorial boundary) and M2b (protocol core) may run side by
-side once S2.1 has merged. Then M4a, M4b and M5a in that order; M5b and M5c after M5a; M7 last.
+**Order** (owner, 2026-12-12, ADR-0099)**:** M1 closed on 2026-12-12 ("M1 close status", below).
+M2 comes next, starting with S2.1, once the owner's "Before S2.1" steps (below) are done.
+1. M2a, the editorial boundary (S2.1 to S2.10).
+2. M3, the ASCII engine. It is planned in this file when it starts, and its first PR is the
+   `gate-change` that brings the two tiers of rigor (whitepaper §6.1): the light-tier folders and
+   the check that strict code imports no light code. M3's light-tier slices follow it.
+3. M2b, the protocol core (S2.11 to S2.16), and M2's QA run (S2.19).
+4. M4a, M4b and M5a in that order; M5b and M5c after M5a. The Python reference verifier
+   (S5.12a to S5.12c) is part of M5b and lands before S5.13, the genesis rehearsal (R-CRY-18).
+5. M7 last.
 
 ## Requirements
 
@@ -28,8 +35,7 @@ scenarios for its later parts.
 | R-CRY-02 Content hash | M2 | S2.13, S4.7 |
 | R-CRY-04 Proof of work | M2 | S2.14, S4.5 |
 | R-CRY-05 Genesis | M2 | S2.14, S5.5, S5.13 |
-| R-CRY-06 Chain verification | M2 | S2.11, S2.12, S2.15, S4.3a |
-| R-CRY-18 Independent verification | M2 | S2.16 to S2.18, S4.3a |
+| R-CRY-06 Chain verification | M2 | S2.11, S2.12, S2.15, S4.3a, S5.12c |
 | R-PUB-04 Private preview | M2 | S2.6, S2.9, S5.7 |
 | R-PUB-05 Editorial boundary and publishable tree | M2 | S2.1, S2.5 to S2.8, S5.1 |
 | R-CNT-03 Post verification section | M4 | S4.6, S4.7 |
@@ -41,6 +47,7 @@ scenarios for its later parts.
 | R-CRY-12 `/verify/` | M4 | S4.9, S4.10 |
 | R-CRY-17 Website verification | M4 | S4.1, S4.10 |
 | R-CRY-07 Append-only | M5 | S5.5, S5.14 |
+| R-CRY-18 Independent verification | M5 (moved from M2, ADR-0099) | S2.16, S5.12a to S5.12c |
 | R-CRY-13 Signatures | M5 | S5.11, S5.13 |
 | R-CRY-14 OpenTimestamps | M5 | S5.15, S5.16 |
 | R-CRY-19 Software provenance | M5 | S5.10, S5.15, S5.16 |
@@ -109,12 +116,10 @@ ADR-0003).
 | S2.14 Mining, genesis and records | `m2/s2.14-mining` | G-UNIT, G-KAT, G-MUT | todo |
 | S2.15 Verification | `m2/s2.15-verify` | G-UNIT, G-MUT | todo |
 | S2.16 TEST key and TypeScript fixtures | `m2/s2.16-fixtures` | G-KAT, G-SECRETS | todo |
-| S2.17 Python reference verifier | `m2/s2.17-reference-verifier` | local `pytest` (CI from S4.3a) | todo |
-| S2.18 Python fixtures and cross-checks | `m2/s2.18-cross-fixtures` | G-KAT | todo |
 | S2.19 M2 QA run | `m2/s2.19-qa` | none | todo |
 | S4.1 Fixture chain and published documents | `m4/s4.1-fixture-chain` | G-BDD, G-REPRO, G-HTML | todo |
 | S4.2 Production Worker configuration | `m4/s4.2-production-config` | G-HEADERS | todo |
-| S4.3a G-CHAIN and the reference verifier in G-KAT (`gate-change`) | `gate-change/g-chain` | G-CHAIN (new), G-KAT, G-SELF | todo |
+| S4.3a G-CHAIN with the TypeScript verifier (`gate-change`) | `gate-change/g-chain` | G-CHAIN (new), G-SELF | todo |
 | S4.3b G-VIS mask, G-HEADERS, G-MOCK, G-REPRO (`gate-change`) | `gate-change/verifiable-site-gates` | G-VIS, G-HEADERS, G-MOCK, G-REPRO, G-SELF | todo |
 | S4.4 Fingerprint | `m4/s4.4-fingerprint` | G-GOLD, G-UNIT, G-MUT | todo |
 | S4.5 `/chain/`, its records and `/key/` | `m4/s4.5-chain-pages` | G-BDD, G-LH, G-A11Y, G-VIS | todo |
@@ -136,6 +141,9 @@ ADR-0003).
 | S5.10 Signer: reading and showing the candidate | `m5/s5.10-signer-review` | G-UNIT, G-BDD | todo |
 | S5.11 Signer: authorization and durable history | `m5/s5.11-signer-history` | G-UNIT, G-MUT, G-BDD | todo |
 | S5.12 Signer: fail-closed recovery | `m5/s5.12-signer-recovery` | G-UNIT, G-MUT, G-BDD | todo |
+| S5.12a Python reference verifier (was S2.17) | `m5/s5.12a-reference-verifier` | local `pytest` (CI from S5.12c) | todo |
+| S5.12b Python fixtures and cross-checks (was S2.18) | `m5/s5.12b-cross-fixtures` | G-KAT | todo |
+| S5.12c The reference verifier in G-KAT and G-CHAIN (`gate-change`; was part of S4.3a) | `gate-change/reference-verifier` | G-KAT, G-CHAIN, G-SELF | todo |
 | S5.13 Signer install and genesis rehearsal | `m5/s5.13-signer-install` | none (owner dry run) | todo |
 | S5.14 Ledger repository: verification and append-only | `m5/s5.14-ledger-template` | G-BDD, G-UNIT | todo |
 | S5.15 Ledger repository: eligibility and timestamps | `m5/s5.15-ledger-timestamps` | G-BDD, G-UNIT | todo |
@@ -182,13 +190,14 @@ report is in `docs/qa/M<n>.md`.
 | M2 | A production build of the sample site never opens `drafts/`, and fails on an unknown path and on a `draft` key | S2.6 (unit, file-access probe), S2.7 (scenarios) |
 | M2 | `private` renders a marked draft only behind its token | S2.9 |
 | M2 | A redacted entry's document has no `org` | S2.5, S2.8 |
-| M2 | Both implementations' fixtures are byte-identical; each accepts the other's and rejects every adversarial case; known-answer tests pass | S2.16 to S2.18 |
+| M2 | Known-answer tests pass on the TypeScript side (the reference verifier's are M5's, ADR-0099) | S2.11 to S2.16 |
 | M2 | Mutation score of the protocol libraries ≥ 90 | S2.5, S2.11 to S2.15 (G-MUT, `snapshot` and `chain`) |
 | M4 | `curl -s <preview>/posts/<slug>.md \| sha256sum` equals the hash the post page shows | S4.7 (scenario), S4.11 (on the preview) |
 | M4 | The hash of each `/chain/<h>.json` header starts with `0000` | S4.5 |
 | M4 | G-CHAIN is green, and red on its patches | S4.3a |
 | M4 | Adding a mock post changes no G-VIS baseline outside `/chain*` | S4.7 (Q9) |
 | M4 | `/verify/` accepts a document and the whole site, and rejects a one-byte change, a re-mined header and a forged record, within its JS budget; with JS off it shows the command-line procedure | S4.9, S4.10 |
+| M5 | Both implementations' fixtures are byte-identical; each accepts the other's and rejects every adversarial case (moved from M2, ADR-0099) | S2.16, S5.12a to S5.12c |
 | M5 | Every failure class in §4.6.3 has a passing scenario: retry, void before acceptance, refusal after acceptance, fixing forward | S5.6 |
 | M5 | A no-op publishes nothing; a resume is byte-identical; code changes only through adoption; assembly can't differ from the rehearsal unnoticed | S5.1, S5.6, S5.7, S5.3 |
 | M5 | The Owner and Engineering accounts can't read the seed or the history; the login window is required; S1–S5 and crash cases hold; recovery is fail-closed; a genesis rehearsal verifies with the reference verifier | S5.11, S5.12, S5.13 (owner dry run) |
@@ -205,7 +214,7 @@ records their effect on the plan.
 
 | # | Decision | Effect on this plan |
 |---|---|---|
-| D-13 | Three macOS accounts: Engineering, Owner, Signer (ADR-0068) | Agents run only in Engineering from S2.1; E3 is the gate; S5.13's install is the owner's |
+| D-13 | Three macOS accounts: Engineering, Owner, Signer (ADR-0068); reaffirmed 2026-12-12, with its exit path (ADR-0099) | Agents run only in Engineering from S2.1; E3 is the gate; S5.13's install is the owner's |
 | D-14 | Eligibility by location: the publishable tree plus `drafts/`; no `draft` field (ADR-0072) | S2.6, S2.7 |
 | D-15 | Explicit adoption through `release.json` (ADR-0070) | S5.7 |
 | D-16 | Authorized, accepted and deployed are separate; void only before acceptance; canonicity by first acceptance; fail-closed recovery (ADR-0069) | S5.3, S5.6, S5.11, S5.12 |
@@ -219,7 +228,7 @@ records their effect on the plan.
 | D-24 | `signer/`, `ops/ledger-repo/` and `chain.pin.json` are owner-controlled | Design rule 4; S7.3's pin PR is the owner's |
 | D-25 | Mine, then sign once (ADR-0078) | S2.12, S2.14 |
 | D-26 | Genesis is an identity-only exception; nothing deploys below height 1 | S2.14, S5.5 |
-| D-27 | The normative point predicate; adversarial vectors kept for both implementations | S2.12, S2.18 |
+| D-27 | The normative point predicate; adversarial vectors kept for both implementations | S2.12, S5.12b |
 | D-28 | Edge whitespace is rejected, not trimmed (ADR-0079) | S2.5 |
 | D-29 | The publication gate's operational parameters (below) | S5.4 |
 
@@ -391,22 +400,6 @@ decided in the PR of its slice.
   fixtures (trees and proofs over given document sets, a genesis and blocks from the TEST seed,
   manifests); G-KAT checks they regenerate byte for byte.
 
-### S2.17 Python reference verifier
-
-- **R-IDs:** R-CRY-18. **Gates:** local `pytest`; CI from S4.3a.
-- **Adds:** `tools/reference-verifier/verify.py`: chain, website and document verification from
-  the whitepaper alone (design rule 5), with `hashlib` and PyNaCl, hash-pinned (ADR-0082).
-- **Exit criteria:** accepts the §4.4.11 examples and rejects every adversarial vector; the
-  `pytest` run is in the PR.
-
-### S2.18 Python fixtures and cross-checks
-
-- **R-IDs:** R-CRY-18. **Gates:** G-KAT, local `pytest`.
-- **Adds:** the Python fixture generator (design rule 5); a G-KAT test that the TypeScript
-  verifier accepts the Python fixtures and that both sets are byte-identical; the must-agree
-  adversarial vectors judged alike.
-- **Exit criteria:** byte-identical fixtures; each implementation verifies the other's.
-
 ### S2.19 M2 QA run
 
 - **Gates:** none. The verifier runs §6.6 on the latest preview and writes `docs/qa/M2.md`.
@@ -428,12 +421,11 @@ decided in the PR of its slice.
 - **Adds:** `wrangler.production.jsonc` for `rae-rs` (direct upload, preview URLs off, §4.6.5).
   `wrangler.jsonc` stays as it is until S7.2.
 
-### S4.3a G-CHAIN and the reference verifier in G-KAT (`gate-change`)
+### S4.3a G-CHAIN with the TypeScript verifier (`gate-change`)
 
-- **R-IDs:** R-CRY-06, R-CRY-18. **Gates:** G-CHAIN (new), G-KAT, G-SELF.
-- **Adds:** G-CHAIN runs both verifiers over the built site and requires them to agree; G-KAT
-  runs `pytest` and the Python side of the cross-checks, with the pinned Python dependencies
-  installed by the gate. Patches `G-CHAIN--block-1-byte-changed.patch` (§6.4) and the stand-in
+- **R-IDs:** R-CRY-06. **Gates:** G-CHAIN (new), G-SELF.
+- **Adds:** G-CHAIN runs the TypeScript verifier over the built site. The reference verifier
+  joins G-CHAIN and G-KAT in S5.12c (ADR-0099). Patches `G-CHAIN--block-1-byte-changed.patch` (§6.4) and the stand-in
   `G-CHAIN--re-mined-header.patch`.
 - **Exit criteria:** G-CHAIN green on `master` and red on both patches.
 
@@ -581,6 +573,32 @@ decided in the PR of its slice.
 - **R-IDs:** R-PUB-03. **Gates:** G-UNIT, G-MUT, G-BDD.
 - **Adds:** recovery with and without a pending record, and with an attestation (§4.4.9).
 
+### S5.12a Python reference verifier (was S2.17)
+
+- **R-IDs:** R-CRY-18. **Gates:** local `pytest`; CI from S5.12c.
+- **Adds:** `tools/reference-verifier/verify.py`: chain, website and document verification from
+  the whitepaper alone (design rule 5), with `hashlib` and PyNaCl, hash-pinned (ADR-0082).
+- **Exit criteria:** accepts the §4.4.11 examples and rejects every adversarial vector; the
+  `pytest` run is in the PR.
+
+### S5.12b Python fixtures and cross-checks (was S2.18)
+
+- **R-IDs:** R-CRY-18. **Gates:** G-KAT, local `pytest`.
+- **Adds:** the Python fixture generator (design rule 5); a G-KAT test that the TypeScript
+  verifier accepts the Python fixtures and that both sets are byte-identical; the must-agree
+  adversarial vectors judged alike.
+- **Exit criteria:** byte-identical fixtures; each implementation verifies the other's.
+
+### S5.12c The reference verifier in G-KAT and G-CHAIN (`gate-change`; was part of S4.3a)
+
+- **R-IDs:** R-CRY-06, R-CRY-18. **Gates:** G-KAT, G-CHAIN, G-SELF.
+- **Adds:** G-CHAIN runs both verifiers over the built site and requires them to agree; G-KAT
+  runs `pytest` and the Python side of the cross-checks, with the pinned Python dependencies
+  installed by the gate. A patch for each change, for example a byte changed in one Python
+  fixture (G-KAT).
+- **Exit criteria:** G-KAT and G-CHAIN green on `master` and red on their patches; merged before
+  S5.13.
+
 ### S5.13 Signer install and genesis rehearsal
 
 - **R-IDs:** R-CRY-05, R-CRY-13. **Gates:** none.
@@ -663,7 +681,7 @@ decided in the PR of its slice.
 | G-MUT `snapshot` at 90 | S2.1 |
 | G-UNIT: trim edge whitespace (§6.4) | S2.5 |
 | G-KAT: no point predicate on R; ZIP-215 (§6.4) | S2.12 |
-| G-KAT running the reference verifier | S4.3a |
+| G-KAT and G-CHAIN running the reference verifier | S5.12c |
 | G-MOCK, G-REDACT, G-FIT on the single root | S2.8 |
 | G-CHAIN and its patches | S4.3a |
 | G-VIS mask, G-HEADERS both configurations, G-MOCK TEST key, G-REPRO without network | S4.3b |
@@ -671,6 +689,7 @@ decided in the PR of its slice.
 | The `publish` profile | S5.4 |
 | `signer/` and `ops/ledger-repo/` in G-UNIT, G-COV, G-MUT | S5.9 |
 | The daily public check | S5.17 |
+| The tiers: light-tier folders and the strict-imports-no-light check (§6.1) | M3's first PR (`gate-change`) |
 | G-JS hero island; G-BDD reduced motion; G-BENCH (§6.4) | M3 |
 
 This replaces M0's "After M0" table, whose placements predate the snapshot ledger.
@@ -685,7 +704,16 @@ no production ledger in this repository.
 
 ## Spec conflicts
 
-None open.
+Open, found in the `spec-change/tiers-and-order` PR (whitepaper 0.12.0, ADR-0099). Each is in an
+owner-controlled file, so the owner fixes it in the `gate-change` that brings the tiers (M3's
+first PR) unless noted.
+
+- **Test first without a tier.** `CLAUDE.md` ("How to work": "Test first. Write the failing unit,
+  property or Gherkin test before the implementation") and `.claude/rules/testing.md` ("Test
+  first") require test first everywhere; P3 now requires it in the strict tier only.
+- **`docs/requirements.yml`'s header count** reads "M2 9 … M5 8"; with R-CRY-18 in M5 it is M2 8,
+  M5 9. The spec-change changed R-CRY-18's milestone only, as directed. Fixed in the next
+  `spec-change`.
 
 - **R-NFR-03 and late fonts** (resolved by whitepaper v0.11.1, found in S1.8, PR #53). R-NFR-03
   said metric-matched fallbacks make font swapping cause no layout shift, but prose can re-wrap
@@ -706,8 +734,9 @@ Each gets its ADR in the slice named.
 - **G-MOCK, G-REDACT and G-FIT change right after S2.7, not before it.** Before S2.7 the changed
   gates would be red, and a `gate-change` PR can't carry the code. S2.7 keeps the interface they
   call, so both PRs stay green. ADR in S2.8.
-- **In M2 the Python side of the cross-checks runs locally,** with its output in the PR; CI runs
-  it from S4.3a, which §6.1 places in M4. ADR in S2.17.
+- **The Python side of the cross-checks runs locally in S5.12a and S5.12b,** with its output in
+  the PR; CI runs it from S5.12c, which §6.1 places in M5, before the genesis rehearsal
+  (ADR-0099). ADR in S5.12a.
 - **The fixture chain's block 1 is reproducible:** its time and `code` come from the commit
   being built, never from the clock (P6, G-REPRO). ADR in S4.1.
 - **`wrangler.jsonc` keeps the name `rae-rs` until the cutover,** so engineering deploys keep
