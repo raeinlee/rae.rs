@@ -711,9 +711,6 @@ first PR) unless noted.
 - **Test first without a tier.** `CLAUDE.md` ("How to work": "Test first. Write the failing unit,
   property or Gherkin test before the implementation") and `.claude/rules/testing.md` ("Test
   first") require test first everywhere; P3 now requires it in the strict tier only.
-- **`docs/requirements.yml`'s header count** reads "M2 9 … M5 8"; with R-CRY-18 in M5 it is M2 8,
-  M5 9. The spec-change changed R-CRY-18's milestone only, as directed. Fixed in the next
-  `spec-change`.
 
 - **R-NFR-03 and late fonts** (resolved by whitepaper v0.11.1, found in S1.8, PR #53). R-NFR-03
   said metric-matched fallbacks make font swapping cause no layout shift, but prose can re-wrap
