@@ -1,6 +1,6 @@
 # M2–M7 plan: the snapshot ledger
 
-Source: `docs/whitepaper.md` v0.15.0 (§2.3, §2.5, §3, §4.4, §4.6, §6.1, §8, §9). This file
+Source: `docs/whitepaper.md` v0.16.0 (§2.3, §2.5, §3, §4.4, §4.6, §6.1, §8, §9). This file
 records current state and has the lowest authority (§0.8): feature files and gates win, then the
 whitepaper. M1's plan and the M0 plan follow below. Their "How each slice is built", Owner actions,
 Backlog and Assumptions still apply.
@@ -116,6 +116,7 @@ ADR-0003).
 | S2.2 G-COPY (`gate-change`) | none | none | dropped (ADR-0104) |
 | S2.3 Copy-coverage scenarios | none | none | dropped (ADR-0104) |
 | S2.4 Markdown only | `m2/s2.4-markdown-only` | G-UNIT, G-DEPS, G-VIS | todo |
+| S2.4a Linked images and videos | `m2/s2.4a-linked-images` | G-UNIT, G-BDD, G-VIS, G-HEADERS | todo |
 | S2.5 Projection v1 | `m2/s2.5-projection` | G-UNIT, G-KAT, G-MUT | todo |
 | S2.6 Publishable tree and preparation | `m2/s2.6-prepare` | G-UNIT, G-COV | todo |
 | S2.7 Single root, drafts as a location (unlock) | `m2/s2.7-single-root` | G-BDD, G-MOCK, G-VIS | todo |
@@ -244,6 +245,7 @@ records their effect on the plan.
 | D-27 | The normative point predicate; adversarial vectors kept for both implementations | S2.12, S5.12b |
 | D-28 | Edge whitespace is rejected, not trimmed (ADR-0079) | S2.5 |
 | D-29 | The publication gate's operational parameters (below) | S5.4 |
+| D-30 | Images and videos are linked from allowlisted hosts; the layout sets their size; videos link out (ADR-0105) | S2.4a |
 
 ### Operational parameters (whitepaper D-29)
 
@@ -300,6 +302,19 @@ document stays in whitepaper §2.3, without a gate.
 - **Adds:** `@astrojs/mdx` removed (D-23); collections load `.md` only; the two mock `.mdx` files
   become `.md`. Red commit: a unit test that the loaders accept `.md` only.
 - **Exit criteria:** no baseline changes; G-DEPS passes without the package.
+
+### S2.4a Linked images and videos
+
+- **R-IDs:** R-NFR-01, R-NFR-06 (§4.8). **Gates:** G-UNIT, G-BDD, G-VIS, G-HEADERS.
+- **Adds:** the host allowlist in `src/lib/` (strict, test first): a build fails, naming file
+  and line, on an image whose address isn't `https:` or whose host isn't listed; mock builds also
+  accept a same-origin placeholder, production builds don't. The CSP's `img-src` lists exactly
+  `'self'`, `data:` and the hosts, checked by a unit test against the list. Images render lazily
+  with `referrerpolicy="no-referrer"` in a fixed 16:9 box with a still `--rule` placeholder and
+  `object-fit: contain` (light tier). A mock post shows the placeholder image and a linked
+  thumbnail.
+- **Feature:** one scenario: an image's box keeps its size when the image loads.
+- **Needs:** the hostname of the owner's Cloudflare image store.
 
 ### S2.5 Projection v1
 
