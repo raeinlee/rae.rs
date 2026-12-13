@@ -3,16 +3,16 @@ Adds a requirement with milestone M0, which trace.enforcedMilestones enforces, a
 tagged with it. total is raised to match, so the only fault is the missing scenario.
 
 diff --git a/docs/requirements.yml b/docs/requirements.yml
-index 24ee8be..62f2730 100644
+index 64f440b..784f1b8 100644
 --- a/docs/requirements.yml
 +++ b/docs/requirements.yml
 @@ -18,9 +18,14 @@
-
+ 
  version: 1
- source: docs/whitepaper.md v0.10.0 §3
+ source: docs/whitepaper.md v0.13.0 §3
 -total: 60
 +total: 61
-
+ 
  requirements:
 +  # Self-test (gates/selftest): a requirement due in M0, which G-TRACE enforces, with no scenario.
 +  - id: R-SELF-01
