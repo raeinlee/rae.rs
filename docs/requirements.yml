@@ -139,7 +139,7 @@ requirements:
   - id: R-CRY-18
     title: "Independent verification"
     summary: "A Python reference verifier, written from the whitepaper alone with established, hash-pinned libraries, verifies chain, website and documents and generates fixtures byte-identical to the TypeScript implementation's; each verifies the other's."
-    milestone: M2
+    milestone: M5
   - id: R-CRY-19
     title: "Software provenance"
     summary: "Every content block records the eligible, owner-adopted commit that built it; the signer shows any change of code, the ledger repository's CI re-checks eligibility, and /chain/ links each block's commit."

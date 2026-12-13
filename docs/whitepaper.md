@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.11.5 |
-| Date | 2026-12-11 |
+| Version | 0.12.0 |
+| Date | 2026-12-13 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.12.0: The owner's decisions of 2026-12-12 (ADR-0099). Two tiers of rigor, defined by folder and never by a lower threshold (§6.1): the strict tier keeps every current rule; the light tier (presentation code: M3's scenes, islands and their wiring, M6's search UI, styling, layout and page polish) needs no test first and no mutation testing, and is accepted by smoke scenarios (G-BDD) and visual checks (G-VIS). Budgets visitors feel stay strict in both, and strict code never depends on light code. P3, P4, §6.1, §8's M3 and M6 exit criteria and Appendices A and B follow. The Python reference verifier (R-CRY-18) moves from M2 to M5, before the genesis rehearsal; until it lands, G-KAT, G-CHAIN and every other check given to both verifiers run the TypeScript side alone (R-CRY-06, R-CRY-18, §6.1, §6.6, §8). M2's exit criterion on byte-identical fixtures moves to M5. D-13 is reaffirmed; the ADR records its exit path.
 - 0.11.5: Brought §6.1 in line with ADR-0098. G-BDD's build-only scenarios that run in Chromium only are the ones listed in `ONE_ENGINE_SCENARIOS` in `gates/scripts/playwright-gate.ts` (ADR-0059, ADR-0098), not only those ADR-0059 lists. Nothing else changes.
 - 0.11.4: Renamed the Workers after the repository's rename to `rae.rs` (ADR-0093): production is `rae-rs` and the engineering Worker is `rae-rs-engineering`, in §4.1, §4.6.5, §8 (S7.2) and D-5. Nothing else changes.
 - 0.11.3: Brought §6.1 in line with the CI layout of ADR-0091. CI proves G-SELF's G-BDD patches in one job per engine, so each engine must catch them on its own, and the `gauntlet` check fails G-SELF unless each engine was proved in exactly one job. `pnpm gauntlet:selftest` still proves them in every engine in one local run.
@@ -154,8 +155,8 @@ Robert C. Martin ("Uncle Bob") describes not reading the code his agents write. 
 |---|---|---|
 | P1 | Constraints before code | M0 builds the full gauntlet around an empty site. No feature work starts until every gate whose target exists runs and is proven to fail on bad input (G-SELF). G-CHAIN, G-MOCK, G-BENCH, G-BOUNDARY and G-COPY land with their targets, each with its self-test patch in the same slice or in the `gate-change` PR that comes before it. |
 | P2 | Behavior lives in Gherkin | Feature files are the contract and the owner's main review surface. |
-| P3 | Test first | Every behavior change starts with a failing test: unit, property or acceptance. The PR SHOULD show the new tests failing before the implementation (the failing run in its evidence). |
-| P4 | Tests must bite | Coverage shows code ran. Mutation testing shows tests notice when it's wrong. Both are gated. |
+| P3 | Test first | In the strict tier (§6.1), every behavior change starts with a failing test: unit, property or acceptance. The PR SHOULD show the new tests failing before the implementation (the failing run in its evidence). The light tier (§6.1) has no test-first requirement: its tests MAY follow the code, and it is accepted by smoke scenarios (G-BDD) and visual checks (G-VIS). |
+| P4 | Tests must bite | Coverage shows code ran. Mutation testing shows tests notice when it's wrong. Both are gated; mutation testing covers the strict tier (§6.1). |
 | P5 | Ratchet | Thresholds only go up. CI fails if any threshold or measured score drops below `master`. |
 | P6 | Determinism | Same inputs give the same hashes, frames and build output, and that is tested. |
 | P7 | Small slices | One slice is one PR covering a few R-IDs. Target 400 changed lines or fewer, excluding content, generated files and lockfiles. |
@@ -344,7 +345,7 @@ The site commits to states, not to individual posts. Each publication makes one 
 - time never decreases;
 - genesis and its key equal the pin, where the pin is available.
 
-The build itself verifies nothing. G-CHAIN verifies the built site with the TypeScript verifier and the reference verifier (R-CRY-18).
+The build itself verifies nothing. G-CHAIN verifies the built site with the TypeScript verifier and, once it lands in M5, the reference verifier (R-CRY-18).
 
 **R-CRY-07 Append-only.** Accepted records never change. The ledger repository's CI rejects any push that modifies or removes a record, and the publication gate checks that the site's chain extends the ledger, with its tip equal to the ledger's tip.
 
@@ -371,7 +372,7 @@ The k indices come from double hashing (Kirsch–Mitzenmacher) over the SHA-256 
 
 **R-CRY-17 Website verification.** `/manifest.json` lists every document of the current state with its path, hash and inclusion proof. Rebuilding the tree from it gives the tip's root, and every listed document, fetched from its path, hashes to its entry. The manifest describes the current state only; it is derived, and never part of a block or the ledger.
 
-**R-CRY-18 Independent verification.** A reference verifier in Python, written from this whitepaper alone and using only established libraries pinned with hashes, verifies the chain, the website and any single document, and generates the protocol fixtures. Its fixtures are byte-identical to those of the TypeScript implementation, and each implementation verifies the other's. A written procedure lets anyone verify with standard command-line tools alone.
+**R-CRY-18 Independent verification.** A reference verifier in Python, written from this whitepaper alone and using only established libraries pinned with hashes, verifies the chain, the website and any single document, and generates the protocol fixtures. Its fixtures are byte-identical to those of the TypeScript implementation, and each implementation verifies the other's. A written procedure lets anyone verify with standard command-line tools alone. The reference verifier lands in M5, before the genesis rehearsal (§8). Until then, every check this whitepaper gives to both verifiers or both implementations (G-KAT, G-CHAIN, assembly, the ledger repository's CI and §6.6's end-to-end check) runs with the TypeScript side alone.
 
 **R-CRY-19 Software provenance.** Every content block records the commit of the code that built that state. That commit is eligible (reachable from `master` with a green `gauntlet` check) and adopted by the owner (R-PUB-06). The signer shows any change of code prominently, the ledger repository's CI re-checks eligibility publicly, and `/chain/` links each block's commit.
 
@@ -1194,9 +1195,9 @@ All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate
 | G-CODESIZE | Code size | script | In `src/lib/**`, files ≤ 300 lines and functions ≤ 40 lines | PR |
 | G-SUPPRESS | No silent suppressions | script | Every suppression comment has an `ADR-NNNN` reference on the same line | PR |
 | G-UNIT | Unit and property tests | Vitest, `fast-check` | 100% pass. Each property test runs at least 1,000 cases in CI. | PR |
-| G-KAT | Known-answer tests | Vitest, and the reference verifier | SHA-256 (NIST CAVP short-message vectors), Ed25519 (RFC 8032 §7.1), JCS (RFC 8785 reference test data), RFC 6962 trees and proofs, the worked examples (§4.4.11). Ed25519 edge cases (Wycheproof, and the small-order, mixed-order, non-canonical and torsion-component cases) judged alike by both implementations under §4.4.2's rules. Protocol fixtures produced independently by both implementations, byte-identical, each verified by the other (R-CRY-18) | PR |
+| G-KAT | Known-answer tests | Vitest, and the reference verifier | SHA-256 (NIST CAVP short-message vectors), Ed25519 (RFC 8032 §7.1), JCS (RFC 8785 reference test data), RFC 6962 trees and proofs, the worked examples (§4.4.11). Ed25519 edge cases (Wycheproof, and the small-order, mixed-order, non-canonical and torsion-component cases) judged alike by both implementations under §4.4.2's rules. Protocol fixtures produced independently by both implementations, byte-identical, each verified by the other (R-CRY-18). Until the reference verifier lands in M5, the TypeScript side alone | PR |
 | G-COV | Coverage | `@vitest/coverage-v8` | `src/lib/**`: ≥ 98% lines, branches and functions. Whole repo: ≥ 90% | PR |
-| G-MUT | Mutation testing | Stryker | Score ≥ 90 for `crypto`, `snapshot`, `chain`, `ec`. Score ≥ 80 for `ascii`, `bloom`. Incremental on PRs, full nightly. | PR + nightly |
+| G-MUT | Mutation testing | Stryker | Score ≥ 90 for `crypto`, `snapshot`, `chain`, `ec`. Score ≥ 80 for `ascii`, `bloom`. Incremental on PRs, full nightly. Strict tier only: the light tier isn't mutated (below) | PR + nightly |
 | G-GOLD | Golden outputs | Vitest snapshots | ASCII frames at fixed parameters and fingerprint SVGs match exactly. Updates require the `snapshot-update` label. | PR |
 | G-BDD | Acceptance | Playwright, `playwright-bdd` | 100% of scenarios pass against the built site. Every scenario that opens a browser passes in Chromium, WebKit and Firefox. Scenarios that open no browser (those tagged `@harness`, and the build-only scenarios listed in `ONE_ENGINE_SCENARIOS` in `gates/scripts/playwright-gate.ts` (ADR-0059, ADR-0098)) pass in Chromium (ADR-0059). | PR |
 | G-TRACE | Traceability | script | Every R-ID whose milestone is in `trace.enforcedMilestones` has at least one scenario tag. No `@R-*` tag outside `requirements.yml`. Other tags, such as `@harness`, are allowed. | PR |
@@ -1208,7 +1209,7 @@ All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate
 | G-HTML | HTML validity | `html-validate` | 0 errors in `dist/**/*.html` | PR |
 | G-LINK | Links | `linkinator` | 0 broken internal links. External links are checked weekly, as a non-blocking report. | PR |
 | G-NOJS | Works without JS | Playwright, JS disabled | Main content visible on every route | PR |
-| G-CHAIN | Chain and website | the TypeScript verifier and the reference verifier (R-CRY-18), over the built site | Both verifiers accept the built site and its chain by §4.4.7 (R-CRY-06, R-CRY-17), with the pin once it exists, and agree on every result | PR |
+| G-CHAIN | Chain and website | the TypeScript verifier and the reference verifier (R-CRY-18), over the built site | Both verifiers accept the built site and its chain by §4.4.7 (R-CRY-06, R-CRY-17), with the pin once it exists, and agree on every result. Until the reference verifier lands in M5, the TypeScript verifier alone | PR |
 | G-MOCK | No mock in production | script over a production build | A production build of the sample content under `tests/` has 0 mock items, 0 mock strings and doesn't use the fixtures ledger. The repository holds no real content; the publication gate checks the owner's real candidate (R-CNT-10, §4.6). | PR |
 | G-BOUNDARY | Editorial boundary | script over the tree being merged | No file under `src/content/` outside `src/content/_mock/`, and every content file under `_mock/` is marked `mock: true`: the repository holds no real content, whoever committed it (§2.3, ADR-0074). Replaces G-HUMAN | PR |
 | G-COPY | Copy coverage | script over pseudo-localized mock builds | Every visitor-readable word in `dist/`, the feeds and the JSON-LD of a full and an empty mock build is pseudo-localized, or matched by the owner-approved structural allowlist in `gates/` for its position (R-CNT-12, ADR-0075) | PR |
@@ -1243,10 +1244,20 @@ All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate
 
 The runtime budget of the rehearsal is an operational parameter, not part of the protocol. It is recorded in `docs/plan.md` and may change without a minor version (D-29).
 
+**Two tiers of rigor** (ADR-0099). Every code folder belongs to one of two tiers. The tiers decide which rules reach a folder; they never lower a threshold or widen an exclude.
+- **Strict tier:** everything whose mistakes can't be fixed after publication: the protocol core (`src/lib/crypto/`, `src/lib/snapshot/`, `src/lib/chain/`, `src/lib/ec/`), the signer (`signer/`), the publication pipeline, the ledger repository (`ops/ledger-repo/`), `/verify/` (its page and its island), the reference verifier (`tools/reference-verifier/`), and the editorial boundary: anything that decides what gets published (preparation, the publishable tree, the build modes, the content schemas). The pure math in `src/lib/ascii/` and `src/lib/bloom/` (the engine core, R-CRY-15's filter maths, R-CRY-16's curve maths) is strict, at its current mutation limit. Every code folder the light tier doesn't name is strict. Every rule applies: test first (P3), G-COV, G-MUT, G-KAT and the boundary gates.
+- **Light tier:** presentation code, whose mistakes are fixed in the next PR: M3's scenes, islands and their wiring, M6's search UI, styling, layout and page polish. Its folders are `src/components/`, `src/layouts/`, `src/islands/`, `src/styles/` and `src/pages/`, except `src/pages/verify/`, which is strict; `/verify/`'s island lives in a strict folder. In this tier:
+  - P3's test-first rule doesn't apply;
+  - G-MUT doesn't run: Stryker mutates only `src/lib/**`, and no light-tier folder is under it;
+  - acceptance is by smoke scenarios (G-BDD) and visual checks (G-VIS).
+- **Both tiers:** every budget visitors feel stays strict: G-LH, G-JS (`size-limit`), G-A11Y, G-BENCH and R-NFR-02. Every other gate runs on both tiers as the table says; G-COV's whole-repo limit still measures light-tier script files.
+- **Direction:** strict code MUST NOT depend on light code. No file in a strict folder imports from a light-tier folder; the `gate-change` that brings the tiers adds a check that fails such an import.
+
 **When each gate change lands.** A gate whose subject doesn't exist yet would be vacuous or red, so each change ships in its own `gate-change` PR, before or with the first slice it guards, with its self-test patch proven once with `node gates/run.mjs --only <gate>`:
 - **M2:** G-BOUNDARY (replacing G-HUMAN), G-COPY, and the changes to G-MOCK, G-REDACT and G-FIT; G-MUT's `snapshot` area at 90, with the protocol core;
-- **M4:** G-CHAIN with both verifiers, the G-VIS mask on `/chain*`, the new G-KAT vectors, and G-HEADERS for both Worker configurations;
-- **M5:** the `publish` profile.
+- **M3:** the tiers: the light-tier folders and the check that strict code imports no light code, before M3's first light-tier slice;
+- **M4:** G-CHAIN with the TypeScript verifier, the G-VIS mask on `/chain*`, the new G-KAT vectors, and G-HEADERS for both Worker configurations;
+- **M5:** the reference verifier in G-KAT and G-CHAIN, with the cross-implementation fixtures, before the genesis rehearsal (R-CRY-18); the `publish` profile.
 
 Until then, each gate runs as it does today.
 
@@ -1320,7 +1331,7 @@ The verifier runs at the end of every milestone, in a fresh context, and treats 
 4. Verify the preview end to end, with tools independent of the codebase:
    - `curl -s <preview>/posts/<slug>.md | sha256sum` equals the displayed content hash.
    - `curl -s <preview>/chain/<h>.json | jq -cjS .header | sha256sum` starts with `0000`, and equals the next record's `prev`.
-   - Run the reference verifier (`tools/reference-verifier/`) on the preview: the chain, the website, and one document (§4.4.7).
+   - Run the reference verifier (`tools/reference-verifier/`) on the preview: the chain, the website, and one document (§4.4.7). Before it lands in M5 (R-CRY-18), say so in the report.
    - Check one inclusion proof by hand against the tip's root, following §4.4.3 and the worked example in §4.4.11.
 5. Review the surviving mutants. Either write tests that kill them, or justify them in `gates/equivalent-mutants.md`.
 6. Write `docs/qa/M<n>.md` with findings and evidence.
@@ -1514,14 +1525,13 @@ Each milestone ends with the verifier's QA report and an owner review of the pre
 Slices for M2, M4, M5 and M7 are planned in `docs/plan.md`. Each new or changed gate ships as its own `gate-change` PR, before or with the first slice it guards.
 
 - **Editorial boundary.** The owner sets up the three accounts (§2.5) and moves `site.yml` out of the repository. The preparation step and the publishable tree; the `draft` field and the render-time filter removed; MDX removed; a single content root for every build; `private` mode behind its token; per-mode `_headers`; Astro telemetry off (R-PUB-04, R-PUB-05, R-CNT-12). Its gate-change brings G-BOUNDARY (replacing G-HUMAN), G-COPY, and the changes to G-MOCK, G-REDACT and G-FIT. The feature files for drafts as a location, mock content and the single root, private preview and copy coverage come with these slices.
-- **Protocol core.** The libraries for protocol v1 (§4.4): projection, documents, tree and proofs, records, mining and verification (R-CRY-01, R-CRY-02, R-CRY-04 to R-CRY-06). The Python reference verifier and fixture generator, written from this whitepaper alone by an agent that has never seen the TypeScript implementation (R-CRY-18). Known-answer tests for JCS (RFC 8785), RFC 6962 and Wycheproof, and protocol fixtures produced by both implementations.
+- **Protocol core.** The libraries for protocol v1 (§4.4): projection, documents, tree and proofs, records, mining and verification (R-CRY-01, R-CRY-02, R-CRY-04 to R-CRY-06). Known-answer tests for JCS (RFC 8785), RFC 6962 and Wycheproof, and protocol fixtures produced by the TypeScript implementation. The Python reference verifier comes in M5 (R-CRY-18).
 
 **Exit criteria:**
 - the Engineering account can't read the owner's home, the store or the exchange folder (the owner's check, §2.5);
 - G-BOUNDARY and G-COPY are red on their self-test patches and green on `master`;
 - a production build of the sample site never opens `drafts/`, and fails on an unknown path and on a `draft` key;
 - `private` mode renders a marked draft only behind its token;
-- the fixtures of both implementations are byte-identical, and each implementation accepts the other's and rejects every adversarial case;
 - the mutation score of the protocol libraries is at least 90.
 
 ### M3: ASCII engine
@@ -1537,11 +1547,16 @@ Slices for M2, M4, M5 and M7 are planned in `docs/plan.md`. Each new or changed 
 - S3.9 Globe bitmask build step and globe scene on `/about/` (R-ASC-02).
 - S3.10 Benchmark gate (R-ASC-09).
 
-**Exit criteria:** G-BENCH passes, and the home, about and 404 pages meet their R-NFR-02 budgets.
+M3's first PR is the `gate-change` that brings the tiers (§6.1). The engine core, the grid and tones, the scenes' math and the toy curve (S3.1, the math of S3.2 and S3.9, S3.8's curve, S3.10) are strict tier; the first frame's component, the islands, their wiring and the pages (S3.3 to S3.7, the field scene's 404 page, the globe on `/about/`) are light tier.
+
+**Exit criteria:**
+- G-BENCH passes, and the home, about and 404 pages meet their R-NFR-02 budgets;
+- the strict-tier code meets every strict rule, with G-MUT at its current limits;
+- the light-tier code is accepted by its smoke scenarios (G-BDD) and G-VIS baselines, and meets G-LH, G-JS and G-A11Y.
 
 ### M4: Verifiable site and `/verify/`
 
-- **Verifiable site, on the fixture chain.** The published-document endpoints, `/manifest.json`, `/chain/`, `/chain.json`, the record mirrors, `/key/`, and each post's verification section (R-CNT-03, R-CNT-06, R-CRY-03, R-CRY-09 to R-CRY-11, R-CRY-17). G-CHAIN runs the TypeScript verifier and the Python reference verifier over the built site on every PR. G-VIS masks `/chain*`. Its gate-change brings G-CHAIN, the G-VIS mask, the new G-KAT vectors, and G-HEADERS for both Worker configurations.
+- **Verifiable site, on the fixture chain.** The published-document endpoints, `/manifest.json`, `/chain/`, `/chain.json`, the record mirrors, `/key/`, and each post's verification section (R-CNT-03, R-CNT-06, R-CRY-03, R-CRY-09 to R-CRY-11, R-CRY-17). G-CHAIN runs the TypeScript verifier over the built site on every PR; the Python reference verifier joins it in M5 (R-CRY-18). G-VIS masks `/chain*`. Its gate-change brings G-CHAIN, the G-VIS mask, the new G-KAT vectors, and G-HEADERS for both Worker configurations.
 - **`/verify/`** in its three modes (R-CRY-12).
 
 **Exit criteria:**
@@ -1555,9 +1570,11 @@ Slices for M2, M4, M5 and M7 are planned in `docs/plan.md`. Each new or changed 
 
 - **Publication pipeline.** The `vpw` stages (§4.6.2), rehearsal and assembly, the journal, `vpw adopt`, the publication gate (the `publish` profile), the canary, and a test signer (R-PUB-01, R-PUB-03, R-PUB-06). Its gate-change brings the `publish` profile.
 - **Signer.** `vpw-sign` in `signer/`, its durable history and fail-closed recovery, installed in the Signer account, with a genesis rehearsal on a scratch chain (R-PUB-02, R-CRY-13).
+- **Reference verifier,** before the genesis rehearsal. The Python reference verifier and fixture generator, written from this whitepaper alone by an agent that has never seen the TypeScript implementation (R-CRY-18); protocol fixtures produced by both implementations, cross-checked. Its gate-change brings the reference verifier into G-KAT and G-CHAIN.
 - **Ledger and timestamps.** The ledger repository's template and CI in `ops/ledger-repo/`: verification, append-only checks, the eligibility re-check, OpenTimestamps stamping and upgrades; timestamp statuses on the site; the daily public check (R-CRY-07, R-CRY-14, R-CRY-19).
 
 **Exit criteria:**
+- the fixtures of both implementations are byte-identical, and each implementation accepts the other's and rejects every adversarial case;
 - every failure class in §4.6.3 has a passing scenario: retry, void before acceptance, refusal after acceptance, fixing forward;
 - a no-op publishes nothing; a resumed publication is byte-identical; the code changes only through adoption; assembly can't differ from the rehearsal unnoticed;
 - the Owner and Engineering accounts can't read the seed or the history; the login window is required; recovery is fail-closed; a genesis rehearsal verifies with the reference verifier;
@@ -1568,7 +1585,12 @@ Slices for M2, M4, M5 and M7 are planned in `docs/plan.md`. Each new or changed 
 - S6.1 Tokenizer, Bloom filter build and index format (R-CRY-15).
 - S6.2 Search island, false-positive display and bit-array visualization.
 
-**Exit criteria:** Searching for a word from a post finds it, the page shows the index's expected false-positive rate, and `/search/` meets its R-NFR-02 budget.
+The tokenizer, the filter maths and the index format (S6.1, `src/lib/bloom/`) are strict tier; the search island and its page (S6.2) are light tier (§6.1).
+
+**Exit criteria:**
+- searching for a word from a post finds it, the page shows the index's expected false-positive rate, and `/search/` meets its R-NFR-02 budget;
+- the strict-tier code meets every strict rule, with G-MUT at its current limit for `bloom`;
+- the search UI is accepted by its smoke scenarios (G-BDD) and G-VIS baselines, and meets G-LH, G-JS and G-A11Y.
 
 ### M7: Content and launch
 
@@ -1698,7 +1720,7 @@ Agents use the default until the owner decides. A row marked "Decided" records t
 The repo's `CLAUDE.md` is the authoritative copy. It is owner-controlled and locked on `master`. It stays under 200 lines and covers:
 
 - which whitepaper sections to open for which task (§0.9), and the order of authority (§0.8);
-- how to work: one slice per branch, test first, ADRs for assumptions;
+- how to work: one slice per branch, test first in the strict tier (§6.1), ADRs for assumptions;
 - what the Stop hook checks before a turn can end and the pre-commit hook checks before a commit (§6.7);
 - the owner-controlled files and the lock-on-master rule (§2.4);
 - the "never" list from §2.4;
@@ -1711,7 +1733,7 @@ Changes to `CLAUDE.md` go through a `gate-change` PR, like any other part of the
 A slice is done when:
 
 - [ ] Its feature files are tagged with R-IDs (or `@harness` for harness behavior) and approved by the owner.
-- [ ] Tests were written first. The PR shows them failing before the implementation.
+- [ ] In the strict tier, tests were written first, and the PR shows them failing before the implementation. In the light tier, its smoke scenarios and G-VIS baselines pass (§6.1).
 - [ ] The final commit passed the pre-commit hook, and the Stop hook passed at the end of the agent's final turn.
 - [ ] `pnpm gauntlet:quick` passes locally and CI is green.
 - [ ] No threshold changed, and the ratchet is level or improved.
