@@ -11,6 +11,7 @@ import {
   collectionSource,
   contentRoot,
   contentRootName,
+  EXTENSIONS,
   entryId,
   forbidMock,
   hasRealEntries,
@@ -338,10 +339,14 @@ describe('where entries come from', () => {
   });
 
   it('reads each collection from the real folder or from _mock/ (R-CNT-10)', () => {
-    expect(sources('posts', 'real')).toEqual(['posts/**/*.{md,mdx}']);
-    expect(sources('posts', 'mock')).toEqual(['_mock/posts/**/*.{md,mdx}']);
-    expect(sources('work', 'real')).toEqual(['work/**/*.{md,mdx}']);
+    expect(sources('posts', 'real')).toEqual(['posts/**/*.md']);
+    expect(sources('posts', 'mock')).toEqual(['_mock/posts/**/*.md']);
+    expect(sources('work', 'real')).toEqual(['work/**/*.md']);
     expect(sources('log', 'mock')).toEqual(['_mock/log/**/*.{yml,yaml}']);
+  });
+
+  it('reads posts and work entries as Markdown only, never MDX (R-CNT-01, ADR-0076)', () => {
+    expect(EXTENSIONS).toEqual({ posts: ['md'], work: ['md'], log: ['yml', 'yaml'] });
   });
 
   it('names each entry after its file, without folders or extension', () => {
@@ -398,10 +403,16 @@ describe('real or mock entries (R-CNT-10)', () => {
   const root = (cwd: string) => new URL('content/', pathToFileURL(`${cwd}/`));
 
   it('finds real entries in nested folders, by the collection’s file types', () => {
-    const cwd = project(['posts/2026/a.mdx', 'log/notes.txt', 'work/b.md', '_mock/log/c.yml']);
+    const cwd = project(['posts/2026/a.md', 'log/notes.txt', 'work/b.md', '_mock/log/c.yml']);
     expect(hasRealEntries(root(cwd), 'posts')).toBe(true);
     expect(hasRealEntries(root(cwd), 'work')).toBe(true);
     expect(hasRealEntries(root(cwd), 'log')).toBe(false);
+  });
+
+  it('does not count an MDX file as an entry (R-CNT-01, ADR-0076)', () => {
+    const cwd = project(['posts/a.mdx', 'work/b.mdx']);
+    expect(hasRealEntries(root(cwd), 'posts')).toBe(false);
+    expect(hasRealEntries(root(cwd), 'work')).toBe(false);
   });
 
   it('finds none when the folder is missing, or holds only folders', () => {

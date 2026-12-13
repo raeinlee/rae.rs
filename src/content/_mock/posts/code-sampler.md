@@ -8,8 +8,6 @@ date: 2025-11-11
 tags: ["code", "Ledger"]
 ---
 
-export const placeholder = 'mock';
-
 Mock MDX body. This file is MDX, so it can hold an export like the one above.
 
 ```ts

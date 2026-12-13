@@ -34,10 +34,10 @@ export function isProduction(env: Env): boolean {
   throw new Error(`${SITE_ENV_VARIABLE} must be "production" or "preview", not "${value}"`);
 }
 
-/** The file types each collection reads: Markdown and MDX, or YAML for the log. */
+/** The file types each collection reads: Markdown only (ADR-0076), or YAML for the log. */
 export const EXTENSIONS: Record<Collection, readonly string[]> = {
-  posts: ['md', 'mdx'],
-  work: ['md', 'mdx'],
+  posts: ['md'],
+  work: ['md'],
   log: ['yml', 'yaml'],
 };
 
@@ -116,7 +116,9 @@ export type Source = 'real' | 'mock';
 
 /** The glob patterns for a collection's entries in the given folder. */
 export function sources(collection: Collection, source: Source): string[] {
-  const files = `${collection}/**/*.{${EXTENSIONS[collection].join(',')}}`;
+  const extensions = EXTENSIONS[collection];
+  const pattern = extensions.length === 1 ? extensions[0] : `{${extensions.join(',')}}`;
+  const files = `${collection}/**/*.${pattern}`;
   return [source === 'mock' ? `${MOCK_FOLDER}/${files}` : files];
 }
 
