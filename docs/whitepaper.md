@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.15.0 |
+| Version | 0.16.0 |
 | Date | 2026-12-14 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.16.0: The owner's decision of 2026-12-14 (ADR-0105, D-30). Posts and work entries may show images hosted elsewhere, linked with plain Markdown: the site commits each image's address and alt text, never its bytes (§4.8). Only allowlisted hosts are accepted, and the CSP's `img-src` names exactly them. The layout sets each image's size, not the image: a fixed box with a still placeholder and `contain` fit, so a late image never moves the page. Videos are a thumbnail that links out; nothing is embedded. §4.7 gains a row. Protocol v1 and §3 are unchanged.
 - 0.15.0: The owner's decision of 2026-12-14 (ADR-0104, D-17 changed). G-COPY is dropped before it was built, and R-CNT-12 (copy coverage) is removed; its ID is not reused. The rule stays: every word a visitor reads comes from a committed document, and code renders data in locale-neutral forms (§2.3); review and the owner's preview check it, not a gate. Command lines and protocol names are structural output with no allowlist. P1, §3.1, §4.7, §6.1, §6.4, §8 (M2), D-17 and §10 follow.
 - 0.14.0: The owner's decision of 2026-12-14 (ADR-0102). P7, small slices with a 400-line target per PR, is removed, and its ID is not reused (§2.1). No requirement, gate or threshold changes.
 - 0.13.1: Brought the spec in line with ADR-0101. G-LINT also fails strict code that imports light-tier code, and a G-SELF patch proves it (§6.1, §6.4). The tiers are in place before M3, not with its first PR (§6.1, §8). §6.7's read denial says what it covers: Claude Code's file tools and the shell commands whose paths it can read; the Bash sandbox is off. No requirement or threshold changes.
@@ -1159,6 +1160,7 @@ Boundaries are of four types: **C** cryptographic, **O** enforced by the operati
 | Deploy token theft | O/P | Kept only in the Owner account; scoped to Workers. Signatures make tampering evident | Defacement until detected |
 | Old deployments reachable | P | Production preview URLs off; `workers.dev` off once a domain exists; G-HEADERS checks both Worker configurations | Cloudflare's internal retention |
 | The engineering site taken for the real one | P | The mock marker; the TEST chain label; `X-Robots-Tag: noindex` | none |
+| A linked image changed or removed by its host | P | Only allowlisted hosts, the owner's own store first; the site commits the address and alt text, and says so (§4.8) | The picture can change without a new block |
 
 **What each kind of boundary guarantees:**
 - **Cryptographic:** a document matches its hash; a document belongs to a state; the pinned key authorized a record; the chain is continuous; a record existed before its Bitcoin anchor.
@@ -1166,6 +1168,17 @@ Boundaries are of four types: **C** cryptographic, **O** enforced by the operati
 - **Engineering:** rendering fidelity.
 - **Operational:** freshness; the confidentiality of drafts against adopted code.
 - **Editorial:** human authorship; completeness of the copy (§2.3).
+
+### 4.8 Linked images and videos
+
+Images are hosted outside the site and linked; no image is a published document (ADR-0105, D-30).
+
+- **What is committed.** An image is written in plain Markdown, `![alt](https://host/path)`, inside a post or work entry. The document commits the address and the alt text, which is editorial text (§2.3). It never commits the image's bytes, and the site makes no promise about what the address serves. Protocol v1 is unchanged: the projection already accepts Markdown images.
+- **Hosts.** The site accepts images only from an allowlist of hosts, kept in one list in code: the owner's Cloudflare image store, and YouTube's thumbnail host, `i.ytimg.com`. Adding a host is a one-line change, reviewed like any other. The CSP's `img-src` names exactly `'self'`, `data:` and those hosts. A build fails on an image whose address isn't `https:` or whose host isn't listed, naming the file and line. Mock content may use a small same-origin placeholder instead, which only builds outside `production` accept.
+- **Privacy.** Each image is requested with `referrerpolicy="no-referrer"`, so its host learns a visitor's address and the time of the request, but not the page. The site itself still tracks no one (R-NFR-07).
+- **Layout sets the size.** Every image sits in a box of a fixed shape, 16:9 at the column's width, drawn at build time. Until the image arrives, the box shows a still placeholder in `--rule`, with no animation (§5.4). The image is fitted inside with `object-fit: contain`. Its own size never changes the box, so a late or missing image never moves the page (R-NFR-01). Images load lazily.
+- **Videos.** A video is a thumbnail that links out, written in plain Markdown: `[![alt](https://i.ytimg.com/vi/<id>/hqdefault.jpg)](https://www.youtube.com/watch?v=<id>)`. Nothing is embedded: no `<iframe>`, no third-party script, no cookie; `frame-src` stays `'none'`.
+- **Tests.** One check covers the layout: an image's box has the same size before and after the image loads. Tests use only the same-origin placeholder and never reach a third-party host.
 
 ---
 
@@ -1652,6 +1665,7 @@ Agents use the default until the owner decides. A row marked "Decided" records t
 | D-27 | Signature edge cases | Decided (owner, 2026-12-08): a normative point predicate. The key and R must be canonical, not of small order and torsion-free, and S < ℓ, checked with library functions only, so the TypeScript and Python implementations accept exactly the same signatures. The adversarial vectors stay in G-KAT (§4.4.2, ADR-0078) | M2 |
 | D-28 | Edge whitespace | Decided (owner, 2026-12-08): the projection rejects, rather than trims, edge whitespace wherever trimming could change the owner's meaning or the Markdown's: field values in posts, work entries and log entries, and a body's first and last characters. Only blank lines at the edges of a body are removed. Internal whitespace is kept byte for byte (§4.4.5, ADR-0079) | M2 |
 | D-29 | Publication gate parameters | Decided (owner, 2026-12-08): G-LH stays in the `publish` profile, on the home page and one changed post, 3 runs each, judged on the median. The rehearsal's runtime budget is 5 minutes on the owner's Mac. Both are operational parameters, not part of the protocol, and are recorded in `docs/plan.md` (§6.1) | M5 |
+| D-30 | Images and videos | Decided (owner, 2026-12-14): images are hosted elsewhere and linked; only allowlisted hosts (the owner's Cloudflare store, YouTube thumbnails); the layout sets the size with a still placeholder and `contain` fit; videos are thumbnails that link out (§4.8, ADR-0105) | M2 |
 
 ---
 
