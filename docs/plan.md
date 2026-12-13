@@ -99,9 +99,11 @@ ADR-0003).
    repository or Cloudflare; only the owner does.
 8. **`requirements.yml` cites the whitepaper version only when §3 changes** (owner, 2026-12-14).
    Its header and `source:` line keep the version in which §3 last changed, so a whitepaper bump
-   that leaves §3 alone doesn't touch the file. When §3 does change, the same PR regenerates
-   `gates/selftest/G-TRACE--requirement-without-scenario.patch`, whose context includes the
-   `source:` line, and proves it with `node gates/run.mjs --only G-TRACE`.
+   that leaves §3 alone doesn't touch the file. When §3 does change, a `gate-change` PR stacked
+   on the `spec-change` regenerates `gates/selftest/G-TRACE--requirement-without-scenario.patch`,
+   whose context includes the `source:` and `total:` lines, and proves it with
+   `node gates/run.mjs --only G-TRACE`; the owner merges the two back to back. No single label
+   covers both files (owner, 2026-12-14).
 
 ## Status
 
