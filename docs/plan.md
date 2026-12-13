@@ -1,6 +1,6 @@
 # M2–M7 plan: the snapshot ledger
 
-Source: `docs/whitepaper.md` v0.13.1 (§2.3, §2.5, §3, §4.4, §4.6, §6.1, §8, §9). This file
+Source: `docs/whitepaper.md` v0.14.0 (§2.3, §2.5, §3, §4.4, §4.6, §6.1, §8, §9). This file
 records current state and has the lowest authority (§0.8): feature files and gates win, then the
 whitepaper. M1's plan and the M0 plan follow below. Their "How each slice is built", Owner actions,
 Backlog and Assumptions still apply.
@@ -167,8 +167,8 @@ ADR-0003).
 | S7.4 Domain and launch checklist | `m7/s7.4-launch` | G-BDD, G-LINK | todo |
 | S7.5 M7 QA run | `m7/s7.5-qa` | none | todo |
 
-Sizes are estimates against P7's 400 lines (content, fixtures, baselines and lockfiles
-excluded); a slice that grows past it is split before its PR opens, except S2.7 (Q10).
+Slices have no size limit: P7 and its 400-line target were removed (owner, 2026-12-14,
+whitepaper 0.14.0, ADR-0102).
 
 **Before S2.1** (owner): the owner has moved `src/content/site.yml` out of the repository (D-22),
 so G-BOUNDARY is green on `master` (done, `23906bf`, 2026-12-12). E3 passed on 2026-12-12. The
@@ -264,7 +264,7 @@ decided in the PR of its slice.
 |---|---|---|---|
 | Q8 | §6.1 sets no mutation score for `signer/`, and G-UNIT, G-COV and G-MUT don't reach `signer/` or `ops/ledger-repo/`. | **Accepted:** S5.9 brings both folders into G-UNIT and G-COV, and `signer/` into G-MUT at 90, like `chain` | S5.9 |
 | Q9 | "Adding a mock post changes no G-VIS baseline outside `/chain*`" (§8 M4): the pages that list posts (`/`, `/posts/`) show the new post by design. | **Accepted, narrowly:** besides `/chain*`, only the baselines of `/` and `/posts/` may change, and only where the new post's entry appears (on `/`, also the entry it moves out of the latest 5). The new post's own page adds a baseline (ADR-0007). Every other baseline, each existing post page included, is unchanged: their proofs and roots change, but sit in a closed `<details>`. Any other difference fails the check | S4.7 |
-| Q10 | S2.7 changes three locked feature files with the code that makes them pass, and may exceed 400 lines. Splitting it means two unlocked sessions. | **Accepted:** a P7 exception, as with Q7, stated under "Decisions you're locking in" | S2.7 |
+| Q10 | S2.7 changes three locked feature files with the code that makes them pass, and may exceed 400 lines. Splitting it means two unlocked sessions. | **Accepted:** a P7 exception, as with Q7, stated under "Decisions you're locking in". Moot since P7's removal (ADR-0102) | S2.7 |
 | Q11 | Two pieces of punctuation are written by code, not by `site.yml`: the `", "` between role and org (`src/lib/page/meta.ts`) and the ellipsis on shortened titles (`src/lib/page/title.ts`). G-COPY scans words, so it doesn't require moving them (E9). | **Open.** Suggested: keep them in code; the alternative is `site.yml` templates such as `"{role}, {org}"`. Asked in S2.2's PR | S2.2 |
 | Q12 | G-A11Y dominates the rehearsal and grows with the site: about 0.4 s per page, so about 6 to 7 minutes at 200 posts, past the 5-minute budget (E5). Not needed at launch. | **Open.** Options: (a) in the `publish` profile, run G-A11Y on the changed pages plus every listing page, home and 404, since engineering CI already covers the templates; (b) keep every page and raise the budget. Decided in S5.4's PR | S5.4 |
 
@@ -731,8 +731,8 @@ is resolved by S2.0b (ADR-0101). Resolved entries follow.
 Each gets its ADR in the slice named.
 
 - **Three M2 `gate-change` PRs, not one** (S2.1, S2.2, S2.8). §8 names one gate-change for the
-  editorial boundary. G-COPY alone is near the 400-line target, and the single-root changes can
-  only follow S2.7 (design rule 2). ADR in S2.1.
+  editorial boundary. The single-root changes can only follow S2.7 (design rule 2), and G-COPY
+  needs the owner's approval of its allowlist, so it gets a review of its own. ADR in S2.1.
 - **G-MUT's `snapshot` area lands in S2.1,** with the boundary, not with the protocol core
   (§6.1), because the projection (S2.5) is the first code in `src/lib/snapshot/`. ADR in S2.1.
 - **G-MOCK, G-REDACT and G-FIT change right after S2.7, not before it.** Before S2.7 the changed
