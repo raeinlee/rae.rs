@@ -209,8 +209,9 @@ const SPEC: Record<string, SpecLimit> = {
   'coverage.repo.lines': { value: 90, direction: 'min' },
   'coverage.repo.branches': { value: 90, direction: 'min' },
   'coverage.repo.functions': { value: 90, direction: 'min' },
-  // §6.1 G-MUT; "other" is src/lib/ outside the five areas (docs/plan.md Assumptions)
+  // §6.1 G-MUT; "other" is src/lib/ outside the six areas (docs/plan.md Assumptions)
   'mutation.crypto': { value: 90, direction: 'min' },
+  'mutation.snapshot': { value: 90, direction: 'min' },
   'mutation.chain': { value: 90, direction: 'min' },
   'mutation.ec': { value: 90, direction: 'min' },
   'mutation.ascii': { value: 80, direction: 'min' },

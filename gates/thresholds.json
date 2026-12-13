@@ -67,6 +67,12 @@
       "unit": "mutation score in src/lib/crypto/",
       "source": "§6.1 G-MUT"
     },
+    "mutation.snapshot": {
+      "value": 90,
+      "direction": "min",
+      "unit": "mutation score in src/lib/snapshot/",
+      "source": "§6.1 G-MUT; lands with the editorial boundary (ADR-0103)"
+    },
     "mutation.chain": {
       "value": 90,
       "direction": "min",
@@ -94,7 +100,7 @@
     "mutation.other": {
       "value": 80,
       "direction": "min",
-      "unit": "mutation score in src/lib/ outside crypto, chain, ec, ascii and bloom",
+      "unit": "mutation score in src/lib/ outside crypto, snapshot, chain, ec, ascii and bloom",
       "source": "§6.1 G-MUT (the lower score); docs/plan.md Assumptions"
     },
     "visual.pixelDiff": {

@@ -53,6 +53,8 @@ const times = <T>(n: number, x: T): T[] => Array.from({ length: n }, () => x);
 describe('areaOf', () => {
   it.each([
     ['src/lib/crypto/hash.ts', 'crypto'],
+    ['src/lib/snapshot/merkle.ts', 'snapshot'],
+    ['src/lib/snapshots/x.ts', 'other'],
     ['src/lib/chain/pow.ts', 'chain'],
     ['src/lib/ec/curve.ts', 'ec'],
     ['src/lib/ascii/scenes/torus.ts', 'ascii'],
@@ -164,11 +166,12 @@ describe('scoreProblems', () => {
     ).toEqual([]);
   });
 
-  it('fails crypto, chain and ec below 90, and ascii, bloom and other below 80', () => {
+  it('fails crypto, snapshot, chain and ec below 90, and ascii, bloom and other below 80', () => {
     expect(
       scoreProblems(
         [
           score('crypto', 89.99),
+          score('snapshot', 89.5),
           score('chain', 50),
           score('ec', 89),
           score('ascii', 79.9),
@@ -179,11 +182,12 @@ describe('scoreProblems', () => {
       ),
     ).toEqual([
       'src/lib/crypto/: mutation score 89.99 is below 90 (mutation.crypto).',
+      'src/lib/snapshot/: mutation score 89.5 is below 90 (mutation.snapshot).',
       'src/lib/chain/: mutation score 50 is below 90 (mutation.chain).',
       'src/lib/ec/: mutation score 89 is below 90 (mutation.ec).',
       'src/lib/ascii/: mutation score 79.9 is below 80 (mutation.ascii).',
       'src/lib/bloom/: mutation score 0 is below 80 (mutation.bloom).',
-      'src/lib/ outside the five areas: mutation score 79 is below 80 (mutation.other).',
+      'src/lib/ outside the six areas: mutation score 79 is below 80 (mutation.other).',
     ]);
   });
 
