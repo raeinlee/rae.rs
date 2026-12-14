@@ -1,0 +1,38 @@
+Self-test patch (whitepaper §6.4, ADR-0002, ADR-0110). Must be caught by: G-REDACT.
+A new page lists the org of every work entry of the sample site, in production builds only.
+The sample site's harbour survey is redacted, so its name must not appear in the production
+build of the sample site that G-REDACT makes (R-CNT-08). The repository's preview dist/ stays clean.
+
+diff --git a/src/pages/selftest-sample-redacted.astro b/src/pages/selftest-sample-redacted.astro
+new file mode 100644
+index 0000000..4e0d44c
+--- /dev/null
++++ b/src/pages/selftest-sample-redacted.astro
+@@ -0,0 +1,27 @@
++---
++// biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter, not the template.
++// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
++// Self-test (gates/selftest): a page that names the org of the sample site's redacted work entry,
++// in production builds only. Only G-REDACT's production build of the sample site shows it, so
++// G-REDACT must fail (§6.4, R-CNT-08, ADR-0110).
++import Page from '../components/Page.astro';
++import { loadSite } from '../lib/content/site.ts';
++
++const { home } = loadSite();
++const entries =
++  process.env.SITE_ENV === 'production'
++    ? Object.values(
++        import.meta.glob<{ frontmatter: { org: string } }>(
++          '../../tests/fixtures/sample-site/work/*.md',
++          { eager: true },
++        ),
++      )
++    : [];
++---
++
++<Page title={home.title}>
++  <h1>{home.heading}</h1>
++  <ul>
++    {entries.map((entry) => <li>{entry.frontmatter.org}</li>)}
++  </ul>
++</Page>

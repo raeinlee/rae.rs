@@ -7,6 +7,9 @@
 // of the repository. The repository never holds real content; the owner's real build is checked
 // by the publication gate (whitepaper §4.6; ADR-0077). It fails when:
 // - the production build fails, which is how the site rejects a mock item or missing copy;
+// - the build did not go through preparation (§4.6.1, ADR-0110): its content root,
+//   src/generated/content/, must hold exactly the sample site's files outside drafts/, byte for
+//   byte, so the build read nothing else;
 // - a file in the content folder is marked `mock: true`, checked here too, so the gate doesn't
 //   rely only on the loader it guards;
 // - any file in dist/ contains mock text: a string of copy from src/content/_mock/site.yml, or
@@ -25,6 +28,8 @@ import { cleanCopy, removeCopies } from './repro.ts';
 export const SAMPLE_SITE = 'tests/fixtures/sample-site';
 export const MOCK_DIR = 'src/content/_mock';
 export const FIXTURES_LEDGER = 'ledger/fixtures/chain.json';
+/** The content root a build prepares and reads (§4.6.1, ADR-0109). */
+export const PREPARED_ROOT = 'src/generated/content';
 const MOCK_SITE = 'site.yml';
 const BUILD_TIMEOUT_MS = 5 * 60 * 1000;
 const OUTPUT_LINES = 20;
@@ -138,6 +143,34 @@ export function fixtureHashes(root: string): string[] | null | string {
   }
 }
 
+/**
+ * Why the build at `copy` did not read exactly the content folder through preparation: its
+ * prepared root is missing, holds a file the folder lacks, lacks one, or holds other bytes.
+ */
+export function preparedProblems(root: string, copy: string, content: string): string[] {
+  const prepared = join(copy, PREPARED_ROOT);
+  if (!existsSync(prepared)) {
+    return [
+      `The production build of ${content} did not go through preparation: no ${PREPARED_ROOT}/.`,
+    ];
+  }
+  const source = join(root, content);
+  const wanted = filesUnder(source).filter((f) => !f.startsWith('drafts/'));
+  const got = filesUnder(prepared);
+  return [
+    ...got
+      .filter((f) => !wanted.includes(f))
+      .map((f) => `${PREPARED_ROOT}/${f} is not in ${content}.`),
+    ...wanted
+      .filter((f) => !got.includes(f))
+      .map((f) => `${content}/${f} did not reach the build.`),
+    ...got
+      .filter((f) => wanted.includes(f))
+      .filter((f) => !readFileSync(join(prepared, f)).equals(readFileSync(join(source, f))))
+      .map((f) => `${PREPARED_ROOT}/${f} differs from ${content}/${f}.`),
+  ];
+}
+
 // ---------------------------------------------------------------------------------------------
 // The gate.
 
@@ -179,6 +212,7 @@ function checkBuild(root: string, content: string, search: Search, tally: Tally)
     tally.builds += 1;
     const failed = productionBuild(copy, content);
     if (failed !== null) return [...problems, failed];
+    problems.push(...preparedProblems(root, copy, content));
     const dist = join(copy, 'dist');
     for (const file of filesUnder(dist)) {
       tally.files += 1;
