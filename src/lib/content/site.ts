@@ -169,13 +169,15 @@ const missingStrings = (data: unknown, paths: string[]) =>
 const pathsOf = (groups: string[]) =>
   REQUIRED.filter((path) => groups.includes(path.split('.')[0] as string));
 
-function mockFlag(file: SiteFile): boolean {
+/** A site file's `mock` flag: false when absent; anything but true or false is an error. */
+export function mockFlag(file: SiteFile): boolean {
   const flag = valueAt(file.data, 'mock') ?? false;
   if (typeof flag !== 'boolean') throw new Error(`${file.name}: "mock" must be true or false`);
   return flag;
 }
 
-function requireStrings(file: SiteFile, paths: string[]): void {
+/** Fails, naming the file and every path, when the file lacks any of the given strings. */
+export function requireStrings(file: SiteFile, paths: string[]): void {
   const missing = missingStrings(file.data, paths);
   if (missing.length > 0) {
     throw new Error(`${file.name} is missing these strings: ${missing.join(', ')}`);
