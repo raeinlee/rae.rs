@@ -119,7 +119,7 @@ ADR-0003).
 | S2.4a Linked images and videos | `m2/s2.4a-linked-images` | G-UNIT, G-BDD, G-VIS, G-HEADERS | todo |
 | S2.5 Projection v1 | `m2/s2.5-projection` | G-UNIT, G-KAT, G-MUT | done (PR #97, ADR-0107) |
 | S2.6 Publishable tree and preparation | `m2/s2.6-prepare` | G-UNIT, G-COV | done (PR #98, ADR-0108) |
-| S2.7 Single root, drafts as a location (unlock) | `m2/s2.7-single-root` | G-BDD, G-MOCK, G-VIS | todo |
+| S2.7 Single root, drafts as a location (unlock) | `m2/s2.7-single-root` | G-BDD, G-MOCK, G-VIS | done (PR #99, ADR-0109) |
 | S2.8 G-MOCK, G-REDACT and G-FIT on the single root (`gate-change`) | `gate-change/single-root-gates` | G-MOCK, G-REDACT, G-FIT, G-VIS, G-SELF | todo |
 | S2.9 Private preview | `m2/s2.9-private-preview` | G-BDD, G-UNIT | todo |
 | S2.10 Per-mode headers, telemetry off | `m2/s2.10-mode-headers` | G-BDD, G-HEADERS | todo |
