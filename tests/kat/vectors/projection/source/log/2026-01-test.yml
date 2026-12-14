@@ -1,0 +1,5 @@
+# TEST source for the protocol v1 worked examples (whitepaper §4.4.11). Not the owner's.
+mock: true
+date: 2026-01-15
+kind: release
+title: TEST release for the worked example
