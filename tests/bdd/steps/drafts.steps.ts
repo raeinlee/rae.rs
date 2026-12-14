@@ -1,9 +1,9 @@
-// Steps for features/content/drafts.feature (R-CNT-04). The drafts and their titles, summaries
-// and addresses come from the post files the build reads (posts.steps.ts), copy from site.yml
-// (§2.3). The site's own filter is never called: drafts are looked for where a visitor, a feed
-// reader or a crawler would find them. "No posts yet" reuses the empty-states steps.
+// Steps for features/content/drafts.feature (R-CNT-04, R-PUB-05). The served site's drafts are
+// the mock tree's drafts/ (posts.steps.ts); their titles, summaries and addresses come from those
+// files, copy from site.yml (§2.3). Drafts are looked for where a visitor, a feed reader or a
+// crawler would find them. "No posts yet" reuses the empty-states steps.
 
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { pageRoutes } from '../../../gates/scripts/routes.ts';
@@ -11,7 +11,14 @@ import { loadSite } from '../../../src/lib/content/site.ts';
 import { Given, Then, When } from './fixtures.ts';
 import { draftPosts } from './posts.steps.ts';
 import { builtFiles, encodedForms, filesWithNames, plainForms } from './redaction.steps.ts';
-import { copyDir, frontmatter, useSampleSite, writeEntry } from './site-build.ts';
+import {
+  copyDir,
+  frontmatter,
+  lockFolder,
+  SCENARIO_CONTENT,
+  useSampleSite,
+  writeEntry,
+} from './site-build.ts';
 
 const address = (id: string) => `/posts/${encodeURIComponent(id)}/`;
 
@@ -82,6 +89,7 @@ Then('neither the home page nor the posts list links a draft', async ({ visitor 
 
 /** Fictional posts for scenario builds only, not mock-marked so production builds them. */
 const ONLY_DRAFT = 'scenario-only-draft';
+const SCENARIO_DRAFTS = `${SCENARIO_CONTENT}/drafts`;
 const UNDECLARED = 'scenario-undeclared-draft-field';
 const postFields = (title: string, date: string) => [
   `title: "${title}"`,
@@ -89,17 +97,25 @@ const postFields = (title: string, date: string) => [
   `date: ${date}`,
 ];
 
-Given('a copy of the sample site whose only post is a draft', () => {
+Given('a copy of the sample site whose only post is in drafts\\/', () => {
   const dir = useSampleSite();
   rmSync(join(dir, 'posts'), { recursive: true, force: true });
+  // Its draft key would stop any build that read it: one more sign that none does.
   writeEntry(
-    'posts',
+    'drafts/posts',
     `${ONLY_DRAFT}.md`,
     frontmatter([
       ...postFields('Scenario draft that stays unpublished', '2026-05-01'),
       'draft: true',
     ]),
   );
+});
+
+Given('the drafts\\/ folder can be neither listed nor read', () => {
+  const drafts = join(copyDir(), SCENARIO_DRAFTS);
+  lockFolder(drafts);
+  // Without this, a run with every permission (as root) would prove nothing.
+  expect(() => readdirSync(drafts)).toThrow();
 });
 
 Then('no page of that build links the posts list or the draft', () => {
@@ -132,4 +148,22 @@ Then('that post has its own page, and the posts list, the home page and the feed
     expect(readFileSync(join(dist, file), 'utf8'), file).toContain(`href="${link}"`);
   }
   expect(readFileSync(join(dist, 'rss.xml'), 'utf8')).toContain(`${link}</link>`);
+});
+
+Given('a copy of the sample site with a published post that has a draft key', () => {
+  useSampleSite();
+  writeEntry(
+    'posts',
+    'scenario-draft-key.md',
+    frontmatter([...postFields('Scenario post with a draft key', '2026-05-01'), 'draft: false']),
+  );
+});
+
+Given('a copy of the sample site with a file at a path the publishable tree does not allow', () => {
+  useSampleSite();
+  writeEntry(
+    'notes',
+    'scenario-notes.txt',
+    'Fictional notes a scenario left in the content folder.\n',
+  );
 });

@@ -3,11 +3,11 @@
 // fixture made in a temporary folder; none of it is the owner's.
 
 import fs, { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PREVIEW_FILE, PreparationError, prepare } from '../../../src/lib/content/prepare.ts';
+import { probe } from './fs-probe.ts';
 
 const SITE = 'mock: true\nname: TEST site\n';
 const POST = (extra = '') => `---\ntitle: TEST post\n${extra}---\nBody.\n`;
@@ -208,49 +208,6 @@ describe('production: the publishable tree only (R-PUB-05)', () => {
     fails(() => prepare({ mode: 'production', ...s }), /.+\/new\/root already exists/);
   });
 });
-
-/** A filesystem call: its function's name and the path it was given. */
-interface Access {
-  call: string;
-  path: string;
-}
-
-const PROBED = [
-  'accessSync',
-  'existsSync',
-  'lstatSync',
-  'openSync',
-  'opendirSync',
-  'readFileSync',
-  'readdirSync',
-  'readlinkSync',
-  'realpathSync',
-  'statSync',
-] as const;
-
-/**
- * A file-access probe: records every call `run` makes to node:fs's path functions, through the
- * module object and its named exports alike (syncBuiltinESMExports), then restores them.
- */
-function probe(run: () => unknown): Access[] {
-  const touched: Access[] = [];
-  const target = fs as unknown as Record<string, (...args: unknown[]) => unknown>;
-  const originals = PROBED.map((name) => [name, target[name]] as const);
-  for (const [name, original] of originals) {
-    target[name] = (...args: unknown[]) => {
-      touched.push({ call: name, path: String(args[0]) });
-      return (original as (...a: unknown[]) => unknown)(...args);
-    };
-  }
-  syncBuiltinESMExports();
-  try {
-    run();
-  } finally {
-    for (const [name, original] of originals) target[name] = original as never;
-    syncBuiltinESMExports();
-  }
-  return touched;
-}
 
 describe('the file-access probe: production never opens drafts/ (R-PUB-05)', () => {
   /** drafts/ holds files production would refuse, were it to read or list them. */

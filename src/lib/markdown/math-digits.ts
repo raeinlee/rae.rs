@@ -9,6 +9,7 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { isAbsolute, relative } from 'node:path';
+import { sourceName } from '../content/collections.ts';
 
 interface Point {
   line: number;
@@ -54,10 +55,13 @@ export function linesBefore(path: string, text: string): number {
   return Math.max(0, lineCount(source) - lineCount(text));
 }
 
-/** A file's path relative to the build's folder, or as it is when it lies outside it. */
-export function shownPath(path: string): string {
+/**
+ * A file's path relative to the build's folder, or as it is when it lies outside it. A file of the
+ * build's content root is named by the file it was copied from (ADR-0109).
+ */
+export function shownPath(path: string, env: Record<string, string | undefined> = process.env) {
   const inside = relative(process.cwd(), path);
-  return inside.startsWith('..') || isAbsolute(inside) ? path : inside;
+  return inside.startsWith('..') || isAbsolute(inside) ? path : sourceName(inside, env);
 }
 
 /** The remark plugin: stops the build when inline math is followed directly by a digit. */

@@ -14,7 +14,6 @@ const post = (date: string, body: string[]) =>
   [
     '---',
     '# Scenario post. Fictional, for a build scenario only.',
-    'mock: true',
     'title: "Scenario post"',
     'summary: "A fictional post written by a build scenario."',
     `date: ${date}`,
@@ -76,7 +75,6 @@ Given('a copy of the sample site with a redacted work entry', () => {
     [
       '---',
       '# Scenario work entry. Fictional, for a build scenario only.',
-      'mock: true',
       'title: "Scenario work entry"',
       'role: "Scenario lamplighter"',
       `org: "${ORG}"`,

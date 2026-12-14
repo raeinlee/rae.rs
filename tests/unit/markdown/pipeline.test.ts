@@ -127,6 +127,14 @@ describe('inline math followed directly by a digit (R-CNT-07)', () => {
     expect(shownPath('/elsewhere/posts/a.md')).toBe('/elsewhere/posts/a.md');
   });
 
+  it("names a file of the build's content root by the file it was copied from (ADR-0109)", () => {
+    const prepared = join(process.cwd(), 'src', 'generated', 'content', 'posts', 'a.md');
+    expect(shownPath(prepared, { SITE_ENV: 'production', CONTENT_ROOT: 'store' })).toBe(
+      'store/posts/a.md',
+    );
+    expect(shownPath(prepared, {})).toBe('src/content/_mock/posts/a.md');
+  });
+
   it('accepts escaped dollars, and maths followed by a space, punctuation or nothing', async () => {
     for (const source of [
       'It costs \\$5 and then \\$10.',

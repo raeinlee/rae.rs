@@ -1,4 +1,4 @@
-// Site copy and the mock fallback (§2.3, R-CNT-10, ADR-0033).
+// Site copy (§2.3, R-CNT-10, ADR-0033), read from the build's one content root (ADR-0109).
 
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,7 +10,6 @@ import {
   GROUPS,
   LINK_LISTS,
   loadSite,
-  MOCK_SITE_FILE,
   parseYaml,
   REQUIRED,
   SITE_FILE,
@@ -72,14 +71,7 @@ const copy = (tag: string) => ({
 });
 
 const REAL = 'root/site.yml';
-const MOCK = 'root/_mock/site.yml';
 const real = (data: unknown): SiteFile => ({ name: REAL, data });
-const mockFile =
-  (data: unknown = { mock: true, ...copy('mock') }) =>
-  () => ({ name: MOCK, data });
-const neverRead = () => {
-  throw new Error('the mock copy was read');
-};
 
 describe('the strings the pages use', () => {
   it('lists every required string, and groups them by their first part', () => {
@@ -149,9 +141,8 @@ describe('the strings the pages use', () => {
     expect(LINK_LISTS).toEqual(['homeSections.contactLinks']);
   });
 
-  it('names the two files', () => {
+  it('names the file', () => {
     expect(SITE_FILE).toBe('site.yml');
-    expect(MOCK_SITE_FILE).toBe('_mock/site.yml');
   });
 });
 
@@ -162,58 +153,41 @@ describe('parseYaml', () => {
   });
 });
 
-describe('chooseCopy in dev and preview builds', () => {
-  it('uses the mock copy when there is no site.yml, and marks it', () => {
-    expect(chooseCopy(real(undefined), mockFile(), false)).toEqual({
-      copy: copy('mock'),
-      mock: true,
-    });
+describe('chooseCopy', () => {
+  it('uses a complete site.yml, in any build', () => {
+    expect(chooseCopy(real(copy('real')), true)).toEqual(copy('real'));
+    expect(chooseCopy(real({ mock: true, ...copy('mock') }), false)).toEqual(copy('mock'));
   });
 
-  it('uses a complete site.yml without reading the mock copy', () => {
-    expect(chooseCopy(real(copy('real')), neverRead, false)).toEqual({
-      copy: copy('real'),
-      mock: false,
-    });
+  it('fails without site.yml, naming it; nothing falls back to another file', () => {
+    for (const production of [true, false]) {
+      expect(() => chooseCopy(real(undefined), production)).toThrow(
+        new Error(`${REAL} is missing, and every build needs the site's copy`),
+      );
+    }
   });
 
-  it('falls back to the mock copy one group at a time', () => {
-    const partial = { ...copy('real'), home: { title: 'real home title', heading: '  ' } };
-    delete (partial as Partial<typeof partial>).lang;
-    const { copy: chosen, mock } = chooseCopy(real(partial), mockFile(), false);
-    expect(mock).toBe(true);
-    expect(chosen).toEqual({ ...copy('real'), lang: 'mock-lang', home: copy('mock').home });
+  it('fails on a missing string, naming each', () => {
+    const partial = { ...copy('real'), home: { title: 'x' }, footer: { mockMarker: ' ' } };
+    for (const production of [true, false]) {
+      expect(() => chooseCopy(real(partial), production)).toThrow(
+        new Error(`${REAL} is missing these strings: home.heading, home.intro, footer.mockMarker`),
+      );
+    }
   });
 
-  it('marks a site.yml that says "mock: true"', () => {
-    expect(chooseCopy(real({ mock: true, ...copy('real') }), neverRead, false)).toEqual({
-      copy: copy('real'),
-      mock: true,
-    });
-    expect(chooseCopy(real({ mock: false, ...copy('real') }), neverRead, false).mock).toBe(false);
-  });
-
-  it('names the mock strings a fallback needs but cannot find', () => {
-    const partial = { ...copy('real'), footer: {} };
-    const thin = { ...copy('mock'), footer: {}, home: {} };
-    expect(() => chooseCopy(real(partial), mockFile(thin), false)).toThrow(
-      new Error(`${MOCK} is missing these strings: footer.mockMarker`),
-    );
-    expect(() =>
-      chooseCopy(real(undefined), () => ({ name: MOCK, data: undefined }), false),
-    ).toThrow(`${MOCK} is missing these strings: ${REQUIRED.join(', ')}`);
-  });
-
-  it('treats an empty site.yml, which YAML reads as null, as having no strings', () => {
-    expect(chooseCopy(real(null), mockFile(), false)).toEqual({ copy: copy('mock'), mock: true });
-    expect(() => chooseCopy(real(null), neverRead, true)).toThrow(
-      `${REAL} is missing these strings: ${REQUIRED.join(', ')}`,
-    );
+  it('fails on a file that is not a mapping, or is empty', () => {
+    for (const data of [['a list'], null]) {
+      expect(() => chooseCopy(real(data), false)).toThrow(
+        `${REAL} is missing these strings: ${REQUIRED.join(', ')}`,
+      );
+    }
   });
 
   it('treats a string written as another type as missing', () => {
-    const chosen = chooseCopy(real({ ...copy('real'), lang: 12 }), mockFile(), false);
-    expect(chosen.copy.lang).toBe('mock-lang');
+    expect(() => chooseCopy(real({ ...copy('real'), lang: 12 }), false)).toThrow(
+      new Error(`${REAL} is missing these strings: lang`),
+    );
   });
 
   it('treats a list of links as missing unless every link has a label and an address', () => {
@@ -225,9 +199,7 @@ describe('chooseCopy in dev and preview builds', () => {
       { label: 'a', url: 'https://a.example/' },
       { label: 'b', url: 'mailto:b@b.example' },
     ];
-    expect(chooseCopy(real(withLinks(two)), neverRead, true).copy.homeSections.contactLinks).toBe(
-      two,
-    );
+    expect(chooseCopy(real(withLinks(two)), true).homeSections.contactLinks).toBe(two);
     for (const broken of [
       [],
       'https://a.example/',
@@ -236,131 +208,67 @@ describe('chooseCopy in dev and preview builds', () => {
       [{ label: ' ', url: 'https://a.example/' }],
       [null],
     ]) {
-      expect(() => chooseCopy(real(withLinks(broken)), neverRead, true)).toThrow(
+      expect(() => chooseCopy(real(withLinks(broken)), false)).toThrow(
         new Error(`${REAL} is missing these strings: homeSections.contactLinks`),
       );
-      const chosen = chooseCopy(real(withLinks(broken)), mockFile(), false).copy;
-      expect(chosen.homeSections).toEqual(copy('mock').homeSections);
     }
   });
 
   it('rejects "mock" written as anything but true or false', () => {
-    expect(() => chooseCopy(real({ mock: 'yes', ...copy('real') }), neverRead, false)).toThrow(
+    expect(() => chooseCopy(real({ mock: 'yes', ...copy('real') }), false)).toThrow(
       new Error(`${REAL}: "mock" must be true or false`),
     );
   });
-});
 
-describe('chooseCopy in production builds', () => {
-  it('uses site.yml without reading the mock copy', () => {
-    expect(chooseCopy(real(copy('real')), neverRead, true)).toEqual({
-      copy: copy('real'),
-      mock: false,
-    });
-  });
-
-  it('fails without site.yml, naming it', () => {
-    expect(() => chooseCopy(real(undefined), neverRead, true)).toThrow(
-      new Error(
-        `${REAL} is missing, and a production build (SITE_ENV=production) needs the owner's site copy`,
-      ),
-    );
-  });
-
-  it('fails on a missing string instead of falling back, naming each', () => {
-    const partial = { ...copy('real'), home: { title: 'x' }, footer: { mockMarker: ' ' } };
-    expect(() => chooseCopy(real(partial), neverRead, true)).toThrow(
-      new Error(`${REAL} is missing these strings: home.heading, home.intro, footer.mockMarker`),
-    );
-  });
-
-  it('fails on a file that is not a mapping', () => {
-    expect(() => chooseCopy(real(['a list']), neverRead, true)).toThrow(
-      `${REAL} is missing these strings: ${REQUIRED.join(', ')}`,
-    );
-  });
-
-  it('fails on a site.yml marked "mock: true"', () => {
-    expect(() => chooseCopy(real({ mock: true, ...copy('real') }), neverRead, true)).toThrow(
+  it('in production, fails on a site.yml marked "mock: true"', () => {
+    expect(() => chooseCopy(real({ mock: true, ...copy('real') }), true)).toThrow(
       new Error(
         `${REAL} is marked "mock: true", and a production build (SITE_ENV=production) must not contain mock content`,
       ),
     );
+    expect(chooseCopy(real({ mock: false, ...copy('real') }), true)).toEqual(copy('real'));
   });
 });
 
 describe('loadSite', () => {
   const yaml = (data: object) => JSON.stringify(data);
 
-  /** A project folder with a content folder, `content`, holding the given files. */
-  function project(files: Record<string, string>): string {
+  /** A project folder whose prepared content root holds the given site.yml, if any. */
+  function project(text?: string): string {
     const cwd = mkdtempSync(join(tmpdir(), 'site-'));
-    for (const [path, text] of Object.entries(files)) {
-      const file = join(cwd, 'content', path);
-      mkdirSync(join(file, '..'), { recursive: true });
-      writeFileSync(file, text);
-    }
+    const root = join(cwd, 'src', 'generated', 'content');
+    mkdirSync(root, { recursive: true });
+    if (text !== undefined) writeFileSync(join(root, 'site.yml'), text);
     return cwd;
   }
+  const production = { CONTENT_ROOT: 'store/', SITE_ENV: 'production' };
 
-  const allEntries = {
-    'posts/a.md': '',
-    'work/a.md': '',
-    'log/a.yml': '',
-  };
-
-  it('lists the site.yml files a build may read, for the redaction check (R-CNT-08)', () => {
-    const cwd = project({ 'site.yml': 'a: 1\n', '_mock/site.yml': 'b: 2\n' });
-    const env = { CONTENT_ROOT: 'content' };
-    expect(siteDocuments(env, cwd)).toEqual([
-      { filePath: 'content/site.yml', data: { a: 1 } },
-      { filePath: 'content/_mock/site.yml', data: { b: 2 } },
-    ]);
-    expect(siteDocuments({ ...env, SITE_ENV: 'production' }, cwd)).toEqual([
-      { filePath: 'content/site.yml', data: { a: 1 } },
-    ]);
-    expect(siteDocuments(env, project({ 'site.yml': 'just text\n' }))).toEqual([]);
-    expect(siteDocuments(env, project({ 'site.yml': '' }))).toEqual([]);
+  it("reads the copy from the build's prepared root, and marks every preview build", () => {
+    const cwd = project(yaml({ mock: true, ...copy('mock') }));
+    expect(loadSite({}, cwd)).toEqual({ ...copy('mock'), mock: true });
+    expect(loadSite({ CONTENT_ROOT: 'store' }, cwd).mock).toBe(true);
   });
 
-  it('reads the content folder CONTENT_ROOT names', () => {
-    const cwd = project({ 'site.yml': yaml(copy('real')), ...allEntries });
-    expect(loadSite({ CONTENT_ROOT: 'content' }, cwd)).toEqual({ ...copy('real'), mock: false });
+  it('never marks a production build', () => {
+    const cwd = project(yaml(copy('real')));
+    expect(loadSite(production, cwd)).toEqual({ ...copy('real'), mock: false });
   });
 
-  it('marks the site when a collection falls back to mock entries', () => {
-    const { 'log/a.yml': _, ...noLog } = allEntries;
-    const cwd = project({ 'site.yml': yaml(copy('real')), ...noLog });
-    expect(loadSite({ CONTENT_ROOT: 'content' }, cwd).mock).toBe(true);
-  });
-
-  it('falls back to the mock copy in the content folder', () => {
-    const cwd = project({ '_mock/site.yml': yaml(copy('mock')), ...allEntries });
-    expect(loadSite({ CONTENT_ROOT: 'content' }, cwd)).toEqual({ ...copy('mock'), mock: true });
-  });
-
-  it('in production, names the missing site.yml by its place in the content folder', () => {
-    const cwd = project({ '_mock/site.yml': yaml(copy('mock')), ...allEntries });
-    expect(() => loadSite({ CONTENT_ROOT: 'content/', SITE_ENV: 'production' }, cwd)).toThrow(
-      /^content\/site\.yml is missing, and a production build/,
+  it('names a missing or broken site.yml by the file it was copied from', () => {
+    expect(() => loadSite(production, project())).toThrow(
+      /^store\/site\.yml is missing, and every build needs/,
+    );
+    expect(() => loadSite({}, project('a: [unclosed'))).toThrow(
+      'src/content/_mock/site.yml is not valid YAML',
     );
   });
 
-  it('in production, never marks the site, since nothing falls back', () => {
-    const cwd = project({ 'site.yml': yaml(copy('real')) });
-    expect(loadSite({ CONTENT_ROOT: 'content', SITE_ENV: 'production' }, cwd).mock).toBe(false);
-  });
-
-  it('names a site.yml that is not YAML', () => {
-    const cwd = project({ 'site.yml': 'a: [unclosed' });
-    expect(() => loadSite({ CONTENT_ROOT: 'content' }, cwd)).toThrow(
-      'content/site.yml is not valid YAML',
-    );
-  });
-
-  it('reads the repository’s own mock copy by default', () => {
-    const site = loadSite();
-    expect(site.mock).toBe(true);
-    expect(site.footer.mockMarker).not.toBe('');
+  it('lists the site.yml the build read, for the redaction check (R-CNT-08)', () => {
+    expect(siteDocuments(production, project('a: 1\n'))).toEqual([
+      { filePath: 'store/site.yml', data: { a: 1 } },
+    ]);
+    expect(siteDocuments({}, project('just text\n'))).toEqual([]);
+    expect(siteDocuments({}, project(''))).toEqual([]);
+    expect(siteDocuments({}, project())).toEqual([]);
   });
 });

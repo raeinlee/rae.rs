@@ -325,7 +325,6 @@ const LEAKY_ORG = 'Moonwick Ferry Syndicate';
 const UNSTATED_ID = 'unstated-visibility';
 
 const entryFields = (org: string) => [
-  'mock: true',
   `org: "${org}"`,
   'orgDescriptor: "Fictional maker of scenario signals"',
   'period:',
@@ -387,7 +386,6 @@ Given(
   () => {
     useSampleSite();
     const yaml = [
-      'mock: true',
       `org: "${LEAKY_ORG}"`,
       'orgVisibility: redacted',
       `title: "${LEAKY_ORG.toUpperCase()}: a scenario title"`,

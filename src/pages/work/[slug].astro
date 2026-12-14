@@ -9,16 +9,22 @@
 import { getCollection, render } from 'astro:content';
 import Page from '../../components/Page.astro';
 import Period from '../../components/Period.astro';
-import { checkNamesElsewhere, checkRedaction } from '../../lib/content/redaction.ts';
+import {
+  checkNamesElsewhere,
+  checkRedaction,
+  withSourceNames,
+} from '../../lib/content/redaction.ts';
 import { loadSite, siteDocuments } from '../../lib/content/site.ts';
 import { shownOrg } from '../../lib/content/work.ts';
 import { workDescription } from '../../lib/page/meta.ts';
 
 export async function getStaticPaths() {
   const entries = await getCollection('work');
-  checkRedaction(entries);
-  const posts = (await getCollection('posts')).filter((post) => !post.data.draft);
-  checkNamesElsewhere(entries, [...posts, ...(await getCollection('log')), ...siteDocuments()]);
+  // The checks name each file as the owner knows it: in the folder it was copied from (ADR-0109).
+  const work = withSourceNames(entries, process.env);
+  checkRedaction(work);
+  const others = [...(await getCollection('posts')), ...(await getCollection('log'))];
+  checkNamesElsewhere(work, [...withSourceNames(others, process.env), ...siteDocuments()]);
   return entries.map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
 }
 

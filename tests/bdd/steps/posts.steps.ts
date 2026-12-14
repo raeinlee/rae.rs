@@ -1,16 +1,14 @@
 // Steps for features/site/posts.feature (R-CNT-02, R-CNT-07). The expected posts, titles, dates
-// and tags come from the post files the build reads (the owner's folder, or the mock one when it
-// is empty), and labels from site.yml (§2.3), never from the steps.
+// and tags come from the post files the build read (its prepared content root, §4.6.1), and labels
+// from site.yml (§2.3), never from the steps. The drafts are the mock tree's drafts/, which a
+// preview build never reads.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect } from '@playwright/test';
 import { parse } from 'yaml';
-import {
-  collectionSource,
-  contentRootName,
-  entryId,
-} from '../../../src/lib/content/collections.ts';
+import { entryId, MOCK_TREE, preparedRoot } from '../../../src/lib/content/collections.ts';
 import { isoDay } from '../../../src/lib/content/dates.ts';
 import { loadSite } from '../../../src/lib/content/site.ts';
 import { Given, Then, When } from './fixtures.ts';
@@ -32,7 +30,6 @@ function readPost(file: string) {
     lang?: string;
     date: string;
     tags?: string[];
-    draft?: boolean;
   };
   const plain = body.split(/\n\s*\n/).map(squash);
   return {
@@ -42,25 +39,22 @@ function readPost(file: string) {
     lang: data.lang ?? 'en',
     day: isoDay(new Date(data.date)),
     tags: data.tags ?? [],
-    draft: data.draft === true,
     plain: plain.find((p) => p !== '' && !SYNTAX.test(p)),
   };
 }
 
-/** Every post the served site was built from, drafts included. */
-function servedPosts() {
-  const source = collectionSource('posts', process.env, process.cwd());
-  const dir = join(contentRootName(process.env), source === 'mock' ? '_mock/posts' : 'posts');
-  return readdirSync(dir, { recursive: true, encoding: 'utf8' })
-    .filter((name) => /\.mdx?$/.test(name))
+/** Every post in a folder. */
+const postsIn = (dir: string) =>
+  readdirSync(dir, { encoding: 'utf8' })
+    .filter((name) => name.endsWith('.md'))
     .map((name) => readPost(join(dir, name)));
-}
 
-/** Every published post the served site was built from. */
-export const publishedPosts = () => servedPosts().filter((post) => !post.draft);
+/** Every post the served site was built from: all of them are published. */
+export const publishedPosts = () =>
+  postsIn(fileURLToPath(new URL('posts/', preparedRoot(process.cwd()))));
 
-/** Every draft post the served site was built from. */
-export const draftPosts = () => servedPosts().filter((post) => post.draft);
+/** Every draft post beside the tree the served site was built from: the mock tree's drafts/. */
+export const draftPosts = () => postsIn(join(MOCK_TREE, 'drafts', 'posts'));
 
 let listed: { href: string; title: string; datetime: string; date: string }[] = [];
 
@@ -141,7 +135,7 @@ Then("each page shows the post's body", () => {
   }
 });
 
-// --- Maths and code (R-CNT-07): test data in a copy of the sample site, built for preview ---
+// --- Maths and code (R-CNT-07): test data in a copy of the sample site, built for production ---
 
 const SCENARIO_POST = 'scenario-maths-and-code';
 const SCENARIO_TEXT = `---

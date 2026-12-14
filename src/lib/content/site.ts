@@ -1,23 +1,16 @@
-// Site copy (§2.3, OD-5): every string a visitor reads comes from site.yml in the content folder.
-// Dev and preview builds fill any group of strings the owner's file lacks from the mock twin,
-// _mock/site.yml, and mark the site as mock; production builds read only the owner's file and
-// stop, naming the cause, when it is missing, incomplete or marked mock (R-CNT-10, ADR-0033).
-// Pages and tests read strings through this loader, never by hard-coding them.
+// Site copy (§2.3, OD-5): every string a visitor reads comes from site.yml in the build's one
+// content root, which the content step fills for the build's mode (ADR-0109): the owner's file in
+// production, the mock twin in preview, whose pages are all marked mock (R-CNT-10). A build stops,
+// naming the file it was copied from, when site.yml is missing or incomplete, or, in production,
+// marked mock (ADR-0033). Pages and tests read strings through this loader, never by hard-coding
+// them.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { parse } from 'yaml';
-import {
-  COLLECTIONS,
-  collectionSource,
-  contentRoot,
-  contentRootName,
-  isProduction,
-  LOG_KINDS,
-} from './collections.ts';
+import { isProduction, LOG_KINDS, preparedRoot, sourceRootName } from './collections.ts';
 import type { LogKind } from './log.ts';
 
 export const SITE_FILE = 'site.yml';
-export const MOCK_SITE_FILE = '_mock/site.yml';
 
 export interface Copy {
   lang: string;
@@ -81,7 +74,7 @@ export interface Copy {
 }
 
 export interface Site extends Copy {
-  /** True when any copy or content in the build is mock, which the footer marks (R-CNT-10). */
+  /** True for every preview build, whose copy and content are mock, which the footer marks (R-CNT-10). */
   mock: boolean;
 }
 
@@ -134,7 +127,7 @@ export const REQUIRED = [
 /** The paths in REQUIRED that hold a list of links, each with a label and an address. */
 export const LINK_LISTS = ['homeSections.contactLinks'];
 
-/** The groups of strings, by the first part of their path. A group falls back as a whole. */
+/** The groups of strings, by the first part of their path. */
 export const GROUPS = [...new Set(REQUIRED.map((path) => path.split('.')[0] as string))];
 
 /** A site.yml file: its name as the build reports it, and its contents (undefined if absent). */
@@ -166,9 +159,6 @@ const isLinkList = (value: unknown) =>
 const missingStrings = (data: unknown, paths: string[]) =>
   paths.filter((path) => !(LINK_LISTS.includes(path) ? isLinkList : isText)(valueAt(data, path)));
 
-const pathsOf = (groups: string[]) =>
-  REQUIRED.filter((path) => groups.includes(path.split('.')[0] as string));
-
 /** A site file's `mock` flag: false when absent; anything but true or false is an error. */
 export function mockFlag(file: SiteFile): boolean {
   const flag = valueAt(file.data, 'mock') ?? false;
@@ -195,72 +185,43 @@ export function parseYaml(name: string, text: string): unknown {
   }
 }
 
-/**
- * Chooses the copy a build uses. `readMock` is called only when a dev or preview build needs a
- * group the owner's file lacks.
- */
-export function chooseCopy(
-  real: SiteFile,
-  readMock: () => SiteFile,
-  production: boolean,
-): { copy: Copy; mock: boolean } {
-  if (production) {
-    if (real.data === undefined) {
-      throw new Error(`${real.name} is missing, and ${PRODUCTION} needs the owner's site copy`);
-    }
-    requireStrings(real, REQUIRED);
-    if (mockFlag(real)) {
-      throw new Error(
-        `${real.name} is marked "mock: true", and ${PRODUCTION} must not contain mock content`,
-      );
-    }
-    return { copy: pick(real.data, GROUPS) as unknown as Copy, mock: false };
+/** The error a build stops with when it has no site.yml: nothing falls back to another file. */
+export const missingSite = (name: string) =>
+  new Error(`${name} is missing, and every build needs the site's copy`);
+
+/** The copy in a build's site.yml, when it holds every string (and, in production, isn't mock). */
+export function chooseCopy(file: SiteFile, production: boolean): Copy {
+  if (file.data === undefined) throw missingSite(file.name);
+  requireStrings(file, REQUIRED);
+  if (mockFlag(file) && production) {
+    throw new Error(
+      `${file.name} is marked "mock: true", and ${PRODUCTION} must not contain mock content`,
+    );
   }
-  const realIsMock = mockFlag(real);
-  const fallback = GROUPS.filter((group) => missingStrings(real.data, pathsOf([group])).length > 0);
-  let copy = pick(real.data, GROUPS);
-  if (fallback.length > 0) {
-    const mock = readMock();
-    requireStrings(mock, pathsOf(fallback));
-    copy = { ...copy, ...pick(mock.data, fallback) };
-  }
-  return { copy: copy as unknown as Copy, mock: realIsMock || fallback.length > 0 };
+  return pick(file.data, GROUPS) as unknown as Copy;
 }
 
-/** Reads a site.yml file in the content folder; its data is undefined when it doesn't exist. */
-function readSiteFile(env: Record<string, string | undefined>, cwd: string, file: string) {
-  const name = `${contentRootName(env)}/${file}`;
-  const url = new URL(file, contentRoot(env, cwd));
+type Env = Record<string, string | undefined>;
+
+/** The build's site.yml: its data (undefined when absent), named by the file it was copied from. */
+function readSiteFile(env: Env, cwd: string): SiteFile {
+  const name = `${sourceRootName(env)}/${SITE_FILE}`;
+  const url = new URL(SITE_FILE, preparedRoot(cwd));
   const data = existsSync(url) ? parseYaml(name, readFileSync(url, 'utf8')) : undefined;
   return { name, data };
 }
 
-/**
- * The site.yml files a build may read, as documents for the redaction check (R-CNT-08): the
- * owner's, and in a dev or preview build the mock one. Files that don't exist are left out.
- */
+/** The build's site.yml as a document for the redaction check (R-CNT-08), if it holds a mapping. */
 export function siteDocuments(
-  env: Record<string, string | undefined> = process.env,
+  env: Env = process.env,
   cwd: string = process.cwd(),
 ): { filePath: string; data: object }[] {
-  const files = isProduction(env) ? [SITE_FILE] : [SITE_FILE, MOCK_SITE_FILE];
-  return files
-    .map((file) => readSiteFile(env, cwd, file))
-    .filter((file) => file.data instanceof Object)
-    .map((file) => ({ filePath: file.name, data: file.data as object }));
+  const file = readSiteFile(env, cwd);
+  return file.data instanceof Object ? [{ filePath: file.name, data: file.data }] : [];
 }
 
 /** The site copy of the build that `env` describes, run from `cwd`. */
-export function loadSite(
-  env: Record<string, string | undefined> = process.env,
-  cwd: string = process.cwd(),
-): Site {
+export function loadSite(env: Env = process.env, cwd: string = process.cwd()): Site {
   const production = isProduction(env);
-  const { copy, mock } = chooseCopy(
-    readSiteFile(env, cwd, SITE_FILE),
-    () => readSiteFile(env, cwd, MOCK_SITE_FILE),
-    production,
-  );
-  const mockContent = COLLECTIONS.some((c) => collectionSource(c, env, cwd) === 'mock');
-  return { ...copy, mock: mock || mockContent };
+  return { ...chooseCopy(readSiteFile(env, cwd), production), mock: !production };
 }
