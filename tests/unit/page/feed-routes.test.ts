@@ -9,18 +9,8 @@ import { loadSite } from '../../../src/lib/content/site.ts';
 import { SITE_ADDRESS } from '../../../src/lib/page/feeds.ts';
 
 const posts = [
-  {
-    id: 'older',
-    data: { title: 'Older', summary: 'S1', date: new Date('2025-01-01'), draft: false },
-  },
-  {
-    id: 'draft',
-    data: { title: 'Draft', summary: 'S2', date: new Date('2026-06-01'), draft: true },
-  },
-  {
-    id: 'newer',
-    data: { title: 'Newer', summary: 'S3', date: new Date('2026-01-01'), draft: false },
-  },
+  { id: 'older', data: { title: 'Older', summary: 'S1', date: new Date('2025-01-01') } },
+  { id: 'newer', data: { title: 'Newer', summary: 'S3', date: new Date('2026-01-01') } },
 ];
 
 const renderToString = vi.fn(async (content: { id: string }) => `<p>Body of ${content.id}</p>`);
@@ -29,6 +19,15 @@ vi.mock('astro:content', () => ({
   getCollection: async () => posts,
   render: async (post: { id: string }) => ({ Content: { id: post.id } }),
 }));
+// A build reads its copy from the content root it prepared; outside a build, the copy is the mock
+// tree's site.yml, read the same way (ADR-0109).
+vi.mock('../../../src/lib/content/site.ts', async (original) => {
+  const site = await original<typeof import('../../../src/lib/content/site.ts')>();
+  const { readFileSync } = await import('node:fs');
+  const name = 'src/content/_mock/site.yml';
+  const data = site.parseYaml(name, readFileSync(name, 'utf8'));
+  return { ...site, loadSite: () => ({ ...site.chooseCopy({ name, data }, false), mock: true }) };
+});
 vi.mock('astro/container', () => ({
   experimental_AstroContainer: { create: async () => ({ renderToString }) },
 }));
@@ -62,7 +61,6 @@ describe('/rss.xml', () => {
     const links = [...xml.matchAll(/<item>.*?<link>(.*?)<\/link>/gs)].map((m) => m[1]);
     expect(links).toEqual(['https://example.org/posts/newer/', 'https://example.org/posts/older/']);
     expect(xml).toContain('Body of newer');
-    expect(xml).not.toContain('Draft');
   });
 
   it("uses the site's address when Astro gives none", async () => {

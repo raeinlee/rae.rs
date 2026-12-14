@@ -9,7 +9,7 @@ export const LATEST_POSTS = 5;
 export const FEATURED_WORK = 3;
 
 export function homeLists<
-  P extends { id: string; data: { date: Date; draft: boolean } },
+  P extends { id: string; data: { date: Date } },
   W extends { id: string; data: WorkOrderFields },
 >(posts: readonly P[], work: readonly W[]): { latest: P[]; featured: W[] } {
   return {

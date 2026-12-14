@@ -1,10 +1,12 @@
 // Building the site in a scenario (design rule 5 in docs/plan.md). Each build happens in a clean
 // copy of the repository in a temporary folder. A scenario that needs content of its own writes it
 // into a content folder inside the copy and points the build at it with CONTENT_ROOT, so the
-// repository's content is never touched. The collections and mock-content steps share this state.
+// repository's content is never touched. Only a production build reads that folder; a preview
+// build reads the mock tree whatever CONTENT_ROOT says (§4.6.1, ADR-0109). The collections,
+// drafts and mock-content steps share this state.
 
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { expect } from '@playwright/test';
@@ -30,6 +32,8 @@ interface State {
   /** The file a scenario wrote, relative to the copy, which an error should name. */
   writtenFile: string;
   build: Build | undefined;
+  /** Folders a scenario made unreadable, given back their mode before the copy is removed. */
+  locked: string[];
 }
 
 export const state: State = {
@@ -37,9 +41,12 @@ export const state: State = {
   contentRoot: undefined,
   writtenFile: '',
   build: undefined,
+  locked: [],
 };
 
 After(() => {
+  for (const dir of state.locked) chmodSync(dir, 0o755);
+  state.locked = [];
   if (state.copy) removeCopies([state.copy]);
   state.copy = undefined;
   state.contentRoot = undefined;
@@ -58,6 +65,12 @@ export function useSampleSite(): string {
   cpSync(join(copyDir(), SAMPLE_SITE), dir, { recursive: true });
   state.contentRoot = SCENARIO_CONTENT;
   return dir;
+}
+
+/** Takes every permission away from a folder, so nothing can list it or read a file in it. */
+export function lockFolder(dir: string): void {
+  chmodSync(dir, 0o000);
+  state.locked.push(dir);
 }
 
 /** Writes one entry into the scenario's content folder. */

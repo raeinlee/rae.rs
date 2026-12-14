@@ -7,7 +7,7 @@ import { publishedNewestFirst } from '../content/posts.ts';
 export type Section = 'posts' | 'work' | 'about';
 
 export function navSections(
-  posts: readonly { id: string; data: { date: Date; draft: boolean } }[],
+  posts: readonly { id: string; data: { date: Date } }[],
   work: readonly unknown[],
 ): Section[] {
   return [

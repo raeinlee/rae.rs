@@ -14,7 +14,7 @@ export const SITEMAP = 'sitemap-index.xml';
 
 interface FeedPost {
   id: string;
-  data: { title: string; summary: string; date: Date; draft: boolean };
+  data: { title: string; summary: string; date: Date };
 }
 
 export interface FeedItem {

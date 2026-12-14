@@ -5,9 +5,9 @@
 import { describe, expect, it } from 'vitest';
 import { feedItems, robotsTxt, SITE_ADDRESS, SITEMAP } from '../../../src/lib/page/feeds.ts';
 
-const post = (id: string, date: string, draft = false) => ({
+const post = (id: string, date: string) => ({
   id,
-  data: { title: `Title ${id}`, summary: `Summary ${id}`, date: new Date(date), draft },
+  data: { title: `Title ${id}`, summary: `Summary ${id}`, date: new Date(date) },
 });
 
 describe('SITE_ADDRESS', () => {
@@ -20,8 +20,8 @@ describe('SITE_ADDRESS', () => {
 });
 
 describe('feedItems', () => {
-  it('lists published posts only, newest first', async () => {
-    const posts = [post('a', '2025-01-01'), post('d', '2026-02-01', true), post('c', '2026-01-01')];
+  it('lists the published posts newest first', async () => {
+    const posts = [post('a', '2025-01-01'), post('c', '2026-01-01')];
     const items = await feedItems(posts, async (p) => `<p>${p.id}</p>`);
     expect(items.map((item) => item.link)).toEqual(['/posts/c/', '/posts/a/']);
   });
@@ -40,7 +40,7 @@ describe('feedItems', () => {
   });
 
   it('gives no items when no post is published', async () => {
-    expect(await feedItems([post('a', '2025-01-01', true)], async () => '')).toEqual([]);
+    expect(await feedItems([], async () => '')).toEqual([]);
   });
 });
 

@@ -5,12 +5,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
 import { parse } from 'yaml';
-import {
-  collectionSource,
-  contentRoot,
-  EXTENSIONS,
-  logSchema,
-} from '../../../src/lib/content/collections.ts';
+import { EXTENSIONS, logSchema, preparedRoot } from '../../../src/lib/content/collections.ts';
 import { loadSite } from '../../../src/lib/content/site.ts';
 import { Then, When } from './fixtures.ts';
 
@@ -19,10 +14,7 @@ const ABOUT = '/about/';
 
 /** The log entries of the served build, newest first. */
 function expectedLog() {
-  const env = process.env;
-  const cwd = process.cwd();
-  const folder = collectionSource('log', env, cwd) === 'mock' ? '_mock/log/' : 'log/';
-  const dir = new URL(folder, contentRoot(env, cwd));
+  const dir = new URL('log/', preparedRoot(process.cwd()));
   const entries = readdirSync(dir)
     .filter((name) => EXTENSIONS.log.some((ext) => name.endsWith(`.${ext}`)))
     .map((name) => logSchema.parse(parse(readFileSync(new URL(name, dir), 'utf8'))));

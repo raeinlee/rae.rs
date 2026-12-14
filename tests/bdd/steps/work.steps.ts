@@ -15,11 +15,9 @@ type Work = ReturnType<typeof content.workSchema.parse>;
 const { work: labels } = loadSite();
 const address = (id: string) => `/work/${id}/`;
 
-/** The served build's work entries: the owner's, or the mock ones when there are none. */
+/** The served build's work entries, from the content root it was built from (§4.6.1). */
 export function workEntries(): { id: string; data: Work }[] {
-  const [env, cwd] = [process.env, process.cwd()];
-  const folder = content.collectionSource('work', env, cwd) === 'mock' ? '_mock/work/' : 'work/';
-  const dir = fileURLToPath(new URL(folder, content.contentRoot(env, cwd)));
+  const dir = fileURLToPath(new URL('work/', content.preparedRoot(process.cwd())));
   return readdirSync(dir, { recursive: true, encoding: 'utf8' })
     .filter((file) => content.EXTENSIONS.work.some((ext) => file.endsWith(`.${ext}`)))
     .map((file) => {

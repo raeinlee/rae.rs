@@ -4,6 +4,8 @@
 // logs are read in CI. Text is compared the way G-REDACT compares it (ADR-0011 §4), so whatever
 // the build accepts in these fields the gate accepts too; G-REDACT still searches all of dist/.
 
+import { sourceName } from './collections.ts';
+
 /** The named references the owner's text may hold: markup characters and the no-break space. */
 const NAMED: Record<string, string> = {
   amp: '&',
@@ -180,4 +182,17 @@ export function checkNamesElsewhere(
       ].join('\n'),
     );
   }
+}
+
+/**
+ * The documents, each with its file named by the file it was copied from, as the checks name them
+ * (ADR-0109).
+ */
+export function withSourceNames<T extends { filePath?: string | undefined }>(
+  documents: readonly T[],
+  env: Record<string, string | undefined>,
+): T[] {
+  return documents.map((doc) =>
+    doc.filePath === undefined ? doc : { ...doc, filePath: sourceName(doc.filePath, env) },
+  );
 }

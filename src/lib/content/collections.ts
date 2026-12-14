@@ -1,9 +1,10 @@
 // The three content collections and their schemas (R-CNT-01, ADR-0032). src/content.config.ts
 // hands these to Astro, which checks every entry when the site is built and stops the build,
-// naming the file and the field, when one breaks them. Each collection reads either the owner's
-// folder or the mock one, and production builds never read mock entries (R-CNT-10, ADR-0033).
+// naming the file and the field, when one breaks them. Every build reads one content root, which
+// the content step (build.ts) fills for its mode before Astro runs (§4.6.1, ADR-0109): the
+// content folder in production, the mock tree in preview.
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import type { Loader, LoaderContext } from 'astro/loaders';
 import { z } from 'astro/zod';
@@ -19,7 +20,13 @@ export const LOG_KINDS = ['talk', 'release', 'publication', 'award', 'oss', 'mil
 /** The environment variable that moves the content folder; only builds read it (ADR-0032). */
 export const CONTENT_ROOT_VARIABLE = 'CONTENT_ROOT';
 const DEFAULT_CONTENT_ROOT = 'src/content';
-const MOCK_FOLDER = '_mock';
+
+/** The mock tree, the only content a preview build reads (§2.3, §4.6.1). */
+export const MOCK_TREE = 'src/content/_mock';
+/** The build's one content root, which the content step fills and Astro reads (ADR-0109). */
+export const PREPARED_ROOT = 'src/generated/content';
+/** The projection's documents of that root (§4.4.5), written for the steps that follow it. */
+export const DOCUMENTS_ROOT = 'src/generated/documents';
 
 /** The environment variable that makes a build a production build (R-CNT-10, ADR-0019). */
 export const SITE_ENV_VARIABLE = 'SITE_ENV';
@@ -34,11 +41,11 @@ export function isProduction(env: Env): boolean {
   throw new Error(`${SITE_ENV_VARIABLE} must be "production" or "preview", not "${value}"`);
 }
 
-/** The file types each collection reads: Markdown only (ADR-0076), or YAML for the log. */
+/** The file type each collection reads: Markdown only (ADR-0076), or YAML for the log (§2.3). */
 export const EXTENSIONS: Record<Collection, readonly string[]> = {
   posts: ['md'],
   work: ['md'],
-  log: ['yml', 'yaml'],
+  log: ['yml'],
 };
 
 /** Text with something in it besides spaces. */
@@ -67,7 +74,6 @@ export const postSchema = z.strictObject({
   }),
   date: day,
   tags: z.array(text).default([]),
-  draft: z.boolean().default(false),
   lang: text.default('en'),
   mock: z.boolean().optional(),
 });
@@ -96,8 +102,6 @@ export const workSchema = z
         input: ctx.value,
         path: ['orgDescriptor'],
         message: 'is required when orgVisibility is "redacted"',
-        // Later checks still run, so a build names every problem at once.
-        continue: true,
       });
     }
   });
@@ -111,15 +115,9 @@ export const logSchema = z.strictObject({
   mock: z.boolean().optional(),
 });
 
-/** Where a collection's entries come from: the owner's folder or the mock one (§2.3). */
-export type Source = 'real' | 'mock';
-
-/** The glob patterns for a collection's entries in the given folder. */
-export function sources(collection: Collection, source: Source): string[] {
-  const extensions = EXTENSIONS[collection];
-  const pattern = extensions.length === 1 ? extensions[0] : `{${extensions.join(',')}}`;
-  const files = `${collection}/**/*.${pattern}`;
-  return [source === 'mock' ? `${MOCK_FOLDER}/${files}` : files];
+/** The glob patterns for a collection's entries in the content root: one folder, no deeper. */
+export function sources(collection: Collection): string[] {
+  return [`${collection}/*.${EXTENSIONS[collection][0]}`];
 }
 
 /** An entry's id, which later becomes its address: its file name without folders or extension. */
@@ -139,41 +137,23 @@ export function contentRoot(env: Env, cwd: string): URL {
   return new URL(`${contentRootName(env)}/`, pathToFileURL(`${cwd}/`));
 }
 
-/** True when the owner's folder for a collection holds at least one entry file. */
-export function hasRealEntries(root: URL, collection: Collection): boolean {
-  const dir = new URL(`${collection}/`, root);
-  if (!existsSync(dir)) return false;
-  return readdirSync(dir, { recursive: true, withFileTypes: true }).some(
-    (entry) =>
-      entry.isFile() && EXTENSIONS[collection].some((ext) => entry.name.endsWith(`.${ext}`)),
-  );
+/** The build's one content root, under `cwd` (ADR-0109). */
+export function preparedRoot(cwd: string): URL {
+  return new URL(`${PREPARED_ROOT}/`, pathToFileURL(`${cwd}/`));
+}
+
+/** The folder the build's content root was filled from: the content folder, or the mock tree. */
+export function sourceRootName(env: Env): string {
+  return isProduction(env) ? contentRootName(env) : MOCK_TREE;
 }
 
 /**
- * Where a build reads a collection from (R-CNT-10). Production: always the owner's folder, even
- * when it is empty (R-CNT-11). Dev and preview: the owner's folder when it has entries, else the
- * mock one.
+ * A file's name as the owner knows it: a file of the build's content root, given relative to the
+ * build's folder, is named by the file it was copied from. Any other path is left as it is.
  */
-export function collectionSource(collection: Collection, env: Env, cwd: string): Source {
-  if (isProduction(env) || hasRealEntries(contentRoot(env, cwd), collection)) return 'real';
-  return 'mock';
-}
-
-export const MOCK_IN_PRODUCTION =
-  'is true, and a production build (SITE_ENV=production) must not contain mock content';
-
-/** The schema, also rejecting any entry marked `mock: true`: what production builds use. */
-export function forbidMock<T extends z.ZodType<{ mock?: boolean | undefined }>>(schema: T): T {
-  return schema.check((ctx) => {
-    if (ctx.value.mock === true) {
-      ctx.issues.push({
-        code: 'custom',
-        input: ctx.value.mock,
-        path: ['mock'],
-        message: MOCK_IN_PRODUCTION,
-      });
-    }
-  });
+export function sourceName(path: string, env: Env): string {
+  const prefix = `${PREPARED_ROOT}/`;
+  return path.startsWith(prefix) ? `${sourceRootName(env)}/${path.slice(prefix.length)}` : path;
 }
 
 // The first block between two `---` lines: a Markdown file's frontmatter, which comes first. A

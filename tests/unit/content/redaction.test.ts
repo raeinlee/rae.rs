@@ -9,6 +9,7 @@ import {
   leakedFields,
   namingFields,
   redactionKey,
+  withSourceNames,
 } from '../../../src/lib/content/redaction.ts';
 
 const ORG = 'Gullwing Kite Assembly';
@@ -256,5 +257,19 @@ describe('checkNamesElsewhere', () => {
 
   it('ignores an organisation whose name is only separators', () => {
     expect(() => checkNamesElsewhere([entry({ org: ' - ' })], [post()])).not.toThrow();
+  });
+});
+
+describe('withSourceNames (ADR-0109)', () => {
+  it('gives every document that has a file its source name, and leaves the rest alone', () => {
+    const docs = [
+      { id: 'a', filePath: 'src/generated/content/work/a.md', data: {} },
+      { id: 'b', data: {} },
+    ];
+    expect(withSourceNames(docs, {})).toEqual([
+      { id: 'a', filePath: 'src/content/_mock/work/a.md', data: {} },
+      { id: 'b', data: {} },
+    ]);
+    expect(docs[0]?.filePath).toBe('src/generated/content/work/a.md');
   });
 });
