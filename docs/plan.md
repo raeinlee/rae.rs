@@ -117,7 +117,7 @@ ADR-0003).
 | S2.3 Copy-coverage scenarios | none | none | dropped (ADR-0104) |
 | S2.4 Markdown only | `m2/s2.4-markdown-only` | G-UNIT, G-DEPS, G-VIS | done (PR #96) |
 | S2.4a Linked images and videos | `m2/s2.4a-linked-images` | G-UNIT, G-BDD, G-VIS, G-HEADERS | todo |
-| S2.5 Projection v1 | `m2/s2.5-projection` | G-UNIT, G-KAT, G-MUT | todo |
+| S2.5 Projection v1 | `m2/s2.5-projection` | G-UNIT, G-KAT, G-MUT | done (PR #97, ADR-0107) |
 | S2.6 Publishable tree and preparation | `m2/s2.6-prepare` | G-UNIT, G-COV | todo |
 | S2.7 Single root, drafts as a location (unlock) | `m2/s2.7-single-root` | G-BDD, G-MOCK, G-VIS | todo |
 | S2.8 G-MOCK, G-REDACT and G-FIT on the single root (`gate-change`) | `gate-change/single-root-gates` | G-MOCK, G-REDACT, G-FIT, G-VIS, G-SELF | todo |
