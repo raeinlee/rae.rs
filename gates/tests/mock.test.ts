@@ -9,6 +9,7 @@ import {
   mockGate,
   mockMarked,
   mockStrings,
+  PREPARED_ROOT,
   SAMPLE_SITE,
 } from '../scripts/mock.ts';
 import { type Files, gitRepo } from './git-repo.ts';
@@ -16,13 +17,23 @@ import { type Files, gitRepo } from './git-repo.ts';
 const ROOT = join(import.meta.dirname, '..', '..');
 
 /**
- * A build that stands in for `pnpm build`: it copies `<CONTENT_ROOT>/out/` to dist/, and fails
- * when the content folder holds a file named `fail`, or when it isn't a production build.
+ * A build that stands in for `pnpm build`: it prepares its content root as a copy of
+ * `<CONTENT_ROOT>` without drafts/, copies `<CONTENT_ROOT>/out/` to dist/, and fails when the
+ * content folder holds a file named `fail`, or when it isn't a production build. Files named
+ * `skip-prepare`, `add-extra`, `drop-site` and `change-site` make its preparation go wrong.
  */
-const BUILD = `import { cpSync, existsSync, mkdirSync } from 'node:fs';
+const BUILD = `import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 const root = process.env.CONTENT_ROOT;
+const prepared = 'src/generated/content';
 if (process.env.SITE_ENV !== 'production') { console.error('not a production build'); process.exit(2); }
 if (existsSync(root + '/fail')) { console.error('the build broke on ' + root); process.exit(1); }
+if (!existsSync(root + '/skip-prepare')) {
+  cpSync(root, prepared, { recursive: true });
+  rmSync(prepared + '/drafts', { recursive: true, force: true });
+  if (existsSync(root + '/add-extra')) writeFileSync(prepared + '/extra.md', 'mock');
+  if (existsSync(root + '/drop-site')) rmSync(prepared + '/site.yml');
+  if (existsSync(root + '/change-site')) writeFileSync(prepared + '/site.yml', 'mock: true');
+}
 mkdirSync('dist');
 cpSync(root + '/out', 'dist', { recursive: true });
 `;
@@ -179,6 +190,33 @@ describe('mockGate', () => {
       new RegExp(`^The production build of ${SAMPLE_SITE} failed \\(exit code 1, signal null\\)`),
     );
     expect(result.problems[0]).toContain(`the build broke on ${SAMPLE_SITE}`);
+  });
+
+  it("passes when the build's content root is the sample site without its drafts/", () => {
+    const { code } = run(repo({ [`${SAMPLE_SITE}/drafts/posts/d.md`]: post(['title: "D"']) }));
+    expect(code).toBe(0);
+  });
+
+  it('fails when the build did not go through preparation, or read anything else (ADR-0110)', () => {
+    const skipped = run(repo({ [`${SAMPLE_SITE}/skip-prepare`]: '' }));
+    expect(skipped.code).toBe(1);
+    expect(skipped.result.problems).toEqual([
+      `The production build of ${SAMPLE_SITE} did not go through preparation: no ${PREPARED_ROOT}/.`,
+    ]);
+    const wrong = run(
+      repo({
+        [`${SAMPLE_SITE}/add-extra`]: '',
+        [`${SAMPLE_SITE}/drop-site`]: '',
+        [`${SAMPLE_SITE}/change-site`]: '',
+      }),
+    );
+    expect(wrong.code).toBe(1);
+    expect(wrong.result.problems).toEqual([
+      `${PREPARED_ROOT}/extra.md is not in ${SAMPLE_SITE}.`,
+      `${PREPARED_ROOT}/site.yml differs from ${SAMPLE_SITE}/site.yml.`,
+    ]);
+    const dropped = run(repo({ [`${SAMPLE_SITE}/drop-site`]: '' }));
+    expect(dropped.result.problems).toEqual([`${SAMPLE_SITE}/site.yml did not reach the build.`]);
   });
 
   it('fails on a content file marked mock, even when the build lets it through', () => {

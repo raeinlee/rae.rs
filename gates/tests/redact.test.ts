@@ -1,9 +1,24 @@
-import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { normalize, pngTexts, redactedOrgs, redactGate } from '../scripts/redact.ts';
+import {
+  normalize,
+  pngTexts,
+  redactedOrgs,
+  redactGate,
+  SAMPLE_SITE,
+  sampleBuild,
+} from '../scripts/redact.ts';
+import { gitRepo } from './git-repo.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 /** A fictional org that only these tests use. */
@@ -32,10 +47,23 @@ function project(files: Record<string, string | Uint8Array>): string {
   return root;
 }
 
-function run(root: string) {
+/** Folders the stand-in sample builds made, to check each is removed. */
+const sampleCopies: string[] = [];
+
+/** A stand-in for the sample site's production build: a new folder holding these dist/ files. */
+const fakeSampleBuild =
+  (dist: Record<string, string> = {}) =>
+  () => {
+    const dir = project(Object.fromEntries(Object.entries(dist).map(([f, c]) => [`dist/${f}`, c])));
+    mkdirSync(join(dir, 'dist'), { recursive: true });
+    sampleCopies.push(dir);
+    return dir;
+  };
+
+function run(root: string, sample = fakeSampleBuild()) {
   const out: string[] = [];
   const resultFile = join(root, 'result.json');
-  const code = redactGate({ root, resultFile, write: (t) => out.push(t) });
+  const code = redactGate({ root, resultFile, write: (t) => out.push(t), sampleBuild: sample });
   const text = readFileSync(resultFile, 'utf8');
   return { code, out: out.join(''), text, result: JSON.parse(text) };
 }
@@ -62,26 +90,31 @@ const itxt = (text: string, compressed: boolean) =>
   ]);
 
 describe('redactedOrgs', () => {
-  it('reads redacted orgs from real and mock work entries, redacted by default (D-10)', () => {
+  it('reads redacted orgs from the sample site and the mock tree, drafts included, redacted by default (D-10)', () => {
     const root = project({
-      'src/content/work/a.md': entry('Alpha Org', 'redacted'),
-      'src/content/work/b.md': entry('Beta Org'),
-      'src/content/work/c.md': entry('Named Org', 'named'),
+      'src/content/work/real.md': entry('Ignored Org'),
+      'src/content/_mock/drafts/work/e.md': entry('Draft Org'),
+      'tests/fixtures/sample-site/drafts/work/f.md': entry('Sample Draft Org'),
+      'tests/fixtures/sample-site/work/a.md': entry('Alpha Org', 'redacted'),
+      'tests/fixtures/sample-site/work/b.md': entry('Beta Org'),
+      'tests/fixtures/sample-site/work/c.md': entry('Named Org', 'named'),
       'src/content/_mock/work/d.md': entry('Delta Org', '"redacted"'),
-      'src/content/work/data.yaml': 'org: Epsilon Org\norgVisibility: redacted\n',
-      'src/content/work/list.json': JSON.stringify([
+      'tests/fixtures/sample-site/work/data.yaml': 'org: Epsilon Org\norgVisibility: redacted\n',
+      'tests/fixtures/sample-site/work/list.json': JSON.stringify([
         { org: 'Zeta Org' },
         { org: 'Eta', orgVisibility: 'named' },
       ]),
-      'src/content/work/cover.png': 'not an entry',
+      'tests/fixtures/sample-site/work/cover.png': 'not an entry',
     });
     expect(redactedOrgs(root)).toEqual({
       orgs: [
+        { entry: 'src/content/_mock/drafts/work/e.md', name: 'Draft Org' },
         { entry: 'src/content/_mock/work/d.md', name: 'Delta Org' },
-        { entry: 'src/content/work/a.md', name: 'Alpha Org' },
-        { entry: 'src/content/work/b.md', name: 'Beta Org' },
-        { entry: 'src/content/work/data.yaml', name: 'Epsilon Org' },
-        { entry: 'src/content/work/list.json', name: 'Zeta Org' },
+        { entry: 'tests/fixtures/sample-site/drafts/work/f.md', name: 'Sample Draft Org' },
+        { entry: 'tests/fixtures/sample-site/work/a.md', name: 'Alpha Org' },
+        { entry: 'tests/fixtures/sample-site/work/b.md', name: 'Beta Org' },
+        { entry: 'tests/fixtures/sample-site/work/data.yaml', name: 'Epsilon Org' },
+        { entry: 'tests/fixtures/sample-site/work/list.json', name: 'Zeta Org' },
       ],
       problems: [],
     });
@@ -89,54 +122,58 @@ describe('redactedOrgs', () => {
 
   it('reads entries keyed by id, skips scalars and links, and reports an entry without an org', () => {
     const root = project({
-      'src/content/work/keyed.yml': 'a:\n  org: Alpha Org\nb:\n  org: Beta Org\n',
-      'src/content/work/scalar.yml': 'just text\n',
-      'src/content/work/plain.yml': 'title: x\nrole: y\n',
-      'src/content/work/bom.md': `\uFEFF${entry('Gamma Org')}`,
-      'src/content/work/bad-front.md': '---\norg: [unclosed\n---\n',
+      'tests/fixtures/sample-site/work/keyed.yml': 'a:\n  org: Alpha Org\nb:\n  org: Beta Org\n',
+      'tests/fixtures/sample-site/work/scalar.yml': 'just text\n',
+      'tests/fixtures/sample-site/work/plain.yml': 'title: x\nrole: y\n',
+      'tests/fixtures/sample-site/work/bom.md': `\uFEFF${entry('Gamma Org')}`,
+      'tests/fixtures/sample-site/work/bad-front.md': '---\norg: [unclosed\n---\n',
     });
-    symlinkSync(join(root, 'src/content/work/keyed.yml'), join(root, 'src/content/work/link.yml'));
+    symlinkSync(
+      join(root, 'tests/fixtures/sample-site/work/keyed.yml'),
+      join(root, 'tests/fixtures/sample-site/work/link.yml'),
+    );
     expect(redactedOrgs(root)).toEqual({
       orgs: [
-        { entry: 'src/content/work/bom.md', name: 'Gamma Org' },
-        { entry: 'src/content/work/keyed.yml', name: 'Alpha Org' },
-        { entry: 'src/content/work/keyed.yml', name: 'Beta Org' },
+        { entry: 'tests/fixtures/sample-site/work/bom.md', name: 'Gamma Org' },
+        { entry: 'tests/fixtures/sample-site/work/keyed.yml', name: 'Alpha Org' },
+        { entry: 'tests/fixtures/sample-site/work/keyed.yml', name: 'Beta Org' },
       ],
       problems: [
-        'src/content/work/bad-front.md: has frontmatter that is not valid YAML.',
-        'src/content/work/plain.yml: a redacted entry with no "org" text.',
+        'tests/fixtures/sample-site/work/bad-front.md: has frontmatter that is not valid YAML.',
+        'tests/fixtures/sample-site/work/plain.yml: a redacted entry with no "org" text.',
       ],
     });
   });
 
   it('treats an unknown visibility as redacted', () => {
-    const root = project({ 'src/content/work/a.md': entry('Alpha Org', 'hidden') });
+    const root = project({ 'tests/fixtures/sample-site/work/a.md': entry('Alpha Org', 'hidden') });
     expect(redactedOrgs(root).orgs).toEqual([
-      { entry: 'src/content/work/a.md', name: 'Alpha Org' },
+      { entry: 'tests/fixtures/sample-site/work/a.md', name: 'Alpha Org' },
     ]);
   });
 
   it('reports entries it cannot read, since it could not check them', () => {
     const root = project({
-      'src/content/work/no-front.md': 'Just text.\n',
-      'src/content/work/bad.yml': 'org: [unclosed\n',
-      'src/content/work/no-org.md': '---\ntitle: x\n---\n',
-      'src/content/work/x.toml': 'org = "T"\n',
+      'tests/fixtures/sample-site/work/no-front.md': 'Just text.\n',
+      'tests/fixtures/sample-site/work/bad.yml': 'org: [unclosed\n',
+      'tests/fixtures/sample-site/work/no-org.md': '---\ntitle: x\n---\n',
+      'tests/fixtures/sample-site/work/x.toml': 'org = "T"\n',
     });
     expect(redactedOrgs(root).problems).toEqual([
-      'src/content/work/bad.yml: is not valid YAML or JSON.',
-      'src/content/work/no-front.md: has no frontmatter.',
-      'src/content/work/no-org.md: a redacted entry with no "org" text.',
-      'src/content/work/x.toml: G-REDACT reads work entries written in Markdown, MDX, YAML or JSON only.',
+      'tests/fixtures/sample-site/work/bad.yml: is not valid YAML or JSON.',
+      'tests/fixtures/sample-site/work/no-front.md: has no frontmatter.',
+      'tests/fixtures/sample-site/work/no-org.md: a redacted entry with no "org" text.',
+      'tests/fixtures/sample-site/work/x.toml: G-REDACT reads work entries written in Markdown, MDX, YAML or JSON only.',
     ]);
   });
 
-  it("reads the repository's mock entry, whose org is redacted", () => {
+  it("reads the repository's mock and sample entries whose org is redacted", () => {
     const { orgs, problems } = redactedOrgs(ROOT);
     expect(problems).toEqual([]);
     expect(orgs.map((o) => o.entry)).toContain(
       'src/content/_mock/work/orbital-cartography-guild.md',
     );
+    expect(orgs.map((o) => o.entry)).toContain(`${SAMPLE_SITE}/work/sample-harbour-survey.md`);
   });
 });
 
@@ -195,14 +232,17 @@ describe('pngTexts', () => {
 });
 
 describe('redactGate', () => {
-  const work = { 'src/content/work/studio.md': entry(NAME) };
+  const work = { 'tests/fixtures/sample-site/work/studio.md': entry(NAME) };
 
   it('passes when no redacted name is in dist/', () => {
     const root = project({ ...work, 'dist/index.html': '<p>A studio</p>' });
-    const { code, out, result } = run(root);
+    const sample = fakeSampleBuild({ 'index.html': '<p>A sample</p>' });
+    const { code, out, result } = run(root, sample);
     expect(code).toBe(0);
-    expect(out).toContain('redact: PASS. 1 redacted org(s), 1 file(s) in dist/, 0 leaks.');
-    expect(result.metrics).toEqual({ orgs: 1, files: 1, leaks: 0 });
+    expect(out).toContain(
+      'redact: PASS. 1 redacted org(s), 2 file(s) in the dist/ of 2 build(s), 0 leaks.',
+    );
+    expect(result.metrics).toEqual({ orgs: 1, builds: 2, files: 2, leaks: 0 });
   });
 
   const leaks: [where: string, file: string, content: string | Buffer][] = [
@@ -234,7 +274,9 @@ describe('redactGate', () => {
       const root = project({ ...work, [`dist/${file}`]: content, 'dist/index.html': '<p>ok</p>' });
       const { code, result } = run(root);
       expect(code).toBe(1);
-      expect(result.leaks).toEqual([{ file: `dist/${file}`, entry: 'src/content/work/studio.md' }]);
+      expect(result.leaks).toEqual([
+        { file: `dist/${file}`, entry: 'tests/fixtures/sample-site/work/studio.md' },
+      ]);
     });
   }
 
@@ -243,7 +285,7 @@ describe('redactGate', () => {
     const { code, out, text } = run(root);
     expect(code).toBe(1);
     expect(out).toContain(
-      'dist/index.html contains the redacted org of src/content/work/studio.md.',
+      'dist/index.html contains the redacted org of tests/fixtures/sample-site/work/studio.md.',
     );
     for (const shown of [out, text]) {
       expect(normalize(shown)).not.toContain(normalize(NAME));
@@ -260,7 +302,7 @@ describe('redactGate', () => {
 
   it('ignores named orgs', () => {
     const root = project({
-      'src/content/work/n.md': entry(NAME, 'named'),
+      'tests/fixtures/sample-site/work/n.md': entry(NAME, 'named'),
       'dist/index.html': `<p>${NAME}</p>`,
     });
     expect(run(root).code).toBe(0);
@@ -268,13 +310,75 @@ describe('redactGate', () => {
 
   it('fails when an entry cannot be read, or dist/ is missing', () => {
     const unreadable = project({
-      'src/content/work/x.md': 'no frontmatter',
+      'tests/fixtures/sample-site/work/x.md': 'no frontmatter',
       'dist/index.html': '',
     });
-    expect(run(unreadable).result.problems).toEqual(['src/content/work/x.md: has no frontmatter.']);
+    expect(run(unreadable).result.problems).toEqual([
+      'tests/fixtures/sample-site/work/x.md: has no frontmatter.',
+    ]);
     const noDist = project(work);
     const { code, result } = run(noDist);
     expect(code).toBe(1);
     expect(result.problems[0]).toMatch(/dist\/ is missing/);
+  });
+
+  it("finds a name in the sample site's production build, names that build, and removes it", () => {
+    const root = project({ ...work, 'dist/index.html': '<p>ok</p>' });
+    sampleCopies.length = 0;
+    const { code, result } = run(root, fakeSampleBuild({ 'work/index.html': `<p>${NAME}</p>` }));
+    expect(code).toBe(1);
+    expect(result.leaks).toEqual([
+      {
+        file: `dist/work/index.html (production build of ${SAMPLE_SITE})`,
+        entry: `${SAMPLE_SITE}/work/studio.md`,
+      },
+    ]);
+    expect(sampleCopies).toHaveLength(1);
+    expect(existsSync(sampleCopies[0] as string)).toBe(false);
+  });
+
+  it('fails, naming the cause, when the sample build fails', () => {
+    const root = project({ ...work, 'dist/index.html': '<p>ok</p>' });
+    const broken = () => {
+      throw new Error('The production build of the sample site failed (exit code 1)');
+    };
+    const { code, result } = run(root, broken);
+    expect(code).toBe(1);
+    expect(result.problems).toEqual([
+      'Error: The production build of the sample site failed (exit code 1)',
+    ]);
+  });
+});
+
+/** A repository whose `pnpm build` writes dist/ from its environment, or fails when told to. */
+const BUILD = `import { mkdirSync, writeFileSync } from 'node:fs';
+if (process.env.FAIL_SAMPLE) process.exit(3);
+mkdirSync('dist');
+writeFileSync('dist/env.txt', process.env.SITE_ENV + ' ' + process.env.CONTENT_ROOT);
+`;
+
+describe('sampleBuild', () => {
+  const repo = () =>
+    gitRepo({
+      'package.json': JSON.stringify({ scripts: { build: 'node build.mjs' } }),
+      'build.mjs': BUILD,
+    });
+
+  it('builds the sample site for production in a clean copy, and returns the copy', () => {
+    const root = repo();
+    const dir = sampleBuild(root);
+    expect(dir).not.toBe(root);
+    expect(readFileSync(join(dir, 'dist', 'env.txt'), 'utf8')).toBe(`production ${SAMPLE_SITE}`);
+  });
+
+  it('throws what went wrong, and removes the copy, when the build fails', () => {
+    process.env.FAIL_SAMPLE = '1';
+    try {
+      expect(() => sampleBuild(repo())).toThrow(
+        `The production build of ${SAMPLE_SITE} failed (exit code 3)`,
+      );
+    } finally {
+      delete process.env.FAIL_SAMPLE;
+    }
   });
 });

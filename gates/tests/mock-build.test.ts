@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MOCK_ONLY_ROOT, mockOnlyBuild } from '../scripts/mock-build.ts';
+import { mockOnlyBuild } from '../scripts/mock-build.ts';
 import { type Files, gitRepo } from './git-repo.ts';
 
 const SOURCE: Files = {
@@ -12,7 +12,7 @@ const SOURCE: Files = {
 };
 
 describe('mockOnlyBuild', () => {
-  it('builds a clean copy whose content folder holds only the mock content, as a preview build', () => {
+  it('makes a plain preview build of a clean copy, which reads only the mock tree (ADR-0109)', () => {
     const root = gitRepo(SOURCE);
     const seen: { dir: string; env: NodeJS.ProcessEnv }[] = [];
     const dir = mockOnlyBuild(root, (at, _timeout, env) => {
@@ -21,10 +21,9 @@ describe('mockOnlyBuild', () => {
       writeFileSync(join(at, 'dist', 'index.html'), '');
       return null;
     });
-    expect(seen).toEqual([{ dir, env: { CONTENT_ROOT: MOCK_ONLY_ROOT, SITE_ENV: 'preview' } }]);
-    expect(readdirSync(join(dir, MOCK_ONLY_ROOT))).toEqual(['_mock']);
-    expect(readFileSync(join(dir, MOCK_ONLY_ROOT, '_mock/posts/a.md'), 'utf8')).toBe('mock post\n');
-    expect(existsSync(join(dir, 'src/content/site.yml'))).toBe(true);
+    expect(seen).toEqual([{ dir, env: { SITE_ENV: 'preview' } }]);
+    expect(readFileSync(join(dir, 'src/content/_mock/posts/a.md'), 'utf8')).toBe('mock post\n');
+    expect(readdirSync(dir).sort()).toEqual(['dist', 'src']);
     expect(dir).not.toBe(root);
   });
 

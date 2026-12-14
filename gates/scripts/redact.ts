@@ -3,9 +3,13 @@
 //
 //   node gates/scripts/redact.ts      writes $GATE_RESULT
 //
-// Collects the org of every work entry, real (src/content/work/) and mock
-// (src/content/_mock/work/), whose orgVisibility is "redacted" or missing (D-10's default), and
-// searches every file in dist/ for it: HTML, JSON, XML, source maps, Cloudflare's settings files
+// Collects the org of every work entry in the mock tree (src/content/_mock/) and the sample site
+// (tests/fixtures/sample-site/), their drafts/ included, whose orgVisibility is "redacted" or
+// missing (D-10's default): the repository holds no other content (G-BOUNDARY). It then checks
+// every build the gauntlet makes (ADR-0110): the repository's dist/, a preview build of the mock
+// tree, which G-VIS, G-FIT and G-REPRO rebuild alike, and a production build of the sample site,
+// which it makes itself in a clean copy, as G-MOCK does. It searches every file of each for the
+// names: HTML, JSON, XML, source maps, Cloudflare's settings files
 // and anything else, with the text of PNG metadata chunks too (OG images, S2.10). Before
 // comparing, both the name and each file's text are normalized, so the name is found behind
 // HTML character references, JSON and JavaScript escapes, percent-encoding, letter case, and
@@ -18,9 +22,17 @@ import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import { parse } from 'yaml';
+import { BUILD_TIMEOUT_MS, buildIn, cleanCopy, removeCopies } from './repro.ts';
 
-/** Where work entries live: the owner's, then the mock ones (§2.3, R-CNT-01). */
-export const WORK_DIRS = ['src/content/work', 'src/content/_mock/work'];
+/** The sample site, which G-REDACT builds for production (R-CNT-10). */
+export const SAMPLE_SITE = 'tests/fixtures/sample-site';
+/** Where work entries live: the mock tree's and the sample site's, drafts included (§2.3). */
+export const WORK_DIRS = [
+  'src/content/_mock/work',
+  'src/content/_mock/drafts/work',
+  `${SAMPLE_SITE}/work`,
+  `${SAMPLE_SITE}/drafts/work`,
+];
 
 const FRONTMATTER = new Set(['.md', '.mdx', '.markdown', '.mdoc']);
 const DATA = new Set(['.yml', '.yaml', '.json']);
@@ -251,50 +263,75 @@ function readings(bytes: Buffer): string[] {
   return [bytes.toString('utf8'), bytes.toString('latin1'), ...pngTexts(bytes)].map(normalize);
 }
 
-function findLeaks(root: string, orgs: RedactedOrg[]): { files: number; leaks: Leak[] } {
-  const files = filesUnder(join(root, 'dist'));
+/** Searches every file in `dir`'s dist/ for the names; `label` follows each file it names. */
+function findLeaks(dir: string, orgs: RedactedOrg[], label: string) {
+  const files = filesUnder(join(dir, 'dist'));
   const leaks: Leak[] = [];
   for (const file of files) {
-    const texts = readings(readFileSync(join(root, 'dist', file)));
+    const texts = readings(readFileSync(join(dir, 'dist', file)));
     for (const org of orgs) {
       const needle = normalize(org.name);
       if (texts.some((t) => t.includes(needle)))
-        leaks.push({ file: `dist/${file}`, entry: org.entry });
+        leaks.push({ file: `dist/${file}${label}`, entry: org.entry });
     }
   }
   return { files: files.length, leaks };
 }
 
-function check(root: string) {
+/** Builds the sample site for production in a new clean copy. Returns the copy's folder. */
+export type SampleBuild = (root: string) => string;
+
+export function sampleBuild(root: string): string {
+  const dir = cleanCopy(root, 'g-redact');
+  const env = { CONTENT_ROOT: SAMPLE_SITE, SITE_ENV: 'production' };
+  const failed = buildIn(dir, BUILD_TIMEOUT_MS, env);
+  if (failed !== null) {
+    removeCopies([dir]);
+    throw new Error(`The production build of ${SAMPLE_SITE} ${failed}`);
+  }
+  return dir;
+}
+
+function check(root: string, build: SampleBuild) {
   const { orgs, problems } = redactedOrgs(root);
   if (!lstatSync(join(root, 'dist'), { throwIfNoEntry: false })?.isDirectory()) {
     throw new Error(`dist/ is missing at ${join(root, 'dist')}: run pnpm build first.`);
   }
-  const { files, leaks } = findLeaks(root, orgs);
+  const preview = findLeaks(root, orgs, '');
+  const copy = build(root);
+  let sample: ReturnType<typeof findLeaks>;
+  try {
+    sample = findLeaks(copy, orgs, ` (production build of ${SAMPLE_SITE})`);
+  } finally {
+    removeCopies([copy]);
+  }
+  const leaks = [...preview.leaks, ...sample.leaks];
   problems.push(...leaks.map((l) => `${l.file} contains the redacted org of ${l.entry}.`));
-  return { orgs: orgs.length, files, leaks, problems };
+  return { orgs: orgs.length, builds: 2, files: preview.files + sample.files, leaks, problems };
 }
 
 export interface RedactIo {
   root: string;
   resultFile: string | undefined;
   write: (text: string) => void;
+  /** The sample site's production build; tests stand in for it. */
+  sampleBuild?: SampleBuild;
 }
 
 /** Runs G-REDACT. Returns the exit code: 0 pass, 1 fail. */
 export function redactGate(io: RedactIo): number {
   let outcome: ReturnType<typeof check>;
   try {
-    outcome = check(io.root);
+    outcome = check(io.root, io.sampleBuild ?? sampleBuild);
   } catch (err) {
-    outcome = { orgs: 0, files: 0, leaks: [], problems: [String(err)] };
+    outcome = { orgs: 0, builds: 0, files: 0, leaks: [], problems: [String(err)] };
   }
-  const { orgs, files, leaks, problems } = outcome;
-  const value = `${orgs} redacted org(s), ${files} file(s) in dist/, ${leaks.length} leaks`;
+  const { orgs, builds, files, leaks, problems } = outcome;
+  const value = `${orgs} redacted org(s), ${files} file(s) in the dist/ of ${builds} build(s), ${leaks.length} leaks`;
   const status = problems.length === 0 ? 'PASS' : 'FAIL';
   io.write(`\nredact: ${status}. ${value}.\n${problems.map((p) => `  - ${p}\n`).join('')}`);
   if (io.resultFile) {
-    const metrics = { orgs, files, leaks: leaks.length };
+    const metrics = { orgs, builds, files, leaks: leaks.length };
     writeFileSync(io.resultFile, JSON.stringify({ value, metrics, leaks, problems }, null, 2));
   }
   return problems.length === 0 ? 0 : 1;
