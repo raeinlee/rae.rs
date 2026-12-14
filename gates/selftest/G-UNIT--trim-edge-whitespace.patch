@@ -1,0 +1,17 @@
+Self-test patch (§6.4, ADR-0002). Must be caught by: G-UNIT.
+The §6.4 patch: trims edge whitespace from a body instead of rejecting it (D-28, ADR-0079), so
+an indented first line or trailing spaces would be committed as something the owner did not write.
+
+diff --git a/src/lib/snapshot/project.ts b/src/lib/snapshot/project.ts
+index 544ccfe..62620cf 100644
+--- a/src/lib/snapshot/project.ts
++++ b/src/lib/snapshot/project.ts
+@@ -163,7 +163,7 @@ function projectBody(raw: string, firstLine: number, fail: Fail): string {
+   const start = lines.findIndex((line) => !BLANK_LINE.test(line));
+   if (start === -1) return '';
+   const end = lines.findLastIndex((line) => !BLANK_LINE.test(line));
+-  const body = lines.slice(start, end + 1).join('\n');
++  const body = lines.slice(start, end + 1).join('\n').trim();
+   if (STARTS_WITH_W.test(body)) {
+     fail('the body begins with whitespace, which would make its first line mean something else');
+   }
