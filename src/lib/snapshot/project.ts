@@ -54,17 +54,18 @@ export function projectSource(path: string, bytes: Uint8Array): ProjectedDocumen
   const text = sourceText(bytes, fail);
   const [, collection, , logId] = match as RegExpExecArray;
   let document: string;
+  // The document's path comes from the matched parts, so nothing here repeats SOURCE_PATH's check.
+  let documentPath = path;
   if (collection === 'posts' || collection === 'work') {
     document = projectMarkdown(collection, text, fail);
   } else if (logId !== undefined) {
     document = projectLog(text, fail);
+    documentPath = `log/${logId}.json`;
   } else {
     document = projectSite(text, path, fail);
+    documentPath = 'site.json';
   }
-  return {
-    path: path.replace(/\.yml$/, '.json'),
-    bytes: new TextEncoder().encode(document),
-  };
+  return { path: documentPath, bytes: new TextEncoder().encode(document) };
 }
 
 /** Validates against a schema, failing with every issue, each naming its field. */
@@ -106,7 +107,7 @@ function jcs(value: unknown): string {
 function projectMarkdown(collection: 'posts' | 'work', text: string, fail: Fail): string {
   const lines = text.split('\n');
   const close = lines.indexOf('---', 1);
-  if (lines[0] !== '---' || close < 0) {
+  if (lines[0] !== '---' || close === -1) {
     fail('must start with a line ---, then the front matter, then another line ---');
   }
   const head = lines.slice(0, close + 1).join('\n');

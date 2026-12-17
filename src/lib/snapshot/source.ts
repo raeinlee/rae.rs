@@ -25,10 +25,8 @@ const refused = (unit: number, tab: boolean) =>
 
 /** The index of the first unit the text rules refuse, or -1. */
 function firstRefused(text: string, tab: boolean): number {
-  for (let i = 0; i < text.length; i++) {
-    if (refused(text.charCodeAt(i), tab)) return i;
-  }
-  return -1;
+  // split('') gives UTF-16 units, so the index matches charCodeAt's; no loop bound to get wrong.
+  return text.split('').findIndex((unit) => refused(unit.charCodeAt(0), tab));
 }
 
 /** A refused character's name, U+XXXX. Every refused character is one UTF-16 unit. */
