@@ -207,6 +207,8 @@ describe('source format', () => {
     fails('posts/a.md', post('Body.\n', `${POST_FIELDS}draft: false\n`), /draft/);
     fails('work/a.md', work(`${WORK_FIELDS}draft: true\n`), /draft/);
     fails('log/a.yml', `${LOG}draft: false\n`, /draft/);
+    // The site file allows other keys, so only the draft-key check refuses this one.
+    fails('site.yml', `${decode(MOCK_SITE)}\ndraft: false\n`, /draft/);
   });
 });
 
