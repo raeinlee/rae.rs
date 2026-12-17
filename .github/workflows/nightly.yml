@@ -97,14 +97,15 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Set up pnpm (version from "packageManager" in package.json)
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
       - name: Set up Node (version from "devEngines.runtime" in package.json)
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
+
+      - name: Set up pnpm (version from "packageManager" in package.json)
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
 
       # .cache/tools: keyed by the job as in the gauntlet, whose caches of the same job it shares.
       # .cache/state: only `rest` runs G-MUT, and the G-MUT patch, so only it restores and saves it.
@@ -246,14 +247,15 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up pnpm (version from "packageManager" in package.json)
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
       - name: Set up Node (version from "devEngines.runtime" in package.json)
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
+
+      - name: Set up pnpm (version from "packageManager" in package.json)
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
