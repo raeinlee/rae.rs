@@ -1,7 +1,10 @@
 // @ts-check
+
+import { fileURLToPath } from 'node:url';
 import sitemap from '@astrojs/sitemap';
 import { defineConfig } from 'astro/config';
 import { buildContent } from './src/lib/content/build.ts';
+import { finishImages } from './src/lib/images/finish.ts';
 import { markdown } from './src/lib/markdown/pipeline.ts';
 import { SITE_ADDRESS } from './src/lib/page/feeds.ts';
 
@@ -13,6 +16,9 @@ import { SITE_ADDRESS } from './src/lib/page/feeds.ts';
 // Before Astro reads any content, the content step fills the build's one content root for its
 // mode and projects it (§4.3, §4.6.1, ADR-0109): every build, check and dev server runs it, and
 // stops when it fails. Serving dist/ needs no content.
+// After Astro, the build completes the CSP's img-src in dist/_headers from i.ytimg.com and the
+// hosts site.yml lists, and, outside production, serves the mock image placeholder (§4.8,
+// ADR-0106).
 const content = {
   name: 'content',
   hooks: {
@@ -20,6 +26,8 @@ const content = {
     'astro:config:setup': ({ command }) => {
       if (command !== 'preview') buildContent(process.env, process.cwd());
     },
+    /** @param {{ dir: URL }} options */
+    'astro:build:done': ({ dir }) => finishImages(fileURLToPath(dir), process.env, process.cwd()),
   },
 };
 

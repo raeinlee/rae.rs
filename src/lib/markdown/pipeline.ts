@@ -10,19 +10,21 @@
 //   themes (R-NFR-10) and meets the same contrast (R-NFR-04). Shiki writes those as inline
 //   styles, which G-HTML forbids, so classesNotStyles turns each into a class with a matching
 //   rule in code.css (ADR-0049).
+// - Images: linked from allowed hosts only, each in a box the layout sizes (images.ts, §4.8).
 //
-// Both run at build time. Neither ships client JS, a stylesheet or a font.
+// All run at build time. Neither ships client JS, a stylesheet or a font.
 
 import { unified } from '@astrojs/markdown-remark';
 import rehypeKatex from 'rehype-katex';
 import remarkMath from 'remark-math';
 import { classesNotStyles } from './code-classes.ts';
+import { rehypeLinkedImages } from './images.ts';
 import { remarkMathDigits } from './math-digits.ts';
 
 export const markdown = {
   processor: unified({
     remarkPlugins: [remarkMath, remarkMathDigits],
-    rehypePlugins: [[rehypeKatex, { output: 'mathml' }]],
+    rehypePlugins: [[rehypeKatex, { output: 'mathml' }], rehypeLinkedImages],
   }),
   shikiConfig: { theme: 'css-variables' as const, transformers: [classesNotStyles] },
 };

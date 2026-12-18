@@ -1,6 +1,10 @@
 # Mock site copy (whitepaper §2.3, R-CNT-10). Placeholder text that exercises the layout; none of
 # it is the owner's writing. The owner's real copy goes in src/content/site.yml.
 mock: true
+# Owner data, not copy (whitepaper §4.8, ADR-0106): the hosts images may be linked from, besides
+# i.ytimg.com. A reserved example host (RFC 2606); the owner's real hosts never enter the repository.
+image_hosts:
+  - images.example.com
 lang: en
 description: "A stand-in summary for search engines: the blocks are empty, the hashes are imaginary, and 説明文はまだありません."
 name: "mock-ledger.example — 模擬台帳, a placeholder name for block zero"
