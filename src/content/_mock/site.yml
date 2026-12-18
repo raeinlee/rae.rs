@@ -1,5 +1,6 @@
 # Mock site copy (whitepaper §2.3, R-CNT-10). Placeholder text that exercises the layout; none of
-# it is the owner's writing. The owner's real copy goes in src/content/site.yml.
+# it is the owner's writing. The owner's real site.yml lives only in the editorial store, outside
+# this repository (§2.3, §2.5, ADR-0109); production builds read it from CONTENT_ROOT.
 mock: true
 # Owner data, not copy (whitepaper §4.8, ADR-0106): the hosts images may be linked from, besides
 # i.ytimg.com. A reserved example host (RFC 2606); the owner's real hosts never enter the repository.
