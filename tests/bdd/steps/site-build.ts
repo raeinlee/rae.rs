@@ -85,14 +85,15 @@ export function writeEntry(collection: string, name: string, text: string): void
 export const frontmatter = (fields: string[]) =>
   `---\n${fields.join('\n')}\n---\n\nScenario body.\n`;
 
-/** Runs `pnpm build` in the copy, as a production build or not. */
-export function runBuild(production: boolean): void {
+/** Runs `pnpm build` in the copy, as a production build or not, with any `extra` variables. */
+export function runBuild(production: boolean, extra: Record<string, string> = {}): void {
   test.setTimeout(BUILD_TIMEOUT_MS + 30_000);
   const env = { ...process.env };
   delete env[CONTENT_ROOT_VARIABLE];
   delete env[SITE_ENV_VARIABLE];
   if (state.contentRoot !== undefined) env[CONTENT_ROOT_VARIABLE] = state.contentRoot;
   if (production) env[SITE_ENV_VARIABLE] = 'production';
+  Object.assign(env, extra);
   const out = spawnSync('pnpm', ['build'], {
     cwd: copyDir(),
     env,
