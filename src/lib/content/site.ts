@@ -7,6 +7,7 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { parse } from 'yaml';
+import { readImageHosts } from '../images/hosts.ts';
 import { isProduction, LOG_KINDS, preparedRoot, sourceRootName } from './collections.ts';
 import type { LogKind } from './log.ts';
 
@@ -218,6 +219,16 @@ export function siteDocuments(
 ): { filePath: string; data: object }[] {
   const file = readSiteFile(env, cwd);
   return file.data instanceof Object ? [{ filePath: file.name, data: file.data }] : [];
+}
+
+/**
+ * The owner's image hosts, site.yml's image_hosts (§4.8, ADR-0106): owner data, not copy. Fails,
+ * naming the file it was copied from, when site.yml is missing or a host isn't a bare hostname.
+ */
+export function imageHosts(env: Env = process.env, cwd: string = process.cwd()): string[] {
+  const file = readSiteFile(env, cwd);
+  if (file.data === undefined) throw missingSite(file.name);
+  return readImageHosts(valueAt(file.data, 'image_hosts'), file.name);
 }
 
 /** The site copy of the build that `env` describes, run from `cwd`. */
