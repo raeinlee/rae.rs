@@ -268,7 +268,9 @@ describe('private: the tree and drafts/, with mock for a missing type (R-PUB-04)
       'preview.json',
     ]);
     expect(read(s.target, 'posts/c.md')).toBe(read(s.tree, 'drafts/posts/c.md'));
-    expect(read(s.target, PREVIEW_FILE)).toBe('{"drafts":["log/m.yml","posts/b.md","posts/c.md"]}');
+    expect(read(s.target, PREVIEW_FILE)).toBe(
+      '{"drafts":["log/m.yml","posts/b.md","posts/c.md"],"mock":[]}',
+    );
   });
 
   it('writes an empty list when there is no drafts/ folder', () => {
@@ -279,7 +281,7 @@ describe('private: the tree and drafts/, with mock for a missing type (R-PUB-04)
       'log/l.yml': LOG,
     });
     prepare({ mode: 'private', ...s });
-    expect(read(s.target, PREVIEW_FILE)).toBe('{"drafts":[]}');
+    expect(read(s.target, PREVIEW_FILE)).toBe('{"drafts":[],"mock":[]}');
   });
 
   it('falls back to mock for each type with no document in the tree or drafts/ (R-CNT-10)', () => {
@@ -292,7 +294,9 @@ describe('private: the tree and drafts/, with mock for a missing type (R-PUB-04)
       'preview.json',
     ]);
     expect(read(s.target, 'site.yml')).toBe(SITE);
-    expect(read(s.target, PREVIEW_FILE)).toBe('{"drafts":["work/w.md"]}');
+    expect(read(s.target, PREVIEW_FILE)).toBe(
+      '{"drafts":["work/w.md"],"mock":["posts/mock-post.md","site.yml"]}',
+    );
   });
 
   it('keeps an item marked mock in the tree, which private builds may show', () => {
@@ -303,6 +307,8 @@ describe('private: the tree and drafts/, with mock for a missing type (R-PUB-04)
       'log/l.yml': LOG,
     });
     expect(prepare({ mode: 'private', ...s })).toContain('site.yml');
+    // preview.json lists it as mock, so the private build shows the mock marker (R-CNT-10).
+    expect(read(s.target, PREVIEW_FILE)).toBe('{"drafts":[],"mock":["site.yml"]}');
   });
 
   it('fails on an id in both, and on a path drafts/ may not hold', () => {

@@ -64,3 +64,5 @@ meta:
   aboutDescription: "Sample site: who the fictional lighthouse keeper is."
   notFoundDescription: "Sample site: an address where no tide was recorded."
   personName: "Sample site: the fictional keeper"
+private:
+  draftMarker: "Sample site draft marker: this fictional tide is not yet recorded."

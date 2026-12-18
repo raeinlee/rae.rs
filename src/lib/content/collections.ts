@@ -2,13 +2,14 @@
 // hands these to Astro, which checks every entry when the site is built and stops the build,
 // naming the file and the field, when one breaks them. Every build reads one content root, which
 // the content step (build.ts) fills for its mode before Astro runs (§4.6.1, ADR-0109): the
-// content folder in production, the mock tree in preview.
+// content folder in production and private builds, the mock tree in preview.
 
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import type { Loader, LoaderContext } from 'astro/loaders';
 import { z } from 'astro/zod';
 import { parse } from 'yaml';
+import type { Mode } from './prepare.ts';
 
 export const COLLECTIONS = ['posts', 'work', 'log'] as const;
 export type Collection = (typeof COLLECTIONS)[number];
@@ -33,12 +34,22 @@ export const SITE_ENV_VARIABLE = 'SITE_ENV';
 
 type Env = Record<string, string | undefined>;
 
-/** True for a production build. Unset means preview (ADR-0019); any other value is a mistake. */
-export function isProduction(env: Env): boolean {
+/**
+ * The build's mode (§4.6.1): production, private or preview. Unset means preview (ADR-0019); any
+ * other value is a mistake.
+ */
+export function buildMode(env: Env): Mode {
   const value = env[SITE_ENV_VARIABLE];
-  if (value === 'production') return true;
-  if (value === undefined || value === '' || value === 'preview') return false;
-  throw new Error(`${SITE_ENV_VARIABLE} must be "production" or "preview", not "${value}"`);
+  if (value === 'production' || value === 'private') return value;
+  if (value === undefined || value === '' || value === 'preview') return 'preview';
+  throw new Error(
+    `${SITE_ENV_VARIABLE} must be "production", "private" or "preview", not "${value}"`,
+  );
+}
+
+/** True for a production build only. */
+export function isProduction(env: Env): boolean {
+  return buildMode(env) === 'production';
 }
 
 /** The file type each collection reads: Markdown only (ADR-0076), or YAML for the log (§2.3). */
@@ -142,9 +153,12 @@ export function preparedRoot(cwd: string): URL {
   return new URL(`${PREPARED_ROOT}/`, pathToFileURL(`${cwd}/`));
 }
 
-/** The folder the build's content root was filled from: the content folder, or the mock tree. */
+/**
+ * The folder the build's content root was filled from: the content folder in production and
+ * private builds, or the mock tree.
+ */
 export function sourceRootName(env: Env): string {
-  return isProduction(env) ? contentRootName(env) : MOCK_TREE;
+  return buildMode(env) === 'preview' ? MOCK_TREE : contentRootName(env);
 }
 
 /**

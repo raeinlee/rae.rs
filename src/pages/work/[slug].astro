@@ -5,10 +5,12 @@
 // its period and stack, its outcomes and links, then its body. Labels come from site.yml. The
 // build stops when a redacted entry names its own organisation (R-CNT-08, ADR-0065), or when any
 // other published document names it (ADR-0096). Astro collects every route's paths before it
-// writes a page, so a stopped build has written none.
+// writes a page, so a stopped build has written none. In a private build, a draft carries the
+// draft marker (R-PUB-04).
 import { getCollection, render } from 'astro:content';
 import Page from '../../components/Page.astro';
 import Period from '../../components/Period.astro';
+import { loadDrafts } from '../../lib/content/drafts.ts';
 import {
   checkNamesElsewhere,
   checkRedaction,
@@ -30,12 +32,14 @@ export async function getStaticPaths() {
 
 const { entry } = Astro.props;
 const { data } = entry;
-const { work } = loadSite();
+const { work, private: privateCopy } = loadSite();
+const draft = loadDrafts().has('work', entry.id);
 const { Content } = await render(entry);
 ---
 
 <Page title={data.title} description={workDescription(data)}>
   <article>
+    {draft && <p class="draft-marker">{privateCopy.draftMarker}</p>}
     <h1>{data.title}</h1>
     <dl>
       <dt>{work.role}</dt>

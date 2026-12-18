@@ -407,7 +407,7 @@ describe('production and preview builds (R-CNT-10)', () => {
 
   it('rejects any other SITE_ENV, naming it', () => {
     expect(() => isProduction({ SITE_ENV: 'prod' })).toThrow(
-      new Error('SITE_ENV must be "production" or "preview", not "prod"'),
+      new Error('SITE_ENV must be "production", "private" or "preview", not "prod"'),
     );
   });
 });
