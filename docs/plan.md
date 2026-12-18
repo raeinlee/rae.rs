@@ -122,7 +122,7 @@ ADR-0003).
 | S2.6 Publishable tree and preparation | `m2/s2.6-prepare` | G-UNIT, G-COV | done (PR #98, ADR-0108) |
 | S2.7 Single root, drafts as a location (unlock) | `m2/s2.7-single-root` | G-BDD, G-MOCK, G-VIS | done (PR #99, ADR-0109) |
 | S2.8 G-MOCK, G-REDACT and G-FIT on the single root (`gate-change`) | `gate-change/single-root-gates` | G-MOCK, G-REDACT, G-FIT, G-VIS, G-SELF | done (PR #100, ADR-0110) |
-| S2.9 Private preview | `m2/s2.9-private-preview` | G-BDD, G-UNIT | in review (PR #104, ADR-0113) |
+| S2.9 Private preview | `m2/s2.9-private-preview` | G-BDD, G-UNIT | done (PR #104, ADR-0113) |
 | S2.10 Per-mode headers, telemetry off | `m2/s2.10-mode-headers` | G-BDD, G-HEADERS | todo |
 | S2.11 JCS and the field grammar | `m2/s2.11-jcs-grammar` | G-UNIT, G-KAT, G-MUT | todo |
 | S2.12 Signatures and the point predicate | `m2/s2.12-signatures` | G-KAT, G-MUT | todo |
