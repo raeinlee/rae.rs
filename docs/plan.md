@@ -117,6 +117,7 @@ ADR-0003).
 | S2.3 Copy-coverage scenarios | none | none | dropped (ADR-0104) |
 | S2.4 Markdown only | `m2/s2.4-markdown-only` | G-UNIT, G-DEPS, G-VIS | done (PR #96) |
 | S2.4a Linked images and videos | `m2/s2.4a-linked-images` | G-UNIT, G-BDD, G-VIS, G-HEADERS | todo |
+| S2.4b Linked images in the mock build (`snapshot-update`, ADR-0112) | `m2/s2.4b-mock-images` | G-VIS, G-BDD | todo |
 | S2.5 Projection v1 | `m2/s2.5-projection` | G-UNIT, G-KAT, G-MUT | done (PR #97, ADR-0107) |
 | S2.6 Publishable tree and preparation | `m2/s2.6-prepare` | G-UNIT, G-COV | done (PR #98, ADR-0108) |
 | S2.7 Single root, drafts as a location (unlock) | `m2/s2.7-single-root` | G-BDD, G-MOCK, G-VIS | done (PR #99, ADR-0109) |
@@ -319,6 +320,17 @@ document stays in whitepaper §2.3, without a gate.
 - **Feature:** one scenario: an image's box keeps its size when the image loads.
 - **Needs:** nothing from the owner: the real host goes in the owner's `site.yml`, never in the
   repository (ADR-0106).
+- **Split (ADR-0112):** the mock post stays under `tests/fixtures/linked-images/`, and the
+  scenario builds it in a clean copy, so no baseline changes (design rule 1).
+
+### S2.4b Linked images in the mock build
+
+- **R-IDs:** R-NFR-01. **Gates:** G-VIS, G-BDD. **Label:** `snapshot-update`.
+- **Adds:** the mock post from `tests/fixtures/linked-images/` moves into
+  `src/content/_mock/posts/`; the linked-images scenario's steps read the served mock build
+  instead of building a copy (the feature file is unchanged). New baselines for the post's page;
+  updated baselines for the posts list, and the home page if the post is among its five newest,
+  each with a one-line reason (ADR-0112).
 
 ### S2.5 Projection v1
 
