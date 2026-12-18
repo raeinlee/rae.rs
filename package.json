@@ -26,7 +26,8 @@
     "gauntlet": "node gates/run.mjs",
     "gauntlet:quick": "node gates/run.mjs --profile quick",
     "gauntlet:nightly": "node gates/run.mjs --profile nightly",
-    "gauntlet:selftest": "node gates/run.mjs --profile nightly --only G-SELF"
+    "gauntlet:selftest": "node gates/run.mjs --profile nightly --only G-SELF",
+    "preview:private": "node scripts/preview-private.ts"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "7.3.10",
