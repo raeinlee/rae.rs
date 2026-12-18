@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.17.0 |
-| Date | 2026-12-14 |
+| Version | 0.17.1 |
+| Date | 2026-12-19 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.17.1: Brought the spec in line with ADR-0113. §2.5's store table gains `~/vpw/private-preview`, the file that holds the private preview's base path. §4.6.1 names the command that starts the preview, `pnpm preview:private <store> [--port <n>]`, and says a private build runs only with network access denied. §4.7's row on a compromised dependency says what that denial doesn't cover. No requirement or threshold changes.
 - 0.17.0: The owner's decision of 2026-12-14 (ADR-0106, D-30 changed). The owner's image hosts move from code to `site.yml`, under `image_hosts`, so the repository never names them; `i.ytimg.com` stays fixed in code (§4.8). `site.yml` holds this one piece of owner data besides copy (§2.3). The build writes the CSP's `img-src` from the two lists. Protocol v1 and §3 are unchanged.
 - 0.16.0: The owner's decision of 2026-12-14 (ADR-0105, D-30). Posts and work entries may show images hosted elsewhere, linked with plain Markdown: the site commits each image's address and alt text, never its bytes (§4.8). Only allowlisted hosts are accepted, and the CSP's `img-src` names exactly them. The layout sets each image's size, not the image: a fixed box with a still placeholder and `contain` fit, so a late image never moves the page. Videos are a thumbnail that links out; nothing is embedded. §4.7 gains a row. Protocol v1 and §3 are unchanged.
 - 0.15.0: The owner's decision of 2026-12-14 (ADR-0104, D-17 changed). G-COPY is dropped before it was built, and R-CNT-12 (copy coverage) is removed; its ID is not reused. The rule stays: every word a visitor reads comes from a committed document, and code renders data in locale-neutral forms (§2.3); review and the owner's preview check it, not a gate. Command lines and protocol names are structural output with no allowlist. P1, §3.1, §4.7, §6.1, §6.4, §8 (M2), D-17 and §10 follow.
@@ -247,6 +248,7 @@ Two macOS accounts on the owner's Mac separate the key from everything else. The
 | Path | Holds |
 |---|---|
 | `~/vpw/content/` | the owner's publishable tree and `drafts/` (§2.3) |
+| `~/vpw/private-preview` | the private preview's base path, on one line; mode `600`, made on first use, never on a command line or printed (§4.6.1, ADR-0113) |
 | `~/vpw/release.json` | the adopted code version, `{code}` (§4.6) |
 | `~/vpw/workspace/<sha>/` | clean extracts of code, with their caches |
 | `~/vpw/journal/`, `~/vpw/outbox/` | publication state, and the public files waiting to be accepted |
@@ -1072,6 +1074,8 @@ Islands exist only where R-CNT-02 lists them. Hero, globe and 404 load with `cli
 | `private` | the publishable tree and `drafts/`; a missing type falls back to `src/content/_mock/`, with the mock marker | the Owner account, from a clean extract | `127.0.0.1` only, under an unguessable base path that never appears on a command line, with a host check; never deployed (R-PUB-04) |
 | `preview` | `src/content/_mock/` only | engineering CI and the agents' clone in the Owner account | the engineering Worker, as a TEST chain, with `X-Robots-Tag: noindex` |
 
+The owner starts the private preview with `pnpm preview:private <store> [--port <n>]`. It reads the base path from `<store>/private-preview` (§2.5), builds `<store>/content` in `private` mode and serves the build. A private build runs only with network access denied, and refuses to run otherwise (ADR-0113).
+
 In `private` mode, drafts are listed in a sidecar, `preview.json`, and rendered with a marker worded in `site.yml`; the documents themselves are byte-identical to what would be published. A build outside `private` mode MUST refuse `preview.json`.
 
 #### 4.6.2 Publication stages
@@ -1142,7 +1146,7 @@ Boundaries are of four types: **C** cryptographic, **O** enforced by the operati
 | A draft published by accident | O/P | The publishable tree: production never opens `drafts/`, and the signer's path allowlist can't express a draft path. A planted canary draft, leak scans, the signer's diff | The owner moves a document into the tree without reading the diff |
 | Drafts or secrets reaching agents | P | §2.3 and §2.4 forbid it; Claude Code's settings deny agents reading the store, `~/.ssh/` and the exchange folder (§6.7); the key stays in the Signer account | Another vendor's agent, a process started outside Claude Code's sandbox, or a dependency an agent installs reads what the owner can (ADR-0100) |
 | Drafts on the private preview | O/P | An unguessable base path kept off the command line; `127.0.0.1`; a host check | none material |
-| A draft read by a compromised dependency in the Owner account | O/P | Network denied for steps that read the store; dependency install scripts denied; G-DEPS | Exfiltration if network denial fails |
+| A draft read by a compromised dependency in the Owner account | O/P | Network denied for steps that read the store; dependency install scripts denied; G-DEPS | Exfiltration if network denial fails, or through what it doesn't cover. For the private build, Node's permission model covers JavaScript's APIs only, so a native addon or worker thread the build allows could still open the network. The private preview's server listens, so it isn't denied the network; its code opens no connection (ADR-0113) |
 | Leak of historical content | E/P | Blocks carry roots only. No old manifests are published. The ledger holds records and proofs only. Voided records are erased | Third-party archives; guessable roots |
 | Leak through a root accepted but never deployed | C/P | Validation runs before signing; voiding is possible until acceptance; acceptance happens only after assembly | A low-entropy secret in an accepted root |
 | Key theft | O | The Signer account (seed `0600`, excluded from Time Machine); a separate offline seed backup | A root compromise |
