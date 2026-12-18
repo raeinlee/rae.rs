@@ -111,3 +111,21 @@ footer p {
 ::marker {
   line-height: 1;
 }
+
+/* Linked images (§4.8, R-NFR-01, ADR-0105): the layout sets the size. Every image sits in a
+   16:9 box at the column's width, drawn before it arrives as a still --rule block, and is fitted
+   inside, so a late, odd-shaped or missing image never moves the page. */
+.linked-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin: var(--space) 0;
+  background: var(--rule);
+}
+
+.linked-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
