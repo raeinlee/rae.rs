@@ -113,6 +113,21 @@ export const ONE_ENGINE_SCENARIOS: { file: string; feature: string; name: string
     name: "A redacted name in the entry's file name stops the build",
   },
   {
+    file: 'features/publication/private-preview.feature',
+    feature: 'Private preview of drafts',
+    name: 'Another path or host answers 404 without saying whether a page exists',
+  },
+  {
+    file: 'features/publication/private-preview.feature',
+    feature: 'Private preview of drafts',
+    name: "A draft's document equals the one production would publish",
+  },
+  {
+    file: 'features/publication/private-preview.feature',
+    feature: 'Private preview of drafts',
+    name: 'A private build that could reach the network refuses to run',
+  },
+  {
     file: 'features/site/reproducible-build.feature',
     feature: 'Reproducible build',
     name: 'Two clean builds of the same commit are byte-identical',
