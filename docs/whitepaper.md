@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.17.1 |
+| Version | 0.17.2 |
 | Date | 2026-12-19 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.17.2: Brought §2.5's trust-boundary table in line with ADR-0113. For the private preview, the network is denied to the build, and the server listens on `127.0.0.1` only; the row said "denied" for both. Nothing else changes.
 - 0.17.1: Brought the spec in line with ADR-0113. §2.5's store table gains `~/vpw/private-preview`, the file that holds the private preview's base path. §4.6.1 names the command that starts the preview, `pnpm preview:private <store> [--port <n>]`, and says a private build runs only with network access denied. §4.7's row on a compromised dependency says what that denial doesn't cover. No requirement or threshold changes.
 - 0.17.0: The owner's decision of 2026-12-14 (ADR-0106, D-30 changed). The owner's image hosts move from code to `site.yml`, under `image_hosts`, so the repository never names them; `i.ytimg.com` stays fixed in code (§4.8). `site.yml` holds this one piece of owner data besides copy (§2.3). The build writes the CSP's `img-src` from the two lists. Protocol v1 and §3 are unchanged.
 - 0.16.0: The owner's decision of 2026-12-14 (ADR-0105, D-30). Posts and work entries may show images hosted elsewhere, linked with plain Markdown: the site commits each image's address and alt text, never its bytes (§4.8). Only allowlisted hosts are accepted, and the CSP's `img-src` names exactly them. The layout sets each image's size, not the image: a fixed box with a still placeholder and `contain` fit, so a late image never moves the page. Videos are a thumbnail that links out; nothing is embedded. §4.7 gains a row. Protocol v1 and §3 are unchanged.
@@ -262,7 +263,7 @@ Two macOS accounts on the owner's Mac separate the key from everything else. The
 |---|---|---|---|---|---|
 | Coding agents | no | no | deploy token no; ledger push possible, accepted (ADR-0100) | yes | policy (§2.3, §2.4); Claude Code's read denial (§6.7); the Signer account for the key |
 | Engineering CI and the engineering Worker | mock only | no | no | yes | the boundary gate (§6.1) |
-| Private preview (owner) | the store, drafts included | no | no | denied | a clean extract; `127.0.0.1`; an unguessable base path (§4.6) |
+| Private preview (owner) | the store, drafts included | no | no | denied for the build; the server listens on `127.0.0.1` only | a clean extract; the build's network denial; `127.0.0.1`; an unguessable base path (§4.6.1, ADR-0113) |
 | Prepare and assemble (owner) | the store, read only | no | no | denied | network denial for every step that reads the store |
 | Signer | its own copy of the public candidate | yes | no | no | a separate account; the login window; it parses no content |
 | Accept and deploy (owner) | the outbox (public files) only | no | yes | yes | the Owner account |
