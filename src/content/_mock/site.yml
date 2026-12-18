@@ -73,3 +73,5 @@ meta:
   aboutDescription: "Mock description of a placeholder person with zero talks and one Merkle-tree teapot."
   notFoundDescription: "Mock description of an address where no block was ever mined: ブロックなし."
   personName: "Placeholder Person · 仮の人物"
+private:
+  draftMarker: "Mock draft marker — 未発行の下書き: this placeholder block is unmined, and only the private preview shows it"

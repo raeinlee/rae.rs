@@ -3,7 +3,10 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
 // A list of work entries, each with its title, role, organisation or descriptor (R-CNT-08) and
 // period, as the work list and the home page show it. Each title is a heading at the level given.
+// In a private build, a draft carries the draft marker (R-PUB-04).
 import type { CollectionEntry } from 'astro:content';
+import { loadDrafts } from '../lib/content/drafts.ts';
+import { loadSite } from '../lib/content/site.ts';
 import { shownOrg } from '../lib/content/work.ts';
 import Period from './Period.astro';
 
@@ -14,12 +17,15 @@ interface Props {
 
 const { entries, level } = Astro.props;
 const Heading = `h${level}` as const;
+const drafts = loadDrafts();
+const { draftMarker } = loadSite().private;
 ---
 
 <ul class="work">
   {entries.map(({ id, data }) => (
     <li>
       <Heading><a href={`/work/${id}/`}>{data.title}</a></Heading>
+      {drafts.has('work', id) && <p class="draft-marker">{draftMarker}</p>}
       <p>{data.role}</p>
       <p class="org-period">{shownOrg(data)}<br /><Period period={data.period} /></p>
     </li>

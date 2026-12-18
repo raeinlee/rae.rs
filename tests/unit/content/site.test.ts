@@ -68,6 +68,7 @@ const copy = (tag: string) => ({
     work: `${tag} nav work`,
     about: `${tag} nav about`,
   },
+  private: { draftMarker: `${tag} draft marker` },
 });
 
 const REAL = 'root/site.yml';
@@ -123,6 +124,7 @@ describe('the strings the pages use', () => {
       'meta.aboutDescription',
       'meta.notFoundDescription',
       'meta.personName',
+      'private.draftMarker',
     ]);
     expect(GROUPS).toEqual([
       'lang',
@@ -137,6 +139,7 @@ describe('the strings the pages use', () => {
       'homeSections',
       'nav',
       'meta',
+      'private',
     ]);
     expect(LINK_LISTS).toEqual(['homeSections.contactLinks']);
   });

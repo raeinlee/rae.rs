@@ -6,7 +6,8 @@
 //   file it only asks whether drafts/ holds the same path (ADR-0108). It fails on any other path,
 //   a draft key, an item marked mock, and a path both published and in drafts/.
 // - private: the tree and drafts/, each draft at the path publishing it would give, listed in
-//   preview.json; a type with no document in either falls back to the mock tree's.
+//   preview.json; a type with no document in either falls back to the mock tree's. preview.json
+//   also lists every prepared item marked mock, so the build shows the mock marker (S2.9).
 // - preview: the mock tree only, never its drafts/.
 //
 // The projection (§4.4.5) checks everything else in each file. Not yet wired into the build (S2.7).
@@ -68,7 +69,11 @@ export function prepare({ mode, tree, mock, target }: PrepareOptions): string[] 
   const files = new Map(sources.map(({ path, bytes }) => [path, bytes]));
   const paths = [...files.keys()].sort();
   if (drafts) {
-    const listed = JSON.stringify({ drafts: paths.filter((path) => drafts.has(path)) });
+    const mock = new Set(sources.filter((source) => source.mock).map(({ path }) => path));
+    const listed = JSON.stringify({
+      drafts: paths.filter((path) => drafts.has(path)),
+      mock: paths.filter((path) => mock.has(path)),
+    });
     files.set(PREVIEW_FILE, new TextEncoder().encode(listed));
     paths.push(PREVIEW_FILE);
   }

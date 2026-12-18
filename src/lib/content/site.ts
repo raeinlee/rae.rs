@@ -6,9 +6,11 @@
 // them.
 
 import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { readImageHosts } from '../images/hosts.ts';
-import { isProduction, LOG_KINDS, preparedRoot, sourceRootName } from './collections.ts';
+import { buildMode, LOG_KINDS, preparedRoot, sourceRootName } from './collections.ts';
+import { readPreviewList } from './drafts.ts';
 import type { LogKind } from './log.ts';
 
 export const SITE_FILE = 'site.yml';
@@ -72,10 +74,15 @@ export interface Copy {
     notFoundDescription: string;
     personName: string;
   };
+  /** The private preview (R-PUB-04): the words that mark a draft wherever it shows. */
+  private: { draftMarker: string };
 }
 
 export interface Site extends Copy {
-  /** True for every preview build, whose copy and content are mock, which the footer marks (R-CNT-10). */
+  /**
+   * True when the build shows mock content, which the footer marks (R-CNT-10): every preview
+   * build, and a private build with an item marked mock, such as mock filling a missing type.
+   */
   mock: boolean;
 }
 
@@ -123,6 +130,7 @@ export const REQUIRED = [
   'meta.aboutDescription',
   'meta.notFoundDescription',
   'meta.personName',
+  'private.draftMarker',
 ];
 
 /** The paths in REQUIRED that hold a list of links, each with a label and an address. */
@@ -233,6 +241,11 @@ export function imageHosts(env: Env = process.env, cwd: string = process.cwd()):
 
 /** The site copy of the build that `env` describes, run from `cwd`. */
 export function loadSite(env: Env = process.env, cwd: string = process.cwd()): Site {
-  const production = isProduction(env);
-  return { ...chooseCopy(readSiteFile(env, cwd), production), mock: !production };
+  const mode = buildMode(env);
+  const copy = chooseCopy(readSiteFile(env, cwd), mode === 'production');
+  const mock =
+    mode === 'private'
+      ? readPreviewList(mode, fileURLToPath(preparedRoot(cwd))).mock.length > 0
+      : mode === 'preview';
+  return { ...copy, mock };
 }

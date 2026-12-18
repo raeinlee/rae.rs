@@ -3,10 +3,11 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
 // A post page (R-CNT-02): title, date, tags and body. Maths and code are already HTML when the
 // site is built (R-CNT-07, ADR-0039), so the page ships no client JS. The block footer
-// (R-CNT-03) arrives in M2.
+// (R-CNT-03) arrives in M2. In a private build, a draft carries the draft marker (R-PUB-04).
 import { getCollection, render } from 'astro:content';
 import Page from '../../components/Page.astro';
 import { isoDay } from '../../lib/content/dates.ts';
+import { loadDrafts } from '../../lib/content/drafts.ts';
 import { publishedNewestFirst } from '../../lib/content/posts.ts';
 import { loadSite } from '../../lib/content/site.ts';
 import { blogPosting } from '../../lib/page/meta.ts';
@@ -22,7 +23,8 @@ export async function getStaticPaths() {
 const { post } = Astro.props;
 const { title, summary, date, tags, lang } = post.data;
 const { Content } = await render(post);
-const { posts: copy, meta } = loadSite();
+const { posts: copy, meta, private: privateCopy } = loadSite();
+const draft = loadDrafts().has('posts', post.id);
 ---
 
 <Page
@@ -32,6 +34,7 @@ const { posts: copy, meta } = loadSite();
   jsonLd={blogPosting(post.data, Astro.url.pathname, meta.personName)}
 >
   <article>
+    {draft && <p class="draft-marker">{privateCopy.draftMarker}</p>}
     <h1 lang={lang} dir="auto">{title}</h1>
     <dl class="meta post-meta">
       <div>

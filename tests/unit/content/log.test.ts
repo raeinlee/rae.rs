@@ -70,4 +70,17 @@ describe('timeline', () => {
     timeline(list, kinds);
     expect(list.map((e) => e.title)).toEqual(['old', 'new']);
   });
+
+  it("keeps a private build's draft mark on the entry, and adds none otherwise (R-PUB-04)", () => {
+    const draft = { ...entry('2025-01-01', 'draft'), draft: true };
+    const shown = timeline([entry('2024-01-01', 'published'), draft], kinds);
+    expect(shown.map((e) => [e.title, e.draft])).toEqual([
+      ['draft', true],
+      ['published', undefined],
+    ]);
+    expect(Object.hasOwn(shown[1] as object, 'draft')).toBe(false);
+    expect(Object.hasOwn(timeline([{ ...draft, draft: false }], kinds)[0] as object, 'draft')).toBe(
+      false,
+    );
+  });
 });
