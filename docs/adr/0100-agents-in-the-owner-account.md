@@ -6,6 +6,9 @@
 - Whitepaper: 0.13.0, §2.5, §4.6.1, §4.7, §6.7, §8 (M2, M5), §9 (D-13), §10
 - Supersedes: ADR-0068 in part (the Engineering account). Its Owner and Signer accounts, the
   `700` homes, the two-account group and the exchange folder stand.
+- Clarified by whitepaper 0.17.3 (2026-12-20): "the owner's GitHub login" in item 4 is the login
+  signed in on the Owner account, which an agent could reach. Agents work on GitHub as their own
+  account, `agent-tenx` (OD-11), which reaches this repository only. The decision is unchanged.
 
 ## Context
 
