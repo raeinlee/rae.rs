@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.17.2 |
-| Date | 2026-12-19 |
+| Version | 0.17.3 |
+| Date | 2026-12-20 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.17.3: Says which account is which. Coding agents run in the owner's macOS account and work on GitHub as an account of their own, `agent-tenx`, with the Write role on this repository only (OD-11). The owner's own GitHub login is also signed in on that Mac, so an agent could still reach the ledger repository; the risk ADR-0100 accepted is unchanged. The Abstract and §2.5 said "an account of their own" and "the owner's GitHub login" without saying which kind of account. No requirement, gate or threshold changes.
 - 0.17.2: Brought §2.5's trust-boundary table in line with ADR-0113. For the private preview, the network is denied to the build, and the server listens on `127.0.0.1` only; the row said "denied" for both. Nothing else changes.
 - 0.17.1: Brought the spec in line with ADR-0113. §2.5's store table gains `~/vpw/private-preview`, the file that holds the private preview's base path. §4.6.1 names the command that starts the preview, `pnpm preview:private <store> [--port <n>]`, and says a private build runs only with network access denied. §4.7's row on a compromised dependency says what that denial doesn't cover. No requirement or threshold changes.
 - 0.17.0: The owner's decision of 2026-12-14 (ADR-0106, D-30 changed). The owner's image hosts move from code to `site.yml`, under `image_hosts`, so the repository never names them; `i.ytimg.com` stays fixed in code (§4.8). `site.yml` holds this one piece of owner data besides copy (§2.3). The build writes the CSP's `img-src` from the two lists. Protocol v1 and §3 are unchanged.
@@ -64,7 +65,7 @@ This is the plan for a personal website that works as a tech blog, a portfolio o
 
 The page itself is quiet: text, two typefaces, one accent color. The one loud object is a live ASCII rendering of the curve y² = x³ + 7 (the secp256k1 equation) over the complex numbers, where it is a torus.
 
-The site is built by AI agents whose code the owner does not read. The agents work in an account of their own and never see real content or the key. Confidence comes from a gauntlet of executable constraints defined in §2 and §6. **Those two sections are binding. Everything else is specification.**
+The site is built by AI agents whose code the owner does not read. The agents run in the owner's macOS account, work on GitHub as an account of their own, and never see real content or the key. Confidence comes from a gauntlet of executable constraints defined in §2 and §6. **Those two sections are binding. Everything else is specification.**
 
 ---
 
@@ -241,7 +242,7 @@ Two macOS accounts on the owner's Mac separate the key from everything else. The
 - Code reaches the Owner account only as a clean extract, from public GitHub, of the adopted commit (§4.6) or of a commit being evaluated for adoption.
 - The Owner and Signer accounts exchange files through one folder, in a group of exactly those two accounts (mode `2770`).
 - The owner enters the Signer account at the login window, so each approval happens on the system's secure input path.
-- Only the owner pushes to the ledger repository. Agents use the owner's GitHub login, which can reach it; the owner accepts this, because a record that verifies still needs the key, the ledger repository's CI rejects any change to a record (R-CRY-07), and the daily check is red on a tip mismatch (§4.6.5, ADR-0100).
+- Only the owner pushes to the ledger repository. Agents commit, push and open pull requests as a GitHub account of their own, `agent-tenx`, with the Write role on this repository only and no admin rights (OD-11). The owner's own GitHub login is also signed in on the Owner account, so an agent could reach the ledger repository with it; the owner accepts this, because a record that verifies still needs the key, the ledger repository's CI rejects any change to a record (R-CRY-07), and the daily check is red on a tip mismatch (§4.6.5, ADR-0100).
 - Before anything relies on this separation, and again after each macOS upgrade, the owner checks it: the Signer account can't read the owner's home or the store, and the Owner account can't read the Signer's home.
 
 **The editorial store** (ADR-0072):
