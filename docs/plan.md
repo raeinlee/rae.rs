@@ -1,6 +1,6 @@
 # M2–M7 plan: the snapshot ledger
 
-Source: `docs/whitepaper.md` v0.16.0 (§2.3, §2.5, §3, §4.4, §4.6, §6.1, §8, §9). This file
+Source: `docs/whitepaper.md` v0.17.2 (§2.3, §2.5, §3, §4.4, §4.6, §4.8, §6.1, §8, §9). This file
 records current state and has the lowest authority (§0.8): feature files and gates win, then the
 whitepaper. M1's plan and the M0 plan follow below. Their "How each slice is built", Owner actions,
 Backlog and Assumptions still apply.
@@ -12,7 +12,6 @@ M3 (ASCII), M6 (search) and MX keep their §8 contents and are planned when they
 right after M2's editorial boundary (S2.10); M6 and MX can run any time after it.
 
 **Order** (owner, 2026-12-12, ADR-0099)**:** M1 closed on 2026-12-12 ("M1 close status", below).
-M2 comes next, starting with S2.1, once the owner's "Before S2.1" steps (below) are done.
 1. M2a, the editorial boundary (S2.1 to S2.10).
 2. M3, the ASCII engine. It is planned in this file when it starts. The two tiers of rigor
    (whitepaper §6.1), the light-tier folders and the check that strict code imports no light
@@ -25,9 +24,16 @@ M2 comes next, starting with S2.1, once the owner's "Before S2.1" steps (below) 
    (S5.12a to S5.12c) is part of M5b and lands before S5.13, the genesis rehearsal (R-CRY-18).
 5. M7 last.
 
+**Where M2 stands** (`master` at `2eb0f33`, 2026-12-19): the Status table below is the record.
+The owner's prerequisites ("Before S2.1") are done, and so is every M2a slice not dropped
+except two: S2.4b (the linked-images mock post into the mock build, `snapshot-update`) and S2.10
+(per-mode headers, telemetry off). Neither depends on the other. When both have merged, M3 starts and is planned
+here; M2b and S2.19 follow it, and the reference verifier lands in M5 (step 4).
+
 ## Requirements
 
-24 R-IDs are due by the close of M2, M4 and M5 (`docs/requirements.yml`); none is due in M7. A
+24 R-IDs are due by the close of M2, M4 and M5 (`docs/requirements.yml`: 7, 8 and 9 entries;
+the file's header comment says M2 8); none is due in M7. A
 requirement's milestone is when its first tagged scenario is due (ADR-0003); later slices add
 scenarios for its later parts.
 
@@ -116,7 +122,7 @@ ADR-0003).
 | S2.2 G-COPY (`gate-change`) | none | none | dropped (ADR-0104) |
 | S2.3 Copy-coverage scenarios | none | none | dropped (ADR-0104) |
 | S2.4 Markdown only | `m2/s2.4-markdown-only` | G-UNIT, G-DEPS, G-VIS | done (PR #96) |
-| S2.4a Linked images and videos | `m2/s2.4a-linked-images` | G-UNIT, G-BDD, G-VIS, G-HEADERS | todo |
+| S2.4a Linked images and videos | `m2/s2.4a-linked-images` | G-UNIT, G-BDD, G-VIS, G-HEADERS | done (PR #103, ADR-0112) |
 | S2.4b Linked images in the mock build (`snapshot-update`, ADR-0112) | `m2/s2.4b-mock-images` | G-VIS, G-BDD | todo |
 | S2.5 Projection v1 | `m2/s2.5-projection` | G-UNIT, G-KAT, G-MUT | done (PR #97, ADR-0107) |
 | S2.6 Publishable tree and preparation | `m2/s2.6-prepare` | G-UNIT, G-COV | done (PR #98, ADR-0108) |
@@ -173,11 +179,12 @@ ADR-0003).
 Slices have no size limit: P7 and its 400-line target were removed (owner, 2026-12-14,
 whitepaper 0.14.0, ADR-0102).
 
-**Before S2.1** (owner): the owner has moved `src/content/site.yml` out of the repository (D-22),
-so G-BOUNDARY is green on `master` (done, `23906bf`, 2026-12-12). E3 passed on 2026-12-12. The
+**Before S2.1** (owner, done): the owner moved `src/content/site.yml` out of the repository
+(D-22), so G-BOUNDARY was green on `master` (`23906bf`, 2026-12-12). E3 passed on 2026-12-12. The
 owner then withdrew the Engineering account (2026-12-13, ADR-0100): agents run in the Owner
-account, and S2.0a and S2.0b land before S2.1. The owner deletes the `engineer` macOS account;
-the Signer account, the `vpw` group and the exchange folder stay.
+account behind Claude Code's read denial, and S2.0a and S2.0b landed before S2.1 (PRs #87, #88).
+The Signer account, the `vpw` group and the exchange folder stay. Deleting the `engineer` macOS
+account is the owner's step; this plan holds no record that it was done.
 
 **Owner trials.** Three slices wait on a trial only the owner can run. The kits, with their steps,
 expected observations and results templates, are in `docs/ops/experiments/` (its README says how
@@ -203,7 +210,7 @@ report is in `docs/qa/M<n>.md`.
 | M2 | Claude Code's settings deny agents reading the store, `~/.ssh/` and the exchange folder | S2.0b. **Met:** owner check 2026-12-14, all six deny rules listed in `/permissions` |
 | M2 | G-BOUNDARY is red on its patch and green on `master` | S2.1. **Met:** in PR #90, G-SELF caught its patch and G-BOUNDARY passed |
 | M2 | A production build of the sample site never opens `drafts/`, and fails on an unknown path and on a `draft` key | S2.6 (unit, file-access probe), S2.7 (scenarios) |
-| M2 | `private` renders a marked draft only behind its token | S2.9 |
+| M2 | `private` renders a marked draft only behind its token | S2.9 (the token is the base path, ADR-0113) |
 | M2 | A redacted entry's document has no `org` | S2.5, S2.8 |
 | M2 | Known-answer tests pass on the TypeScript side (the reference verifier's are M5's, ADR-0099) | S2.11 to S2.16 |
 | M2 | Mutation score of the protocol libraries ≥ 90 | S2.5, S2.11 to S2.15 (G-MUT, `snapshot` and `chain`) |
@@ -374,12 +381,15 @@ document stays in whitepaper §2.3, without a gate.
 ### S2.9 Private preview
 
 - **R-IDs:** R-PUB-04. **Gates:** G-BDD, G-UNIT.
-- **Adds:** `private` mode served on `127.0.0.1` only, under an unguessable base path read from a
-  file, never from the command line, with a host check; drafts marked from `site.yml`; a build
-  outside `private` refuses `preview.json`. The clean extract of the adopted code arrives in S5.7.
+- **Adds:** `private` mode, built only with network access denied and served by
+  `pnpm preview:private <store>` on `127.0.0.1` only, under an unguessable base path read from
+  `<store>/private-preview`, never from the command line or the environment, with a host check
+  (ADR-0113); drafts marked from `site.yml`; a build outside `private` refuses `preview.json`. The
+  clean extract of the adopted code, which runs the same command, is S5.7's.
 - **Feature:** `features/publication/private-preview.feature`: a marked draft renders only under
-  the base path; another path or host answers 404; its document equals the one production would
-  publish.
+  the base path; another path or host answers 404 with an empty body, and nothing the preview
+  prints shows the base path; its document equals the one production would publish; a private
+  build that could reach the network fails.
 
 ### S2.10 Per-mode headers, telemetry off
 
@@ -734,10 +744,24 @@ D-20); S1.4b's OG image is S4.8; M1 Q4's one-line address change is S7.4; G-MOCK
 `mock.enforceOnRepo` (S7.2) was removed (ADR-0077); G-CHAIN's patches are in S4.3a, and there is
 no production ledger in this repository.
 
+Old slice numbers in the M1 and M0 plans below mean something else today. Their S2.8 (block
+columns, height, fingerprint and hash) is the dropped work above; today's S2.8 changed content
+gates. Their S2.10 (OG images) is S4.8. Their S2.3 (the fixtures ledger G-MOCK looks for) is S4.1's
+fixture chain, with G-MOCK's check in S4.3b. A block is a snapshot of the whole site, not of one
+post, so the home page keeps the latest 5 posts (§3.1), block fields stay under `/chain*` (S4.4,
+S4.5), and a post shows its hash and proof in its verification section (S4.6, S4.7).
+
 ## Spec conflicts
 
-None open. The last one, test first without a tier in `CLAUDE.md` and `.claude/rules/testing.md`,
-is resolved by S2.0b (ADR-0101). Resolved entries follow.
+One open; resolved entries follow it.
+
+- **M4's G-VIS criterion and Q9** (open, found 2026-12-20). §8 (M4) says adding a mock post
+  changes no G-VIS baseline outside `/chain*`, with no exception. Q9 (owner, 2026-12-08) also lets
+  `/` and `/posts/` change where the new post's entry appears, and that rule is stated only in
+  this plan. The plan grants no exception (§0.8): until a `spec-change` restates §8 to match Q9,
+  §8's wording governs S4.7 and M4's close.
+- **Test first without a tier** in `CLAUDE.md` and `.claude/rules/testing.md` (resolved by S2.0b,
+  ADR-0101).
 
 - **R-NFR-03 and late fonts** (resolved by whitepaper v0.11.1, found in S1.8, PR #53). R-NFR-03
   said metric-matched fallbacks make font swapping cause no layout shift, but prose can re-wrap
