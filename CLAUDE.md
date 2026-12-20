@@ -94,8 +94,9 @@ and why in the PR description; the owner opens a `gate-change` or `spec-change` 
 
 ## Accounts (whitepaper §2.5)
 
-Coding agents run in the owner's account (ADR-0100). The signing key lives in the Signer account,
-which you can't reach. The owner's editorial store (`~/vpw/`), `~/.ssh/` and the exchange folder
+Coding agents run in the owner's macOS account (ADR-0100) and work on GitHub as an account of
+their own, `agent-tenx` (OD-11). The signing key lives in the Signer account, which you can't
+reach. The owner's editorial store (`~/vpw/`), `~/.ssh/` and the exchange folder
 (`/Users/Shared/vpw-exchange`) are in reach but off limits: never read, list or search them, by
 any route, and don't ask for access. Claude Code's settings deny these reads; a denial is the
 rule working, not a problem to work around.
