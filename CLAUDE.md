@@ -30,7 +30,8 @@ behavior and evidence, not implementation.
   without a browser goes in `src/lib/`, which is strict. Strict code never imports light code.
 - Every PR references its R-IDs and uses the PR template (whitepaper Appendix C).
 - Spec silent or ambiguous: choose the simplest option consistent with whitepaper §1 and §5,
-  write an ADR in `docs/adr/`, list it under "Assumptions", and keep going.
+  write an ADR in `docs/adr/`, list it under "Assumptions", and keep going. Reversible choices
+  within the visual spec need preview evidence only (§0.4). Explicit ADR rules still apply.
 - Open decisions (whitepaper §9): use the stated default.
 - One commit per logical change. When a later commit only continues or corrects an earlier one
   on the same branch (the same file or topic edited again, a follow-up fix, a "Done" mark),
@@ -55,6 +56,15 @@ behavior and evidence, not implementation.
 - **Maintainability takes precedence over maximalism.** Prefer the simplest sufficient solution. Do not introduce speculative abstractions, unnecessary complexity, redundant tests or unrequested improvements.
 - **Repository state is the source of truth.** Derive context from version-controlled code, documentation and specifications rather than persistent agent memory. Record durable engineering decisions in the repository.
 
+## Visual work
+
+- Start with the affected page in a running mock preview. Iterate there. Judge the result at
+  phone and desktop widths. Batch related refinements before committing or updating baselines.
+- Preserve reading, focus, contrast, scrolling and reduced motion. Keep privacy, publication
+  decisions, verification and testable logic strict even when the change looks visual.
+- Show the owner what changed. Ship a coherent improvement once the requirements hold.
+  Cosmetic follow-ups can wait for feedback. Never treat a passing screenshot as design approval.
+
 ## Finishing a turn
 
 Never run G-SELF unless the owner asks; it runs nightly and on gate-change PRs (OD-8).
@@ -68,8 +78,13 @@ Two hooks guard your work (whitepaper §6.7):
 
 If either hook blocks you, fix the cause. Never weaken a rule, add a suppression without an ADR,
 or work around the hook. Only say a task is done after a commit has passed the pre-commit hook
-and you have run the tests relevant to your change. Before opening a PR, run `gauntlet:quick`: every gate
-but G-LH, the browser gates and G-SELF. CI runs every gate on the PR (ADR-0059, ADR-0060).
+and you have run the tests relevant to your change. Before opening a PR, follow whitepaper §6.7.
+Judge the whole diff. Only light presentation, matching visual baselines and plan status
+can qualify as appearance only. Preserve meaning, content, data flow, interaction, accessibility,
+privacy and verification. Use focused checks and narrow and wide screenshots or a recording.
+Check both themes for shared styles and reduced motion where relevant. Reuse smoke tests.
+For any other change or doubt, run `pnpm gauntlet:quick`. Add smoke coverage for new
+interactions. Never move code to qualify. Hooks and CI apply to both.
 
 ### How to structure the final output
 
@@ -146,7 +161,7 @@ pnpm test             # unit + property + known-answer tests
 pnpm test:mut         # mutation testing (incremental)
 pnpm test:bdd         # Gherkin acceptance tests on the built site
 pnpm gauntlet         # every gate, in CI order
-pnpm gauntlet:quick   # every gate but G-LH, the browser gates and G-SELF; before each PR
+pnpm gauntlet:quick   # before PRs except appearance-only work (§6.7)
 pnpm gauntlet:nightly  # full mutation run + G-SELF (what CI runs nightly)
 pnpm gauntlet:selftest # G-SELF alone; only when the owner asks
 ```

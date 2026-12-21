@@ -16,7 +16,7 @@ R-…, R-…
 ## Evidence
 - Gate report: (CI comment)
 - Preview: <url>
-- Screenshots or recordings, if visual
+- For visual changes, include a screenshot or recording, affected views and focused checks (§6.7).
 
 ## Assumptions
 - ADR-NNNN: …

@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.17.3 |
-| Date | 2026-12-20 |
+| Version | 0.18.0 |
+| Date | 2026-12-22 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.18.0: Preview reversible visual changes before stabilizing them. Define local evidence for appearance-only work, group M3 by visible outcomes and authorize one coordinated workflow change (§0.4, §2.1, §6.1, §6.7, §8 and Appendices A–C, ADR-0115). CI, hooks, coverage scope, labels, publication rules and the requirements in §3 are unchanged.
 - 0.17.3: Says which account is which. Coding agents run in the owner's macOS account and work on GitHub as an account of their own, `agent-tenx`, with the Write role on this repository only (OD-11). The owner's own GitHub login is also signed in on that Mac, so an agent could still reach the ledger repository; the risk ADR-0100 accepted is unchanged. The Abstract and §2.5 said "an account of their own" and "the owner's GitHub login" without saying which kind of account. No requirement, gate or threshold changes.
 - 0.17.2: Brought §2.5's trust-boundary table in line with ADR-0113. For the private preview, the network is denied to the build, and the server listens on `127.0.0.1` only; the row said "denied" for both. Nothing else changes.
 - 0.17.1: Brought the spec in line with ADR-0113. §2.5's store table gains `~/vpw/private-preview`, the file that holds the private preview's base path. §4.6.1 names the command that starts the preview, `pnpm preview:private <store> [--port <n>]`, and says a private build runs only with network access denied. §4.7's row on a compromised dependency says what that denial doesn't cover. No requirement or threshold changes.
@@ -108,7 +109,7 @@ The site is built by AI agents whose code the owner does not read. The agents ru
 
 Every `R-*` ID MUST be covered by at least one Gherkin scenario tagged with it by the close of its milestone in `requirements.yml` (gate G-TRACE, ADR-0003).
 
-**0.4 When the spec is silent or ambiguous.** Pick the simplest option consistent with §1 and §5. Record it as an ADR in `docs/adr/` and list it under "Assumptions" in the PR. Do not stop work.
+**0.4 When the spec is silent or ambiguous.** Pick the simplest option consistent with §1 and §5. Record assumptions in an ADR in `docs/adr/` and list them in the PR. A reversible visual choice within §5 and the existing requirements needs only preview evidence (§6.7). Explicit ADR requirements still apply. Do not stop work.
 
 **0.5 When a decision in §9 is open.** Use its stated default. Do not block on it.
 
@@ -157,7 +158,7 @@ As a result, the only animated thing on the site is the ASCII object. Everything
 
 ## 2. Development philosophy: the gauntlet
 
-Robert C. Martin ("Uncle Bob") describes not reading the code his agents write. Instead, he chooses to *"surround the agents with extreme constraints"*: unit tests, Gherkin tests, QA procedures, quality metrics, mutation testing, coverage and more. His confidence in the code comes from it having passed all of them. This project adopts that approach completely.
+Robert C. Martin ("Uncle Bob") describes not reading the code his agents write. Instead, he chooses to *"surround the agents with extreme constraints"*: unit tests, Gherkin tests, QA procedures, quality metrics, mutation testing, coverage and more. His confidence in the code comes from it having passed all of them. We use those constraints where failures matter most. Reversible visual choices get early feedback in the preview (§6.7).
 
 ### 2.1 Principles (binding)
 
@@ -171,6 +172,8 @@ Robert C. Martin ("Uncle Bob") describes not reading the code his agents write. 
 | P6 | Determinism | Same inputs give the same hashes, frames and build output, and that is tested. |
 | P8 | Nobody grades their own work | The implementing agent never approves its own PR. A verifier agent with a fresh context runs the QA procedure (§6.6). |
 | P9 | No silent trust | No new runtime dependency without an ADR. Production cryptography comes only from audited libraries (`@noble/*`) and is never hand-rolled. Hand-written math is allowed only for the educational toy curve (§3.3), and it is tested like cryptography. |
+
+Engineering time is scarce. Match the work to the consequence of being wrong. Protect what is published, signed, disclosed or claimed with strict checks. Keep rendering faithful and reading accessible. For reversible visual choices, inspect the result early, ship a coherent improvement and refine it from feedback. A green build confirms the automated checks passed. The owner judges the design in the preview.
 
 P7 (small slices, with a 400-line target per PR) was removed in 0.14.0 (ADR-0102). Its ID is not reused. A slice's size is a matter of judgment.
 
@@ -1239,7 +1242,7 @@ All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate
 | G-BOUNDARY | Editorial boundary | script over the tree being merged | No file under `src/content/` outside `src/content/_mock/`, and every content file under `_mock/` is marked `mock: true`: the repository holds no real content, whoever committed it (§2.3, ADR-0074). Replaces G-HUMAN | PR |
 | G-REDACT | Redaction | script over `dist/` | 0 occurrences of redacted org names | PR |
 | G-REPRO | Reproducible build | script | Two clean builds produce identical output; on Linux, one of them runs with no network | PR (nightly if slow) |
-| G-BENCH | Frame benchmark | Vitest bench | Torus at 64×32: median ≤ 8 ms fails the build, ≤ 4 ms is the target and warns above it | PR |
+| G-BENCH | Frame benchmark | Vitest bench | Torus at 64×32. Target a median of ≤ 4 ms, warn above 4 ms and fail above 8 ms (R-ASC-09) | PR |
 | G-DEPS | Dependencies | `pnpm audit`, license check, ADR check | 0 high or critical vulnerabilities in any package. Every package whose code reaches visitors (what client-side code imports, and the packages they bring with them) has a license on the allowlist in `gates/licenses.json`. Licenses of build and test tools, which never reach visitors, are reported but don't fail the gate. New dependencies need an ADR. | PR |
 | G-SECRETS | Secrets | gitleaks | 0 findings | PR |
 | G-HEADERS | Security headers | test on deploy config | All R-NFR-06 headers present, in both Worker configurations (§4.6.5). The same header scenarios run against production after every deploy and daily; a failure shows on `master`'s newest commit (ADR-0026). | PR; production after deploy + daily |
@@ -1272,7 +1275,7 @@ The runtime budget of the rehearsal is an operational parameter, not part of the
 - **Strict tier:** everything whose mistakes can't be fixed after publication: the protocol core (`src/lib/crypto/`, `src/lib/snapshot/`, `src/lib/chain/`, `src/lib/ec/`), the signer (`signer/`), the publication pipeline, the ledger repository (`ops/ledger-repo/`), `/verify/` (its page and its island), the reference verifier (`tools/reference-verifier/`), and the editorial boundary: anything that decides what gets published (preparation, the publishable tree, the build modes, the content schemas). The pure math in `src/lib/ascii/` and `src/lib/bloom/` (the engine core, R-CRY-15's filter maths, R-CRY-16's curve maths) is strict, at its current mutation limit. Every code folder the light tier doesn't name is strict. Every rule applies: test first (P3), G-COV, G-MUT, G-KAT and the boundary gates.
 - **Light tier:** presentation code, whose mistakes are fixed in the next PR: M3's scenes, islands and their wiring, M6's search UI, styling, layout and page polish. Its folders are `src/components/`, `src/layouts/`, `src/islands/`, `src/styles/` and `src/pages/`, except `src/pages/verify/`, which is strict; `/verify/`'s island lives in a strict folder. In this tier:
   - P3's test-first rule doesn't apply;
-  - G-MUT doesn't run: Stryker mutates only `src/lib/**`, and no light-tier folder is under it;
+  - G-MUT still runs in CI and in the quick profile. Stryker targets only `src/lib/**`, so it never mutates a light-tier file.
   - acceptance is by smoke scenarios (G-BDD) and visual checks (G-VIS).
 - **Both tiers:** every budget visitors feel stays strict: G-LH, G-JS (`size-limit`), G-A11Y, G-BENCH and R-NFR-02. Every other gate runs on both tiers as the table says. G-COV's whole-repo limit (90%) keeps measuring light-tier script files, and no coverage exclude widens for them; islands stay thin wiring, and logic that can be tested without a browser lives in `src/lib/`, in the strict tier (ADR-0099).
 - **Direction:** strict code MUST NOT depend on light code. No file in a strict folder imports from a light-tier folder; G-LINT fails such an import (`gates/scripts/tiers.ts`, which also names the light-tier folders, ADR-0101).
@@ -1283,6 +1286,8 @@ The runtime budget of the rehearsal is an operational parameter, not part of the
 - **M5:** the reference verifier in G-KAT and G-CHAIN, with the cross-implementation fixtures, before the genesis rehearsal (R-CRY-18); the `publish` profile.
 
 Until then, each gate runs as it does today.
+
+**One coordinated workflow change (ADR-0115).** The owner may merge one follow-up `gate-change` PR changing gate selection, frequency and score comparisons together with the runner, reports, CI workflows and workflow tests. This exception to the separate-PR rule also applies in §8 and the active plan. Prove each affected gate as usual. This decision changes local evidence only. CI and P5 still apply as written until that PR updates the executable checks and specification together. The exception expires on its merge.
 
 ### 6.2 Ratchet
 
@@ -1379,7 +1384,14 @@ Instructions in Markdown guide an agent, but Claude Code treats them as context,
 
 **Read denial** (ADR-0100). Agents run in the Owner account (§2.5), so `.claude/settings.json` (owner-controlled) denies them reading `~/vpw/`, `~/.ssh/` and the exchange folder: through Claude Code's file tools, and through the shell commands whose paths it can read (`cat`, `head`, `sed` and the like). Claude Code's Bash sandbox, which would also cover commands that open files themselves, is off (ADR-0101). It is a policy boundary (type P, §4.7): it covers Claude Code only.
 
-**Before a PR.** Agents run `pnpm gauntlet:quick`, the `quick` profile: every gate of the `pr` profile except G-LH, the browser gates (G-BDD, G-A11Y, G-VIS, G-FIT, G-NOJS) and G-SELF. CI runs every gate on the PR, and its `gauntlet` check decides (ADR-0059, ADR-0060).
+**Visual work.** Start with a running mock preview. Iterate on the affected page before preparing permanent tests or baselines for a visual choice. Keep the strict parts of mixed work test-first. A new interaction such as keyboard rotation needs a smoke scenario and the local quick run. A spacing, palette or layout refinement already covered by the existing behavior contract needs no new scenario. Refresh baselines for the chosen design under the existing label and review rules.
+
+**Before a PR.** Use the following rule for the entire diff, including staged and uncommitted work.
+
+- **Appearance only.** The change affects only presentation in light-tier files, its visual baselines and the corresponding plan status. Adjusting home page spacing qualifies if nothing else changes. It preserves content, semantics, interactions, accessibility, privacy, verification results, data flow and trust boundaries. Inspect the affected mock views at narrow and wide widths, check both themes for shared styles or colors and reduced motion for animation. Run relevant focused checks. Show the result in the PR with screenshots or a recording and state what was checked. This replaces the required local `pnpm gauntlet:quick` run for this case only.
+- **Everything else, including uncertainty.** Run `pnpm gauntlet:quick` locally as defined in §6.1. This includes any strict file, new behavior, changed test logic, fixtures, configuration, dependencies, or even CSS that could hide a warning, draft marker or verification state. For visual work include preview evidence too.
+
+All hooks and required CI checks apply in both cases. Fix every failed requirement before merge, even if no check catches it. Keep label scopes, per-snapshot reasons, thresholds, coverage, milestone QA and owner review. No file may move tiers to qualify. The owner may accept reversible polish for a later iteration within the existing requirements.
 
 Claude Code caps consecutive stop-hook continuations (8 by default) and resets the count whenever the agent calls a tool. So an agent that is actively fixing errors keeps going, and one that is stuck stops instead of looping forever.
 
@@ -1547,7 +1559,7 @@ Each milestone ends with the verifier's QA report and an owner review of the pre
 
 ### M2: Editorial boundary and protocol core
 
-Slices for M2, M4, M5 and M7 are planned in `docs/plan.md`. Each new or changed gate ships as its own `gate-change` PR, before or with the first slice it guards.
+Slices for M2, M4, M5 and M7 are planned in `docs/plan.md`. Each gate change follows §6.1. Only one follow-up `gate-change` PR may combine selection, frequency and score comparisons with the runner, reports, workflows and workflow tests. Preserve each gate’s proof. That exception ends on merge and blocks no milestone. CI and P5 remain in force because this policy changes no executable checks.
 
 - **Editorial boundary.** The owner sets up the Owner and Signer accounts (§2.5) and moves `site.yml` out of the repository. The preparation step and the publishable tree; the `draft` field and the render-time filter removed; MDX removed; a single content root for every build; `private` mode behind its token; per-mode `_headers`; Astro telemetry off (R-PUB-04, R-PUB-05). Its gate-changes bring G-BOUNDARY (replacing G-HUMAN) and the changes to G-MOCK, G-REDACT and G-FIT. The feature files for drafts as a location, mock content and the single root, and private preview come with these slices.
 - **Protocol core.** The libraries for protocol v1 (§4.4): projection, documents, tree and proofs, records, mining and verification (R-CRY-01, R-CRY-02, R-CRY-04 to R-CRY-06). Known-answer tests for JCS (RFC 8785), RFC 6962 and Wycheproof, and protocol fixtures produced by the TypeScript implementation. The Python reference verifier comes in M5 (R-CRY-18).
@@ -1561,16 +1573,12 @@ Slices for M2, M4, M5 and M7 are planned in `docs/plan.md`. Each new or changed 
 
 ### M3: ASCII engine
 
-- S3.1 Engine core, grid, tones and golden tests (R-ASC-01).
-- S3.2 Torus scene (R-ASC-02).
-- S3.3 Server-rendered first frame with reserved size (R-ASC-03).
-- S3.4 Island loop, pausing and reduced motion (R-ASC-04).
-- S3.5 Character measurement and responsive grid (R-ASC-05).
-- S3.6 Accessibility and captions (R-ASC-06, R-ASC-08).
-- S3.7 Interaction (R-ASC-07).
-- S3.8 Toy curve math, field scene and 404 (R-ASC-10, R-CRY-16).
-- S3.9 Globe bitmask build step and globe scene on `/about/` (R-ASC-02).
-- S3.10 Benchmark gate (R-ASC-09).
+Use four review points with mock content. The S3 identifiers track capabilities within them. Plan one slice per independently reviewable change and split where label rules or dependencies require it.
+
+1. **See the torus on the home page.** Render the first frame in the reading layout with JS off and space reserved (S3.3, R-ASC-03). Check that a phone reader can find the first story. Include the engine, grid, tones and golden tests (S3.1, R-ASC-01), torus scene (S3.2, R-ASC-02), accessible description and caption (S3.6, R-ASC-06, R-ASC-08). Bring G-BENCH with the first measurable torus under P1 and §6.1 (S3.10, R-ASC-09).
+2. **Try it on a phone and keyboard.** Measure and fit the grid (S3.5, R-ASC-05), animate, pause and respect reduced motion (S3.4, R-ASC-04). Rotate by drag and arrow keys while preserving vertical scrolling (S3.7, R-ASC-07). Check the 12 KB gzipped island budget from its first build (R-ASC-09).
+3. **Explore the other scenes.** Reuse the presentation and access patterns for the draggable globe and its bitmask on `/about/` (S3.9, R-ASC-02) and the toy curve and tappable field on the 404 page (S3.8, R-ASC-02, R-ASC-10, R-CRY-16). Retain the required property tests.
+4. **Check the complete experience.** Recheck S3.10 and all three pages against the exit criteria in milestone QA. Fix failed requirements. Leave optional polish for feedback.
 
 The tiers (§6.1) are in place before M3 (ADR-0101). The engine core, the grid and tones, the scenes' math and the toy curve (S3.1, the math of S3.2 and S3.9, S3.8's curve, S3.10) are strict tier; the first frame's component, the islands, their wiring and the pages (S3.3 to S3.7, the field scene's 404 page, the globe on `/about/`) are light tier.
 
@@ -1746,7 +1754,7 @@ Agents use the default until the owner decides. A row marked "Decided" records t
 The repo's `CLAUDE.md` is the authoritative copy. It is owner-controlled and locked on `master`. It stays under 200 lines and covers:
 
 - which whitepaper sections to open for which task (§0.9), and the order of authority (§0.8);
-- how to work: one slice per branch, test first in the strict tier (§6.1), ADRs for assumptions;
+- how to work: one slice per branch, test first in the strict tier (§6.1), ADRs for assumptions with the visual exception in §0.4, and preview evidence under §6.7.
 - what the Stop hook checks before a turn can end and the pre-commit hook checks before a commit (§6.7);
 - the owner-controlled files and the lock-on-master rule (§2.4);
 - the "never" list from §2.4;
@@ -1761,10 +1769,10 @@ A slice is done when:
 - [ ] Its feature files are tagged with R-IDs (or `@harness` for harness behavior) and approved by the owner.
 - [ ] In the strict tier, tests were written first, and the PR shows them failing before the implementation. In the light tier, its smoke scenarios and G-VIS baselines pass (§6.1).
 - [ ] The final commit passed the pre-commit hook, and the Stop hook passed at the end of the agent's final turn.
-- [ ] `pnpm gauntlet:quick` passes locally and CI is green.
+- [ ] Local evidence meets §6.7 for the whole change and CI is green. Visual changes show the affected views in the PR.
 - [ ] No threshold changed, and the ratchet is level or improved.
 - [ ] The gate report and preview link are on the PR.
-- [ ] Every assumption has an ADR.
+- [ ] Assumptions meet §0.4.
 - [ ] `docs/plan.md` status is updated.
 - [ ] At the end of a milestone, the verifier's QA report is in `docs/qa/`.
 
@@ -1780,7 +1788,7 @@ R-…, R-…
 ## Evidence
 - Gate report: (CI comment)
 - Preview: <url>
-- Screenshots or recordings, if visual
+- For visual changes, include a screenshot or recording, affected views and focused checks (§6.7).
 
 ## Assumptions
 - ADR-NNNN: …

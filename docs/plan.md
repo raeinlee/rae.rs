@@ -1,19 +1,25 @@
 # M2–M7 plan: the snapshot ledger
 
-Source: `docs/whitepaper.md` v0.17.2 (§2.3, §2.5, §3, §4.4, §4.6, §4.8, §6.1, §8, §9). This file
+Source: `docs/whitepaper.md` v0.18.0 (§2.3, §2.5, §3, §4.4, §4.6, §4.8, §6.1, §8, §9). This file
 records current state and has the lowest authority (§0.8): feature files and gates win, then the
 whitepaper. M1's plan and the M0 plan follow below. Their "How each slice is built", Owner actions,
-Backlog and Assumptions still apply.
+Backlog and Assumptions still apply subject to current whitepaper §§0.4 and 6.7.
+For appearance-only changes, narrow and wide mock previews and focused checks replace
+M0's mandatory local quick run, its timing target and its evidence and completion rules
+for that run. Reuse existing smoke tests. Reversible design choices within §0.4 need
+no ADR unless explicitly required. P3 supersedes M1's blanket failing-first unit test
+for light wiring. New interactions need smoke coverage and the local quick run.
+Strict logic stays test-first. Preserve all hook, label, CI and milestone requirements.
 
 These milestones turn M1's site into a chain of authorized states of the whole website (§4.4):
 the editorial boundary and the protocol core (M2), the verifiable site and `/verify/` (M4), the
 publication pipeline, the signer, the ledger and timestamps (M5), then content and launch (M7).
-M3 (ASCII), M6 (search) and MX keep their §8 contents and are planned when they start. M3 runs
+M3 has four review points below. Plan M6 (search) and MX when they start (§8). M3 runs
 right after M2's editorial boundary (S2.10); M6 and MX can run any time after it.
 
 **Order** (owner, 2026-12-12, ADR-0099)**:** M1 closed on 2026-12-12 ("M1 close status", below).
 1. M2a, the editorial boundary (S2.1 to S2.10).
-2. M3, the ASCII engine. It is planned in this file when it starts. The two tiers of rigor
+2. M3, the ASCII engine. Use the review order below. The two tiers of rigor
    (whitepaper §6.1), the light-tier folders and the check that strict code imports no light
    code, came earlier, in S2.0b (owner, 2026-12-14, ADR-0101). They keep G-COV as it is (owner, 2026-12-13,
    option (a), whitepaper §6.1, ADR-0099 amended): the whole-repo limit (90%) measures light-tier
@@ -27,8 +33,25 @@ right after M2's editorial boundary (S2.10); M6 and MX can run any time after it
 **Where M2 stands** (`master` at `2eb0f33`, 2026-12-19): the Status table below is the record.
 The owner's prerequisites ("Before S2.1") are done, and so is every M2a slice not dropped
 except two: S2.4b (the linked-images mock post into the mock build, `snapshot-update`) and S2.10
-(per-mode headers, telemetry off). Neither depends on the other. When both have merged, M3 starts and is planned
-here; M2b and S2.19 follow it, and the reference verifier lands in M5 (step 4).
+(per-mode headers, telemetry off). Neither depends on the other. When both have merged, start M3.
+M2b and S2.19 follow it, and the reference verifier lands in M5 (step 4).
+
+## M3 review order
+
+Show each result with fictional content. The ten S3 references in whitepaper §8 track scope.
+Batch compatible work in one reviewable slice per branch. A review point can span PRs when
+gate, feature and baseline rules require separate changes. Keep the engine maths strict.
+
+| Order | What the owner can review | Scope |
+|---|---|---|
+| 1 | Home with a captioned still torus, including without JS. Can a reader still find the first article on a phone? | S3.1–S3.3, S3.6 and G-BENCH at the first measurable target (S3.10) |
+| 2 | Rotate with keyboard and touch, scroll past it, try reduced motion and resize. | S3.4, S3.5, S3.7 and the hero budget |
+| 3 | Drag the About globe and tap the 404 field. Reuse the accessible framing. | S3.9 and S3.8 |
+| 4 | Review all three pages against the performance limits and milestone QA. | S3.10 recheck and all §8 exit criteria |
+
+For later work, start each slice with what the reader or owner can try. For example, follow
+one mock essay into verification in M4 and rehearse a fixture publication in M5. Preserve the
+existing dependencies and QA. Keep real copy and articles for S7.1.
 
 ## Requirements
 
@@ -83,6 +106,10 @@ ADR-0003).
    A `gate-change` PR can't carry code under `src/`, `scripts/` or `tests/`, so a gate that needs
    new code follows the slice that brings it, and that slice keeps the build interface the
    current gates call (`pnpm build` with `SITE_ENV` and `CONTENT_ROOT`) working.
+   Under §6.1 and ADR-0115, one optional follow-up `gate-change` PR may combine gate
+   selection, frequency and score comparisons with the runner, reports, workflows and
+   workflow tests. Preserve each gate's proof and owner review. This exception ends on
+   merge. CI and P5 still apply because this policy changes no executable checks.
 3. **Feature files ship with the slice that makes them pass,** never in a `spec-change` (G-BDD
    fails a scenario without steps). New feature files are new files on the slice's ordinary
    branch. The one slice that changes locked feature files (S2.7) runs in a session the owner
