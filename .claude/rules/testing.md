@@ -20,6 +20,9 @@ stronger. This file summarizes the whitepaper and CLAUDE.md; where they differ, 
   except `src/pages/verify/`; `gates/scripts/tiers.ts` names them) has no test-first rule. Its
   smoke scenarios (G-BDD) and G-VIS baselines accept it, and it isn't mutated. Islands stay thin
   wiring: logic that can be tested without a browser goes in `src/lib/`, in the strict tier.
+- Use the preview to choose a design. Reuse existing smoke scenarios for appearance-only
+  refinements (§6.7). A new interaction or a changed behavior needs scenario coverage.
+  Keep the existing snapshot rules. Stabilize the chosen result once per coherent change.
 - New behavior a visitor can see gets a scenario in `features/`, tagged with its `@R-…` IDs from
   `docs/requirements.yml`. Harness behavior is tagged `@harness`. Any other `@R-…` tag fails
   G-TRACE.
