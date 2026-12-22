@@ -1,6 +1,6 @@
 # M2–M7 plan: the snapshot ledger
 
-Source: `docs/whitepaper.md` v0.18.0 (§2.3, §2.5, §3, §4.4, §4.6, §4.8, §6.1, §8, §9). This file
+Source: `docs/whitepaper.md` v0.19.0 (§2.3, §2.5, §3, §4.4, §4.6, §4.8, §6.1, §8, §9). This file
 records current state and has the lowest authority (§0.8): feature files and gates win, then the
 whitepaper. M1's plan and the M0 plan follow below. Their "How each slice is built", Owner actions,
 Backlog and Assumptions still apply subject to current whitepaper §§0.4 and 6.7.
@@ -10,6 +10,8 @@ for that run. Reuse existing smoke tests. Reversible design choices within §0.4
 no ADR unless explicitly required. P3 supersedes M1's blanket failing-first unit test
 for light wiring. New interactions need smoke coverage and the local quick run.
 Strict logic stays test-first. Preserve all hook, label, CI and milestone requirements.
+The local quick run leaves out G-MUT; run `node gates/run.mjs --only G-MUT` for strict logic.
+CI runs what the impact decision selects (whitepaper §6.1, ADR-0116), not every gate on every PR.
 
 These milestones turn M1's site into a chain of authorized states of the whole website (§4.4):
 the editorial boundary and the protocol core (M2), the verifiable site and `/verify/` (M4), the
@@ -106,10 +108,7 @@ ADR-0003).
    A `gate-change` PR can't carry code under `src/`, `scripts/` or `tests/`, so a gate that needs
    new code follows the slice that brings it, and that slice keeps the build interface the
    current gates call (`pnpm build` with `SITE_ENV` and `CONTENT_ROOT`) working.
-   Under §6.1 and ADR-0115, one optional follow-up `gate-change` PR may combine gate
-   selection, frequency and score comparisons with the runner, reports, workflows and
-   workflow tests. Preserve each gate's proof and owner review. This exception ends on
-   merge. CI and P5 still apply because this policy changes no executable checks.
+   ADR-0115's one combined workflow change is ADR-0116; its exception is closed.
 3. **Feature files ship with the slice that makes them pass,** never in a `spec-change` (G-BDD
    fails a scenario without steps). New feature files are new files on the slice's ordinary
    branch. The one slice that changes locked feature files (S2.7) runs in a session the owner
@@ -146,6 +145,7 @@ ADR-0003).
 | S2.0a Agents in the Owner account (`spec-change`, ADR-0100) | `spec-change/drop-engineering-account` | none | done (PR #87) |
 | S2.0b Claude Code read denial for the store, `~/.ssh/` and the exchange folder; the two tiers (the strict-imports-no-light check in G-LINT); `CLAUDE.md` and `testing.md` (`gate-change`, ADR-0101) | `gate-change/read-deny-and-light-tier` | G-LINT, G-SELF | done (PR #88) |
 | S2.1 G-BOUNDARY, the `snapshot` mutation area, the TEST-key allowlist (`gate-change`) | `gate-change/g-boundary` | G-BOUNDARY (new), G-MUT, G-SECRETS, G-SELF | done (PR #90, ADR-0103) |
+| Validation by impact: quick without G-MUT, CI's plan job (`gate-change`, ADR-0116) | `gate-change/validation-by-impact` | G-MUT, G-REPRO, G-BDD, G-VIS, G-A11Y, G-RATCHET, G-SELF | in review |
 | S2.2 G-COPY (`gate-change`) | none | none | dropped (ADR-0104) |
 | S2.3 Copy-coverage scenarios | none | none | dropped (ADR-0104) |
 | S2.4 Markdown only | `m2/s2.4-markdown-only` | G-UNIT, G-DEPS, G-VIS | done (PR #96) |

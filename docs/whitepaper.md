@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.18.0 |
+| Version | 0.19.0 |
 | Date | 2026-12-22 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.19.0: Validate by impact (ADR-0116), the coordinated workflow change ADR-0115 allowed, which closes its exception. `pnpm gauntlet:quick` no longer runs G-MUT; `--only G-MUT` runs it during strict work. CI decides from a pull request's trusted base-to-merge diff which jobs to start: a proven cosmetic change (narrowly defined spacing in a listed style file, with its views' baselines) defers G-MUT and G-REPRO to the push to `master` and the daily scheduled run, runs G-BDD in Chromium and G-VIS on the views that file styles, and holds measured scores to their floors; every other change, and every push to `master`, runs every gate and compares scores with `master`. The `gauntlet` check holds every job's reports to the same decision and fails missing, skipped, stale or unexpected work (P4, P5, §6.1, §6.2, §6.3, §6.7, §8, Appendices B and C). Requirements in §3, thresholds, labels, hooks and publication are unchanged.
 - 0.18.0: Preview reversible visual changes before stabilizing them. Define local evidence for appearance-only work, group M3 by visible outcomes and authorize one coordinated workflow change (§0.4, §2.1, §6.1, §6.7, §8 and Appendices A–C, ADR-0115). CI, hooks, coverage scope, labels, publication rules and the requirements in §3 are unchanged.
 - 0.17.3: Says which account is which. Coding agents run in the owner's macOS account and work on GitHub as an account of their own, `agent-tenx`, with the Write role on this repository only (OD-11). The owner's own GitHub login is also signed in on that Mac, so an agent could still reach the ledger repository; the risk ADR-0100 accepted is unchanged. The Abstract and §2.5 said "an account of their own" and "the owner's GitHub login" without saying which kind of account. No requirement, gate or threshold changes.
 - 0.17.2: Brought §2.5's trust-boundary table in line with ADR-0113. For the private preview, the network is denied to the build, and the server listens on `127.0.0.1` only; the row said "denied" for both. Nothing else changes.
@@ -167,8 +168,8 @@ Robert C. Martin ("Uncle Bob") describes not reading the code his agents write. 
 | P1 | Constraints before code | M0 builds the full gauntlet around an empty site. No feature work starts until every gate whose target exists runs and is proven to fail on bad input (G-SELF). G-CHAIN, G-MOCK, G-BENCH and G-BOUNDARY land with their targets, each with its self-test patch in the same slice or in the `gate-change` PR that comes before it. |
 | P2 | Behavior lives in Gherkin | Feature files are the contract and the owner's main review surface. |
 | P3 | Test first | In the strict tier (§6.1), every behavior change starts with a failing test: unit, property or acceptance. The PR SHOULD show the new tests failing before the implementation (the failing run in its evidence). The light tier (§6.1) has no test-first requirement: its tests MAY follow the code, and it is accepted by smoke scenarios (G-BDD) and visual checks (G-VIS). |
-| P4 | Tests must bite | Coverage shows code ran. Mutation testing shows tests notice when it's wrong. Both are gated; mutation testing covers the strict tier (§6.1). |
-| P5 | Ratchet | Thresholds only go up. CI fails if any threshold or measured score drops below `master`. |
+| P4 | Tests must bite | Coverage shows code ran. Mutation testing shows tests notice when it's wrong. Both are gated; mutation testing covers the strict tier (§6.1), on every PR that can change it and on every push to `master`. |
+| P5 | Ratchet | Thresholds only go up. CI fails if any threshold drops below `master`, or any measured score drops below `master`'s, except that a proven cosmetic PR holds its scores to the thresholds' floors; the push that merges it compares with `master` again (§6.1, §6.2). |
 | P6 | Determinism | Same inputs give the same hashes, frames and build output, and that is tested. |
 | P8 | Nobody grades their own work | The implementing agent never approves its own PR. A verifier agent with a fresh context runs the QA procedure (§6.6). |
 | P9 | No silent trust | No new runtime dependency without an ADR. Production cryptography comes only from audited libraries (`@noble/*`) and is never hand-rolled. Hand-written math is allowed only for the educational toy curve (§3.3), and it is tested like cryptography. |
@@ -1214,7 +1215,7 @@ Images are hosted outside the site and linked; no image is a published document 
 
 There are two sets of gates. The **engineering gauntlet** (the table below) runs on every PR in public CI, over mock content, sample sites and the fixture chain. The **publication gate** (the `publish` profile, below) runs locally in the Owner account, over the owner's real candidate, before anything is signed.
 
-All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate locally, in one run. CI runs the same gates in parallel jobs, with G-SELF's patches split across several of them (G-BDD's patches one job per engine) and G-BDD's engines split one per job, and one `gauntlet` check merges their reports (ADR-0059, ADR-0060, ADR-0061, ADR-0089, ADR-0091). `pnpm gauntlet:quick` runs every gate but G-LH, the browser gates and G-SELF (§6.7, ADR-0059, ADR-0060).
+All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate locally, in one run. CI runs the same gates in parallel jobs, with G-SELF's patches split across several of them (G-BDD's patches one job per engine) and G-BDD's engines split one per job, and one `gauntlet` check merges their reports (ADR-0059, ADR-0060, ADR-0061, ADR-0089, ADR-0091). A plan job decides which of those jobs a pull request needs (below, ADR-0116). `pnpm gauntlet:quick` runs every gate but G-LH, the browser gates, G-MUT and G-SELF (§6.7, ADR-0059, ADR-0060, ADR-0116); `node gates/run.mjs --only G-MUT` runs mutation testing on its own.
 
 | ID | Gate | Tool | Pass condition | Runs |
 |---|---|---|---|---|
@@ -1225,7 +1226,7 @@ All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate
 | G-UNIT | Unit and property tests | Vitest, `fast-check` | 100% pass. Each property test runs at least 1,000 cases in CI. | PR |
 | G-KAT | Known-answer tests | Vitest, and the reference verifier | SHA-256 (NIST CAVP short-message vectors), Ed25519 (RFC 8032 §7.1), JCS (RFC 8785 reference test data), RFC 6962 trees and proofs, the worked examples (§4.4.11). Ed25519 edge cases (Wycheproof, and the small-order, mixed-order, non-canonical and torsion-component cases) judged alike by both implementations under §4.4.2's rules. Protocol fixtures produced independently by both implementations, byte-identical, each verified by the other (R-CRY-18). Until the reference verifier lands in M5, the TypeScript side alone | PR |
 | G-COV | Coverage | `@vitest/coverage-v8` | `src/lib/**`: ≥ 98% lines, branches and functions. Whole repo: ≥ 90% | PR |
-| G-MUT | Mutation testing | Stryker | Score ≥ 90 for `crypto`, `snapshot`, `chain`, `ec`. Score ≥ 80 for `ascii`, `bloom`. Incremental on PRs, full nightly. Strict tier only: the light tier isn't mutated (below) | PR + nightly |
+| G-MUT | Mutation testing | Stryker | Score ≥ 90 for `crypto`, `snapshot`, `chain`, `ec`. Score ≥ 80 for `ascii`, `bloom`. Incremental on PRs and pushes, full nightly. Strict tier only: the light tier isn't mutated (below) | PR (deferred for a cosmetic change) + push + nightly |
 | G-GOLD | Golden outputs | Vitest snapshots | ASCII frames at fixed parameters and fingerprint SVGs match exactly. Updates require the `snapshot-update` label. | PR |
 | G-BDD | Acceptance | Playwright, `playwright-bdd` | 100% of scenarios pass against the built site. Every scenario that opens a browser passes in Chromium, WebKit and Firefox. Scenarios that open no browser (those tagged `@harness`, and the build-only scenarios listed in `ONE_ENGINE_SCENARIOS` in `gates/scripts/playwright-gate.ts` (ADR-0059, ADR-0098)) pass in Chromium (ADR-0059). | PR |
 | G-TRACE | Traceability | script | Every R-ID whose milestone is in `trace.enforcedMilestones` has at least one scenario tag. No `@R-*` tag outside `requirements.yml`. Other tags, such as `@harness`, are allowed. | PR |
@@ -1241,7 +1242,7 @@ All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate
 | G-MOCK | No mock in production | script over a production build | A production build of the sample content under `tests/` has 0 mock items, 0 mock strings and doesn't use the fixtures ledger. The repository holds no real content; the publication gate checks the owner's real candidate (R-CNT-10, §4.6). | PR |
 | G-BOUNDARY | Editorial boundary | script over the tree being merged | No file under `src/content/` outside `src/content/_mock/`, and every content file under `_mock/` is marked `mock: true`: the repository holds no real content, whoever committed it (§2.3, ADR-0074). Replaces G-HUMAN | PR |
 | G-REDACT | Redaction | script over `dist/` | 0 occurrences of redacted org names | PR |
-| G-REPRO | Reproducible build | script | Two clean builds produce identical output; on Linux, one of them runs with no network | PR (nightly if slow) |
+| G-REPRO | Reproducible build | script | Two clean builds produce identical output; on Linux, one of them runs with no network | PR (deferred for a cosmetic change) + push + daily |
 | G-BENCH | Frame benchmark | Vitest bench | Torus at 64×32. Target a median of ≤ 4 ms, warn above 4 ms and fail above 8 ms (R-ASC-09) | PR |
 | G-DEPS | Dependencies | `pnpm audit`, license check, ADR check | 0 high or critical vulnerabilities in any package. Every package whose code reaches visitors (what client-side code imports, and the packages they bring with them) has a license on the allowlist in `gates/licenses.json`. Licenses of build and test tools, which never reach visitors, are reported but don't fail the gate. New dependencies need an ADR. | PR |
 | G-SECRETS | Secrets | gitleaks | 0 findings | PR |
@@ -1275,7 +1276,7 @@ The runtime budget of the rehearsal is an operational parameter, not part of the
 - **Strict tier:** everything whose mistakes can't be fixed after publication: the protocol core (`src/lib/crypto/`, `src/lib/snapshot/`, `src/lib/chain/`, `src/lib/ec/`), the signer (`signer/`), the publication pipeline, the ledger repository (`ops/ledger-repo/`), `/verify/` (its page and its island), the reference verifier (`tools/reference-verifier/`), and the editorial boundary: anything that decides what gets published (preparation, the publishable tree, the build modes, the content schemas). The pure math in `src/lib/ascii/` and `src/lib/bloom/` (the engine core, R-CRY-15's filter maths, R-CRY-16's curve maths) is strict, at its current mutation limit. Every code folder the light tier doesn't name is strict. Every rule applies: test first (P3), G-COV, G-MUT, G-KAT and the boundary gates.
 - **Light tier:** presentation code, whose mistakes are fixed in the next PR: M3's scenes, islands and their wiring, M6's search UI, styling, layout and page polish. Its folders are `src/components/`, `src/layouts/`, `src/islands/`, `src/styles/` and `src/pages/`, except `src/pages/verify/`, which is strict; `/verify/`'s island lives in a strict folder. In this tier:
   - P3's test-first rule doesn't apply;
-  - G-MUT still runs in CI and in the quick profile. Stryker targets only `src/lib/**`, so it never mutates a light-tier file.
+  - G-MUT runs in CI, not in the quick profile. Stryker targets only `src/lib/**`, so it never mutates a light-tier file.
   - acceptance is by smoke scenarios (G-BDD) and visual checks (G-VIS).
 - **Both tiers:** every budget visitors feel stays strict: G-LH, G-JS (`size-limit`), G-A11Y, G-BENCH and R-NFR-02. Every other gate runs on both tiers as the table says. G-COV's whole-repo limit (90%) keeps measuring light-tier script files, and no coverage exclude widens for them; islands stay thin wiring, and logic that can be tested without a browser lives in `src/lib/`, in the strict tier (ADR-0099).
 - **Direction:** strict code MUST NOT depend on light code. No file in a strict folder imports from a light-tier folder; G-LINT fails such an import (`gates/scripts/tiers.ts`, which also names the light-tier folders, ADR-0101).
@@ -1287,17 +1288,22 @@ The runtime budget of the rehearsal is an operational parameter, not part of the
 
 Until then, each gate runs as it does today.
 
-**One coordinated workflow change (ADR-0115).** The owner may merge one follow-up `gate-change` PR changing gate selection, frequency and score comparisons together with the runner, reports, CI workflows and workflow tests. This exception to the separate-PR rule also applies in §8 and the active plan. Prove each affected gate as usual. This decision changes local evidence only. CI and P5 still apply as written until that PR updates the executable checks and specification together. The exception expires on its merge.
+**Validation by impact (ADR-0116).** CI decides once, in the gauntlet workflow's plan job (`gates/scripts/impact.ts`), which gates a pull request needs before merge. It reads only the trusted base-to-merge diff: GitHub's merge commit, whose second parent is the PR's head, in a clean tree. No flag, PR text or label buys a shortcut; G-SELF's label only adds work.
+- **Cosmetic:** only modifications, with unchanged modes, of a style file listed with its proven views in `STYLE_VIEWS`, plus existing G-VIS baselines of those views and `docs/plan.md`. Every changed line is printable ASCII: a blank line, a one-line comment, or one margin, padding, gap, or letter or word spacing declaration whose values are `0`, plain `px`, `rem` or `em` numbers, a custom property proven a non-negative length (`--space`), or that property scaled by a positive number in `calc()`. No line height, keyword, percentage, other function or custom property qualifies, and a diff with no readable text lines (a binary file included) is not cosmetic. G-MUT and G-REPRO are deferred to the push to `master` and the daily scheduled run (full G-MUT stays nightly); G-BDD runs in Chromium; G-VIS compares the listed views in every engine, theme and width; G-RATCHET holds measured scores to the floors in `master`'s thresholds.
+- **Behavior:** any other change limited to light-tier code, its baselines and the plan. Every gate runs, G-VIS on every view.
+- **Full:** everything else and every doubt: strict code, owner-controlled files, tests, dependencies, content, a rename, deletion, copy, new path, mode change, unrelated baseline, an empty or untrusted diff. Pushes to `master`, the daily scheduled run and local runs are always full.
+
+Every class keeps the pre-commit hook, G-TYPE, G-LINT, G-UNIT, G-COV, G-A11Y, G-FIT, G-NOJS, G-LH, G-JS and every other gate blocking. G-SELF's jobs start on `gate-change` PRs only. The `gauntlet` check holds every job's reports to the decision: a gate it defers is reported skipped with why and when it runs, and fails if a job ran it; a selected gate no job reported, a selected blocking gate or shard that skipped, G-BDD in other engines, G-VIS on other views, G-RATCHET on another basis, and a job report that is missing, unreadable, from another runner start or without a run id each fail. GitHub ties the artifacts to the workflow run: the check downloads only that run's artifacts and fails unless every job succeeded. A deferred failure surfaces as a red `gauntlet` check on `master`'s push or daily run. The trade-off is later detection: a cosmetic change's mutation, reproducibility and WebKit or Firefox regressions show after merge, not before.
 
 ### 6.2 Ratchet
 
-`gates/thresholds.json` holds every numeric threshold. G-RATCHET compares it, and each measured score, with `master`. When a score improves by more than one point, the next `gate-change` PR raises the threshold to match. Thresholds never go down without an owner-approved ADR.
+`gates/thresholds.json` holds every numeric threshold. G-RATCHET compares it, and each measured score, with `master`: with the scores of `master`'s latest successful push run, the only runs that serve as baselines. It counts only reports its own run wrote, fails a score `master` has whose gate ran and reported none, lists one whose gate the run left out, and, when G-COV is part of the run, fails every blocking coverage floor it has no score for, whether it compares with `master` or with floors. A proven cosmetic PR (§6.1) holds its scores to the floors in `master`'s thresholds, with no new best required; the push that merges it compares with `master` again, so it cannot lower the next baseline. When a score improves by more than one point, the next `gate-change` PR raises the threshold to match. Thresholds never go down without an owner-approved ADR.
 
 ### 6.3 Tamper protection
 
 - `CODEOWNERS` requires owner approval for `gates/**`, `.github/**`, `CODEOWNERS`, `CLAUDE.md`, `.claude/**`, `docs/whitepaper.md`, `docs/requirements.yml`, `features/**`, `lefthook.yml`, `signer/**`, `ops/ledger-repo/**`, `chain.pin.json` and `src/content/**` (except `_mock/`).
 - Claude Code hooks enforce the lock-on-master rule during the session (§6.7), before CI runs.
-- Branch protection on `master`: the `gauntlet` check, which runs every gate and fails if any blocking gate fails, is required, no force pushes, linear history. Wherever GitHub doesn't enforce branch protection or CODEOWNERS (for example, a private repository on the free plan, or before the owner turns the rulesets on), the owner merges only PRs with a green `gauntlet` check, and the repository allows rebase merging only. The owner, the repository's only admin and only human, may bypass these rules; agents work through an account without admin rights, so the rules bind them (OD-11).
+- Branch protection on `master`: the `gauntlet` check, which runs every gate the impact decision selects (§6.1), fails if any blocking gate fails or any selected work is missing, and holds the jobs to that decision, is required, no force pushes, linear history. Wherever GitHub doesn't enforce branch protection or CODEOWNERS (for example, a private repository on the free plan, or before the owner turns the rulesets on), the owner merges only PRs with a green `gauntlet` check, and the repository allows rebase merging only. The owner, the repository's only admin and only human, may bypass these rules; agents work through an account without admin rights, so the rules bind them (OD-11).
 - Label rules: `snapshot-update`, `spec-change` and `gate-change` PRs are each limited to their own kind of change. A `snapshot-update` PR changes snapshots and baselines and the code that causes them, but no owner-controlled file. A `spec-change` PR changes only `features/`, `docs/whitepaper.md`, `docs/requirements.yml`, `docs/plan.md` and `docs/adr/`. A `gate-change` PR changes only `gates/`, `.github/`, `CODEOWNERS`, `CLAUDE.md`, `.claude/`, `docs/adr/`, `package.json` and the lockfile, plus what a harness change needs with them: `lefthook.yml`, `pnpm-workspace.yaml`, `.gitignore`, `features/harness/`, the harness steps (`tests/bdd/steps/stop-hook.steps.ts`), `docs/whitepaper.md` and `docs/plan.md`; and the owner-controlled code of publication, `signer/` and `ops/ledger-repo/` (D-24). A PR carries at most one of these labels. `chain.pin.json` is in no label's scope: the owner adds it once, in an unlabelled PR, and once it is on `master` no PR may change, rename or delete it, whatever its labels (R-CRY-05, ADR-0077). Once only, the `gate-change` PR that brings ADR-0066 may also replace G-VIS's baselines (ADR-0066).
 
 ### 6.4 Gate self-tests (G-SELF)
@@ -1389,7 +1395,9 @@ Instructions in Markdown guide an agent, but Claude Code treats them as context,
 **Before a PR.** Use the following rule for the entire diff, including staged and uncommitted work.
 
 - **Appearance only.** The change affects only presentation in light-tier files, its visual baselines and the corresponding plan status. Adjusting home page spacing qualifies if nothing else changes. It preserves content, semantics, interactions, accessibility, privacy, verification results, data flow and trust boundaries. Inspect the affected mock views at narrow and wide widths, check both themes for shared styles or colors and reduced motion for animation. Run relevant focused checks. Show the result in the PR with screenshots or a recording and state what was checked. This replaces the required local `pnpm gauntlet:quick` run for this case only.
-- **Everything else, including uncertainty.** Run `pnpm gauntlet:quick` locally as defined in §6.1. This includes any strict file, new behavior, changed test logic, fixtures, configuration, dependencies, or even CSS that could hide a warning, draft marker or verification state. For visual work include preview evidence too.
+- **Everything else, including uncertainty.** Run `pnpm gauntlet:quick` locally as defined in §6.1. This includes any strict file, new behavior, changed test logic, fixtures, configuration, dependencies, or even CSS that could hide a warning, draft marker or verification state. For visual work include preview evidence too. Quick leaves out G-MUT: while writing strict logic, run `node gates/run.mjs --only G-MUT`; CI runs it on every PR that can change strict code.
+
+CI's own decision (§6.1) is narrower than this one: it never trusts inspection, only the diff, and treats every change outside its short list as full.
 
 All hooks and required CI checks apply in both cases. Fix every failed requirement before merge, even if no check catches it. Keep label scopes, per-snapshot reasons, thresholds, coverage, milestone QA and owner review. No file may move tiers to qualify. The owner may accept reversible polish for a later iteration within the existing requirements.
 
@@ -1559,7 +1567,7 @@ Each milestone ends with the verifier's QA report and an owner review of the pre
 
 ### M2: Editorial boundary and protocol core
 
-Slices for M2, M4, M5 and M7 are planned in `docs/plan.md`. Each gate change follows §6.1. Only one follow-up `gate-change` PR may combine selection, frequency and score comparisons with the runner, reports, workflows and workflow tests. Preserve each gate’s proof. That exception ends on merge and blocks no milestone. CI and P5 remain in force because this policy changes no executable checks.
+Slices for M2, M4, M5 and M7 are planned in `docs/plan.md`. Each gate change follows §6.1, in its own `gate-change` PR.
 
 - **Editorial boundary.** The owner sets up the Owner and Signer accounts (§2.5) and moves `site.yml` out of the repository. The preparation step and the publishable tree; the `draft` field and the render-time filter removed; MDX removed; a single content root for every build; `private` mode behind its token; per-mode `_headers`; Astro telemetry off (R-PUB-04, R-PUB-05). Its gate-changes bring G-BOUNDARY (replacing G-HUMAN) and the changes to G-MOCK, G-REDACT and G-FIT. The feature files for drafts as a location, mock content and the single root, and private preview come with these slices.
 - **Protocol core.** The libraries for protocol v1 (§4.4): projection, documents, tree and proofs, records, mining and verification (R-CRY-01, R-CRY-02, R-CRY-04 to R-CRY-06). Known-answer tests for JCS (RFC 8785), RFC 6962 and Wycheproof, and protocol fixtures produced by the TypeScript implementation. The Python reference verifier comes in M5 (R-CRY-18).
@@ -1769,7 +1777,7 @@ A slice is done when:
 - [ ] Its feature files are tagged with R-IDs (or `@harness` for harness behavior) and approved by the owner.
 - [ ] In the strict tier, tests were written first, and the PR shows them failing before the implementation. In the light tier, its smoke scenarios and G-VIS baselines pass (§6.1).
 - [ ] The final commit passed the pre-commit hook, and the Stop hook passed at the end of the agent's final turn.
-- [ ] Local evidence meets §6.7 for the whole change and CI is green. Visual changes show the affected views in the PR.
+- [ ] Local evidence meets §6.7 for the whole change and CI is green. Visual changes show the affected views in the PR. A gate the impact decision deferred (§6.1) passes on the push to `master`.
 - [ ] No threshold changed, and the ratchet is level or improved.
 - [ ] The gate report and preview link are on the PR.
 - [ ] Assumptions meet §0.4.
@@ -1786,7 +1794,7 @@ What changed, described from a visitor's or the owner's point of view.
 R-…, R-…
 
 ## Evidence
-- Gate report: (CI comment)
+- Gate report: (CI comment, with the change's impact class and any deferred gates)
 - Preview: <url>
 - For visual changes, include a screenshot or recording, affected views and focused checks (§6.7).
 
