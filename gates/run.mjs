@@ -10,6 +10,9 @@
 // --only runs exactly the named gates, whatever their profile. --except runs the profile's gates
 // but the named ones; CI splits the pr profile into jobs with the two (ADR-0059).
 //
+// Each gate report and the summary record the run's id ($GAUNTLET_RUN), so a reader can tell a
+// report from an earlier run; each gate gets the run's selected gates in $GAUNTLET_GATES.
+//
 // Shared steps (gates/gauntlet/shared/<id>.json) produce what several gates check, such as the
 // built site. A step runs once per run, before the first gate that `needs` it, and every run runs
 // it again: nothing is reused from an earlier run. A gate whose shared step failed fails too.
@@ -50,11 +53,12 @@ import { parseArgs } from 'node:util';
  * @typedef {'pass' | 'fail' | 'skip'} Status
  * @typedef {{ run: string, exitCode: number, durationMs: number, skipped?: string }} StepResult
  * @typedef {{ id: string, title: string, blocking: boolean, status: Status, reason: string | null,
- *   durationMs: number, steps: StepResult[], log: string, result: Record<string, unknown> | null }} GateReport
+ *   durationMs: number, steps: StepResult[], log: string, result: Record<string, unknown> | null,
+ *   run: string }} GateReport
  * @typedef {{ id: string, title: string, status: 'pass' | 'fail', durationMs: number,
  *   steps: StepResult[], log: string }} SharedReport
  * @typedef {{ root: string, gateReportsDir: string, sharedReportsDir: string, profile: string,
- *   runId: string, env: NodeJS.ProcessEnv, ci: boolean, platform: string }} RunContext
+ *   runId: string, gates: string, env: NodeJS.ProcessEnv, ci: boolean, platform: string }} RunContext
  */
 
 /** A problem with the manifests or the arguments, as opposed to a failing gate. */
@@ -469,6 +473,7 @@ async function runGate(gate, ctx, output, failed) {
     ...ctx.env,
     GAUNTLET_PROFILE: ctx.profile,
     GAUNTLET_RUN: ctx.runId,
+    GAUNTLET_GATES: ctx.gates,
     GATE_ID: gate.id,
     GATE_RESULT: resultFile,
   };
@@ -490,6 +495,7 @@ async function runGate(gate, ctx, output, failed) {
     steps,
     log: `${gate.id}.log`,
     result: read.result,
+    run: ctx.runId,
   };
   writeJson(join(ctx.gateReportsDir, `${gate.id}.json`), report);
   return report;
@@ -583,15 +589,17 @@ function startReady(tasks, byKey, jobs, state, after) {
  * @param {string} profile
  * @param {Pick<GateReport, 'id' | 'title' | 'blocking' | 'status' | 'reason' | 'durationMs'>[]} reports
  * @param {Pick<SharedReport, 'id' | 'title' | 'status' | 'durationMs'>[]} shared
- * @param {{ wallMs: number, jobs: number }} timing
+ * @param {{ wallMs: number, jobs: number, run?: string | null }} timing `run` is the run id, which
+ *   every gate report of the run also records
  */
-export function summarize(profile, reports, shared, { wallMs, jobs }) {
+export function summarize(profile, reports, shared, { wallMs, jobs, run = null }) {
   /** @param {Status} s */
   const count = (s) => reports.filter((r) => r.status === s).length;
   const blockingFailure = reports.some((r) => r.blocking && r.status === 'fail');
   return {
     profile,
     status: blockingFailure ? 'fail' : 'pass',
+    run,
     counts: { pass: count('pass'), fail: count('fail'), skip: count('skip') },
     wallMs,
     jobs,
@@ -845,9 +853,11 @@ export async function runGauntlet(options) {
   const dirs = reportDirs(reportsDir, isFullRun(options));
   const ci = env.GITHUB_ACTIONS === 'true';
   const platform = options.platform ?? process.platform;
-  const ctx = { root, ...dirs, profile, runId: randomUUID(), env, ci, platform };
+  const selected = gates.map((g) => g.id).join(',');
+  const ctx = { root, ...dirs, profile, runId: randomUUID(), gates: selected, env, ci, platform };
   const { reports, shared } = await execute(gates, plan(gates, steps, ctx), jobs, write);
-  const summary = summarize(profile, reports, shared, { wallMs: Date.now() - startedAt, jobs });
+  const timing = { wallMs: Date.now() - startedAt, jobs, run: ctx.runId };
+  const summary = summarize(profile, reports, shared, timing);
   writeJson(join(reportsDir, 'gauntlet.json'), summary);
   write(textSummary(summary));
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, markdownSummary(summary));
