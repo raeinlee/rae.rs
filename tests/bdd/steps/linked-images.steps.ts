@@ -1,20 +1,15 @@
-// Steps for features/content/linked-images.feature (whitepaper §4.8, R-NFR-01, ADR-0105). The mock
-// post under tests/fixtures/linked-images/ is added to the mock tree of a clean copy, which is
-// built for preview (site-build.ts), so no page the visual baselines cover changes (ADR-0112). Its
-// images are the same-origin placeholder: requests for it are held until the step lets them
-// through, and nothing reaches another host. No copy is asserted (§2.3).
+// Steps for features/content/linked-images.feature (whitepaper §4.8, R-NFR-01, ADR-0105). The post
+// is the mock post of the served mock build (ADR-0112). Its images are the same-origin placeholder:
+// requests for it are held until the step lets them through, and nothing reaches another host. No
+// copy is asserted (§2.3).
 
-import { cpSync } from 'node:fs';
-import { join } from 'node:path';
 import { expect, type Page, type Route } from '@playwright/test';
-import { MOCK_TREE } from '../../../src/lib/content/collections.ts';
+import { pageRoutes } from '../../../gates/scripts/routes.ts';
 import { PLACEHOLDER_PATH } from '../../../src/lib/images/hosts.ts';
 import { IMAGE_BOX } from '../../../src/lib/markdown/images.ts';
 import { Given, Then, When } from './fixtures.ts';
 import { anyMove, type Box, look, sameStructure, TOLERANCE_PX } from './layout-shift.ts';
-import { copyDir, finishedBuild, runBuild } from './site-build.ts';
 
-const FIXTURE = 'tests/fixtures/linked-images/posts/linked-images.md';
 const POST = '/posts/linked-images/';
 const WAIT_MS = 10_000;
 
@@ -65,12 +60,8 @@ const moment = async (page: Page): Promise<Moment> => {
   return { boxes: (await look(page)).boxes, images: await imageBoxes(page) };
 };
 
-Given('a site built from mock content with a post that shows linked images', ({ visitor }) => {
-  cpSync(FIXTURE, join(copyDir(), MOCK_TREE, 'posts', 'linked-images.md'));
-  runBuild(false);
-  const build = finishedBuild();
-  expect(build.status, build.output).toBe(0);
-  visitor.servedFrom = join(copyDir(), 'dist');
+Given('a site built from mock content with a post that shows linked images', () => {
+  expect(pageRoutes('dist').map((route) => route.url)).toContain(POST);
 });
 
 When('a visitor opens that post while its images are still on their way', async ({ visitor }) => {

@@ -3,13 +3,22 @@
 // stylesheet or a font, so pages stay within the two font families of R-NFR-03 and ship no JS.
 // Code has a few colours of its own, each readable on the page in both themes (R-NFR-04, R-NFR-10).
 
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { markdownConfigDefaults } from '@astrojs/markdown-remark';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { limit, readThresholds } from '../../../gates/scripts/thresholds.ts';
+import { MOCK_TREE, PREPARED_ROOT } from '../../../src/lib/content/collections.ts';
 import { contrastRatio } from '../../../src/lib/design/contrast.ts';
 import { readThemes, THEMES } from '../../../src/lib/design/tokens.ts';
 import { CODE_CLASSES, readClassRules } from '../../../src/lib/markdown/code-classes.ts';
@@ -64,11 +73,23 @@ describe('math', () => {
   it('renders every mock post without a TeX error', async () => {
     const posts = readdirSync(MOCK_POSTS).filter((file) => file.endsWith('.md'));
     expect(posts.length).toBeGreaterThan(0);
-    for (const post of posts) {
-      const html = await render(readFileSync(join(MOCK_POSTS, post), 'utf8'));
-      expect(html, post).not.toContain('katex-error');
-      // No inline style anywhere: G-HTML's no-inline-style (ADR-0049).
-      expect(html, post).not.toMatch(/\sstyle=/);
+    const sources = posts.map((post) => readFileSync(join(MOCK_POSTS, post), 'utf8'));
+    // A post with an image reads its hosts from the build's site.yml, so the test prepares the mock
+    // one itself and needs no earlier build.
+    const cwd = mkdtempSync(join(tmpdir(), 'mock-posts-'));
+    mkdirSync(join(cwd, PREPARED_ROOT), { recursive: true });
+    cpSync(join(MOCK_TREE, 'site.yml'), join(cwd, PREPARED_ROOT, 'site.yml'));
+    const at = vi.spyOn(process, 'cwd').mockReturnValue(cwd);
+    try {
+      for (const [i, post] of posts.entries()) {
+        const html = await render(sources[i] ?? '');
+        expect(html, post).not.toContain('katex-error');
+        // No inline style anywhere: G-HTML's no-inline-style (ADR-0049).
+        expect(html, post).not.toMatch(/\sstyle=/);
+      }
+    } finally {
+      at.mockRestore();
+      rmSync(cwd, { recursive: true, force: true });
     }
   });
 });
