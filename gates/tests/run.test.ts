@@ -341,6 +341,29 @@ describe('shared steps', () => {
     expect(ids[0]).not.toBe(ids[1]);
   });
 
+  it('records the run id in each gate report and the summary, so a later reader can tell a stale report', async () => {
+    const ws = workspace([gate('G-A', ['echo "$GAUNTLET_RUN" > id']), gate('G-B', ['true'])]);
+    expect((await run(ws)).ok).toBe(true);
+    const id = readFileSync(join(ws.root, 'id'), 'utf8').trim();
+    expect(report(ws, 'G-A').run).toBe(id);
+    const summary = JSON.parse(readFileSync(join(ws.reportsDir, 'gauntlet.json'), 'utf8'));
+    expect(summary.run).toBe(id);
+    expect((await run(ws, { only: ['G-B'] })).ok).toBe(true);
+    expect(report(ws, 'G-A').run).toBe(id);
+    expect(report(ws, 'G-B').run).not.toBe(id);
+  });
+
+  it('tells each gate which gates this run selected', async () => {
+    const ws = workspace([
+      gate('G-A', ['test "$GAUNTLET_GATES" = "G-A,G-C"']),
+      gate('G-B', ['true']),
+      gate('G-C', ['test "$GAUNTLET_GATES" = "G-A,G-C"']),
+    ]);
+    expect((await run(ws, { except: ['G-B'] })).ok).toBe(true);
+    expect((await run(ws, { only: ['G-C', 'G-A'] })).ok).toBe(true);
+    expect((await run(ws)).ok).toBe(false);
+  });
+
   it('lists the shared steps in the summary', async () => {
     const ws = workspace([gate('G-A', ['true'], { needs: ['build'] })], [step('build', ['true'])]);
     const { out } = await run(ws);
