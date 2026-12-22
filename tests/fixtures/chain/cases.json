@@ -1,0 +1,126 @@
+{
+  "label": "TEST MATERIAL. Inputs of the protocol v1 fixtures (R-CRY-18). Each state is one block, in order, after a genesis with the message below. The times were chosen so that mining is quick.",
+  "genesis": {
+    "time": 1798761621,
+    "msg": "TEST genesis for the protocol fixtures.\nNot the owner's chain. \"Quotes\", a \\ and 創世 🔗 are here on purpose."
+  },
+  "states": [
+    {
+      "name": "an empty state",
+      "time": 1798761697,
+      "code": "1111111111111111111111111111111111111111",
+      "documents": []
+    },
+    {
+      "name": "one document",
+      "time": 1798761759,
+      "code": "2222222222222222222222222222222222222222",
+      "documents": [
+        {
+          "path": "site.json",
+          "text": "{\"title\":\"TEST site\"}"
+        }
+      ]
+    },
+    {
+      "name": "two documents, given out of order",
+      "time": 1798761763,
+      "code": "3333333333333333333333333333333333333333",
+      "documents": [
+        {
+          "path": "site.json",
+          "text": "{\"title\":\"TEST site\"}"
+        },
+        {
+          "path": "log/2026-01-test.json",
+          "text": "{\"title\":\"TEST log\"}"
+        }
+      ]
+    },
+    {
+      "name": "three documents, one of them empty",
+      "time": 1798761764,
+      "code": "4444444444444444444444444444444444444444",
+      "documents": [
+        {
+          "path": "site.json",
+          "text": "{\"title\":\"TEST site\"}"
+        },
+        {
+          "path": "posts/empty.md",
+          "text": ""
+        },
+        {
+          "path": "work/test-entry.md",
+          "text": "TEST work\n"
+        }
+      ]
+    },
+    {
+      "name": "five documents whose ids share a prefix",
+      "time": 1798761778,
+      "code": "5555555555555555555555555555555555555555",
+      "documents": [
+        {
+          "path": "site.json",
+          "text": "{\"title\":\"TEST site\"}"
+        },
+        {
+          "path": "posts/a.md",
+          "text": "---\n{\"title\":\"TEST a\"}\n---\n"
+        },
+        {
+          "path": "posts/a-b.md",
+          "text": "---\n{\"title\":\"TEST a-b\"}\n---\n"
+        },
+        {
+          "path": "posts/a1.md",
+          "text": "---\n{\"title\":\"TEST a1\"}\n---\n"
+        },
+        {
+          "path": "posts/ab.md",
+          "text": "---\n{\"title\":\"TEST ab\"}\n---\n"
+        }
+      ]
+    },
+    {
+      "name": "eight documents, with text beyond ASCII",
+      "time": 1798761808,
+      "code": "6666666666666666666666666666666666666666",
+      "documents": [
+        {
+          "path": "site.json",
+          "text": "{\"title\":\"TEST site\"}"
+        },
+        {
+          "path": "posts/test-1.md",
+          "text": "---\n{\"title\": \"TEST é\"}\n---\n"
+        },
+        {
+          "path": "posts/test-2.md",
+          "text": "---\n{\"title\": \"TEST 検証\"}\n---\n"
+        },
+        {
+          "path": "posts/test-3.md",
+          "text": "---\n{\"title\": \"TEST 🔗\"}\n---\n"
+        },
+        {
+          "path": "posts/test-4.md",
+          "text": "---\n{\"title\": \"TEST   line separator\"}\n---\n"
+        },
+        {
+          "path": "posts/test-5.md",
+          "text": "---\n{\"title\": \"TEST עברית\"}\n---\n"
+        },
+        {
+          "path": "log/test-1.json",
+          "text": "{\"n\":1}"
+        },
+        {
+          "path": "work/test-1.md",
+          "text": "TEST\twith a tab\n"
+        }
+      ]
+    }
+  ]
+}
