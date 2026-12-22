@@ -1,0 +1,15 @@
+Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-KAT.
+Drops the point predicate on R (§4.4.2, D-27), so the key holder can make a signature that this
+verifier accepts and a cofactorless one, such as libsodium, rejects.
+
+diff --git a/src/lib/chain/signature.ts b/src/lib/chain/signature.ts
+--- a/src/lib/chain/signature.ts
++++ b/src/lib/chain/signature.ts
+@@ -39,7 +39,6 @@
+   const r = sig.subarray(0, POINT_BYTES);
+   return (
+     satisfiesPointPredicate(key) &&
+-    satisfiesPointPredicate(r) &&
+     ed25519.verify(sig, message, key, { zip215: false })
+   );
+ }

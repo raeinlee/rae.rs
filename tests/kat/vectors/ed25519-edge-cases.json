@@ -1,0 +1,513 @@
+{
+  "about": "TEST material. Ed25519 edge cases for protocol v1 (whitepaper 4.4.2, D-27), made with @noble/curves point operations from the public TEST seed of 4.4.11. Every signature is over blockMessage(hash). \"valid\" is the verdict of 4.4.2; \"libraryDefault\" is what ed25519.verify says by ZIP-215 rules, without the point predicate.",
+  "hash": "00001c660d482ec69193941ea95c343a459a8d263a4c3fae119bc830abc47037",
+  "points": [
+    {
+      "name": "the base point",
+      "bytes": "5866666666666666666666666666666666666666666666666666666666666666",
+      "valid": true
+    },
+    {
+      "name": "the TEST public key",
+      "bytes": "3fb130ce3e1d2807bcbe9aa3dd4e9108115bfef5089e0896d0f30bd7b4e26147",
+      "valid": true
+    },
+    {
+      "name": "the base point, negated",
+      "bytes": "58666666666666666666666666666666666666666666666666666666666666e6",
+      "valid": true
+    },
+    {
+      "name": "the identity",
+      "bytes": "0100000000000000000000000000000000000000000000000000000000000000",
+      "valid": false
+    },
+    {
+      "name": "small order: 1 times an order-8 point",
+      "bytes": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+      "valid": false
+    },
+    {
+      "name": "small order: 2 times an order-8 point",
+      "bytes": "0000000000000000000000000000000000000000000000000000000000000080",
+      "valid": false
+    },
+    {
+      "name": "small order: 3 times an order-8 point",
+      "bytes": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+      "valid": false
+    },
+    {
+      "name": "small order: 4 times an order-8 point",
+      "bytes": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "valid": false
+    },
+    {
+      "name": "small order: 5 times an order-8 point",
+      "bytes": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+      "valid": false
+    },
+    {
+      "name": "small order: 6 times an order-8 point",
+      "bytes": "0000000000000000000000000000000000000000000000000000000000000000",
+      "valid": false
+    },
+    {
+      "name": "small order: 7 times an order-8 point",
+      "bytes": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+      "valid": false
+    },
+    {
+      "name": "mixed order: the base point plus 1 times an order-8 point",
+      "bytes": "98519eadf35b995233b51b5cd23e9cc5a28b639b5a4af0ec903cb960d81b7819",
+      "valid": false
+    },
+    {
+      "name": "mixed order: the base point plus 2 times an order-8 point",
+      "bytes": "9bad33f580df7ecc49df5342bac8145d5bedc40f573d1b067f3c4ce449689a15",
+      "valid": false
+    },
+    {
+      "name": "mixed order: the base point plus 3 times an order-8 point",
+      "bytes": "da99e28ba529cdde35a25fba9059e78ecaee239f99755b9b1aa4f65df00803e2",
+      "valid": false
+    },
+    {
+      "name": "mixed order: the base point plus 4 times an order-8 point",
+      "bytes": "9599999999999999999999999999999999999999999999999999999999999999",
+      "valid": false
+    },
+    {
+      "name": "mixed order: the base point plus 5 times an order-8 point",
+      "bytes": "55ae61520ca466adcc4ae4a32dc1633a5d749c64a5b50f136fc3469f27e487e6",
+      "valid": false
+    },
+    {
+      "name": "mixed order: the base point plus 6 times an order-8 point",
+      "bytes": "5252cc0a7f208133b620acbd4537eba2a4123bf0a8c2e4f980c3b31bb69765ea",
+      "valid": false
+    },
+    {
+      "name": "mixed order: the base point plus 7 times an order-8 point",
+      "bytes": "13661d745ad63221ca5da0456fa618713511dc60668aa464e55b09a20ff7fc1d",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: the identity, y = p + 1",
+      "bytes": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: the identity, sign bit set",
+      "bytes": "0100000000000000000000000000000000000000000000000000000000000080",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: the identity, y = p + 1, sign bit set",
+      "bytes": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: the order-2 point, sign bit set",
+      "bytes": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: an order-4 point, y = p",
+      "bytes": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: an order-4 point, y = p, sign bit set",
+      "bytes": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 2, sign bit 0",
+      "bytes": "efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 2, sign bit 1",
+      "bytes": "efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 3, sign bit 0",
+      "bytes": "f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 3, sign bit 1",
+      "bytes": "f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 4, sign bit 0",
+      "bytes": "f1ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 4, sign bit 1",
+      "bytes": "f1ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 5, sign bit 0",
+      "bytes": "f2ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 5, sign bit 1",
+      "bytes": "f2ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 6, sign bit 0",
+      "bytes": "f3ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 6, sign bit 1",
+      "bytes": "f3ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 7, sign bit 0",
+      "bytes": "f4ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 7, sign bit 1",
+      "bytes": "f4ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 8, sign bit 0",
+      "bytes": "f5ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 8, sign bit 1",
+      "bytes": "f5ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 9, sign bit 0",
+      "bytes": "f6ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 9, sign bit 1",
+      "bytes": "f6ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 10, sign bit 0",
+      "bytes": "f7ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 10, sign bit 1",
+      "bytes": "f7ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 11, sign bit 0",
+      "bytes": "f8ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 11, sign bit 1",
+      "bytes": "f8ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 12, sign bit 0",
+      "bytes": "f9ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 12, sign bit 1",
+      "bytes": "f9ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 13, sign bit 0",
+      "bytes": "faffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 13, sign bit 1",
+      "bytes": "faffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 14, sign bit 0",
+      "bytes": "fbffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 14, sign bit 1",
+      "bytes": "fbffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 15, sign bit 0",
+      "bytes": "fcffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 15, sign bit 1",
+      "bytes": "fcffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 16, sign bit 0",
+      "bytes": "fdffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 16, sign bit 1",
+      "bytes": "fdffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 17, sign bit 0",
+      "bytes": "feffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 17, sign bit 1",
+      "bytes": "feffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 18, sign bit 0",
+      "bytes": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "valid": false
+    },
+    {
+      "name": "non-canonical: y = p + 18, sign bit 1",
+      "bytes": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "valid": false
+    },
+    {
+      "name": "not on the curve: y = 2",
+      "bytes": "0200000000000000000000000000000000000000000000000000000000000000",
+      "valid": false
+    }
+  ],
+  "signatures": [
+    {
+      "name": "valid: key and R in the prime-order subgroup",
+      "A": "3fb130ce3e1d2807bcbe9aa3dd4e9108115bfef5089e0896d0f30bd7b4e26147",
+      "sig": "96ab8028871e77406315c94b092580f1830e198db42aa7b64e81ea9d823732c788c05cc6071d012ef30cc1fa7d7c3dd802b8a7ee9c896ed54b9dbeb10a2fcc0d",
+      "valid": true,
+      "libraryDefault": true
+    },
+    {
+      "name": "S plus the group order",
+      "A": "3fb130ce3e1d2807bcbe9aa3dd4e9108115bfef5089e0896d0f30bd7b4e26147",
+      "sig": "96ab8028871e77406315c94b092580f1830e198db42aa7b64e81ea9d823732c77594522322801386c9a9b89d5c761ced02b8a7ee9c896ed54b9dbeb10a2fcc1d",
+      "valid": false,
+      "libraryDefault": false
+    },
+    {
+      "name": "S off by one",
+      "A": "3fb130ce3e1d2807bcbe9aa3dd4e9108115bfef5089e0896d0f30bd7b4e26147",
+      "sig": "96ab8028871e77406315c94b092580f1830e198db42aa7b64e81ea9d823732c789c05cc6071d012ef30cc1fa7d7c3dd802b8a7ee9c896ed54b9dbeb10a2fcc0d",
+      "valid": false,
+      "libraryDefault": false
+    },
+    {
+      "name": "key with an order-2 component",
+      "A": "ae4ecf31c1e2d7f84341655c22b16ef7eea4010af761f7692f0cf4284b1d9eb8",
+      "sig": "96ab8028871e77406315c94b092580f1830e198db42aa7b64e81ea9d823732c7806c52f5c980522b54ba8f6f66c0dacc2873f785f256cc47df0ebbfb72d42d0e",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "R with an order-2 component",
+      "A": "3fb130ce3e1d2807bcbe9aa3dd4e9108115bfef5089e0896d0f30bd7b4e26147",
+      "sig": "57547fd778e188bf9cea36b4f6da7f0e7cf1e6724bd55849b17e15627dc8cd385363545120d86eebb4a35b340ed0ab6c826c6d3a2709d9f2415395be61d06c0a",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "key of order 2",
+      "A": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "sig": "96ab8028871e77406315c94b092580f1830e198db42aa7b64e81ea9d823732c7a7e58e4a5533ab19223698055b91184ec88de3be3746b0cbda57f32f3b14a504",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "R of order 2",
+      "A": "3fb130ce3e1d2807bcbe9aa3dd4e9108115bfef5089e0896d0f30bd7b4e26147",
+      "sig": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7fa1e989810cec6eb684f2d0adb16dadb1f32b7ee47233401644659e13c21f4203",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "key with an order-4 component",
+      "A": "0b960de6df351f76f2bee31d2f1deeeda4a756a7b38e1e6ba3e507707b303a8b",
+      "sig": "96ab8028871e77406315c94b092580f1830e198db42aa7b64e81ea9d823732c7afd208012baf2593d65b6753408180986661a3567bc8f23c8d1ac42e5ee5fc07",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "R with an order-4 component",
+      "A": "3fb130ce3e1d2807bcbe9aa3dd4e9108115bfef5089e0896d0f30bd7b4e26147",
+      "sig": "1d5d4671dcbf944502f108ccfd936dc92521212d5eb48d2d9f5c6298b779000e8a0bf0b314cec8886c92b6c3e71b32369346da5a90da3659ad5cedf2e4fae904",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "key of order 4",
+      "A": "0000000000000000000000000000000000000000000000000000000000000080",
+      "sig": "96ab8028871e77406315c94b092580f1830e198db42aa7b64e81ea9d823732c7a7e58e4a5533ab19223698055b91184ec88de3be3746b0cbda57f32f3b14a504",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "R of order 4",
+      "A": "3fb130ce3e1d2807bcbe9aa3dd4e9108115bfef5089e0896d0f30bd7b4e26147",
+      "sig": "0000000000000000000000000000000000000000000000000000000000000080eb4d70978e2a6ef9d2af6b774996303e8b984e795cb48d105a644b1b555ac601",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "key with an order-8 component",
+      "A": "6dcb477e509ba41d17ea3f523b17a1c91f9ac8e38e875df1c0b834fc41cdaed7",
+      "sig": "96ab8028871e77406315c94b092580f1830e198db42aa7b64e81ea9d823732c706f1112de6c769fb6e16e4a5a37b7f623d81cf61e47c538c5a70121b365a4b01",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "R with an order-8 component",
+      "A": "3fb130ce3e1d2807bcbe9aa3dd4e9108115bfef5089e0896d0f30bd7b4e26147",
+      "sig": "dd27ba6260037dde10782562b9734aedc6102aea6aeb0df6be3e0680665579a7dcd964b21d8774480c612131c5b910dd511d7f2ad3f28ed5d2ed8f68b1d2f40d",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "key of order 8",
+      "A": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+      "sig": "96ab8028871e77406315c94b092580f1830e198db42aa7b64e81ea9d823732c7a7e58e4a5533ab19223698055b91184ec88de3be3746b0cbda57f32f3b14a504",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "R of order 8",
+      "A": "3fb130ce3e1d2807bcbe9aa3dd4e9108115bfef5089e0896d0f30bd7b4e26147",
+      "sig": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037ac1d5ecb24a37e3c04f7172bc36bd15a381392d9faf93886dbaeccc511aa8f70d",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "key is the identity",
+      "A": "0100000000000000000000000000000000000000000000000000000000000000",
+      "sig": "96ab8028871e77406315c94b092580f1830e198db42aa7b64e81ea9d823732c7a7e58e4a5533ab19223698055b91184ec88de3be3746b0cbda57f32f3b14a504",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "R is the identity",
+      "A": "3fb130ce3e1d2807bcbe9aa3dd4e9108115bfef5089e0896d0f30bd7b4e26147",
+      "sig": "0100000000000000000000000000000000000000000000000000000000000000630e6fbb04a4f55682153151d20857acb0866728e51078173b67feabb0ea1802",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "non-canonical key: the identity, y = p + 1",
+      "A": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "sig": "96ab8028871e77406315c94b092580f1830e198db42aa7b64e81ea9d823732c7a7e58e4a5533ab19223698055b91184ec88de3be3746b0cbda57f32f3b14a504",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "non-canonical R: the identity, y = p + 1",
+      "A": "3fb130ce3e1d2807bcbe9aa3dd4e9108115bfef5089e0896d0f30bd7b4e26147",
+      "sig": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f31b181ce61b2168aba55193ee87dab5026cd1a9e976c508b40a762471d8e2702",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "non-canonical key: the identity, sign bit set",
+      "A": "0100000000000000000000000000000000000000000000000000000000000080",
+      "sig": "96ab8028871e77406315c94b092580f1830e198db42aa7b64e81ea9d823732c7a7e58e4a5533ab19223698055b91184ec88de3be3746b0cbda57f32f3b14a504",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "non-canonical R: the identity, sign bit set",
+      "A": "3fb130ce3e1d2807bcbe9aa3dd4e9108115bfef5089e0896d0f30bd7b4e26147",
+      "sig": "0100000000000000000000000000000000000000000000000000000000000080413f3d78d3b4c1864d75d0add103328bd25b92cc33bb6aab56e41b91fd9e9409",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "non-canonical key: the identity, y = p + 1, sign bit set",
+      "A": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "sig": "96ab8028871e77406315c94b092580f1830e198db42aa7b64e81ea9d823732c7a7e58e4a5533ab19223698055b91184ec88de3be3746b0cbda57f32f3b14a504",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "non-canonical R: the identity, y = p + 1, sign bit set",
+      "A": "3fb130ce3e1d2807bcbe9aa3dd4e9108115bfef5089e0896d0f30bd7b4e26147",
+      "sig": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff15c6ae75d43170418bf48ac839fad39421b71060f12ea57d4025d107e4245703",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "non-canonical key: the order-2 point, sign bit set",
+      "A": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "sig": "96ab8028871e77406315c94b092580f1830e198db42aa7b64e81ea9d823732c7a7e58e4a5533ab19223698055b91184ec88de3be3746b0cbda57f32f3b14a504",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "non-canonical R: the order-2 point, sign bit set",
+      "A": "3fb130ce3e1d2807bcbe9aa3dd4e9108115bfef5089e0896d0f30bd7b4e26147",
+      "sig": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff762232b2080ac53848d90f12c02475ba24fb2111eb2b18503c89842b93f0f101",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "non-canonical key: an order-4 point, y = p",
+      "A": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "sig": "96ab8028871e77406315c94b092580f1830e198db42aa7b64e81ea9d823732c7a7e58e4a5533ab19223698055b91184ec88de3be3746b0cbda57f32f3b14a504",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "non-canonical R: an order-4 point, y = p",
+      "A": "3fb130ce3e1d2807bcbe9aa3dd4e9108115bfef5089e0896d0f30bd7b4e26147",
+      "sig": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7fcef40bfc5feda31b701fdcfa7f79eca97b4537f360f51a6d1587ddeca150bb0d",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "non-canonical key: an order-4 point, y = p, sign bit set",
+      "A": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "sig": "96ab8028871e77406315c94b092580f1830e198db42aa7b64e81ea9d823732c7a7e58e4a5533ab19223698055b91184ec88de3be3746b0cbda57f32f3b14a504",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "non-canonical R: an order-4 point, y = p, sign bit set",
+      "A": "3fb130ce3e1d2807bcbe9aa3dd4e9108115bfef5089e0896d0f30bd7b4e26147",
+      "sig": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff412b130d73b291132e03f49c1384c80c13caeb53074818df7c6a80edd6924c0a",
+      "valid": false,
+      "libraryDefault": true
+    },
+    {
+      "name": "torsion in the key and in R cancels, so the cofactorless equation holds too",
+      "A": "6dcb477e509ba41d17ea3f523b17a1c91f9ac8e38e875df1c0b834fc41cdaed7",
+      "sig": "eb88418643ca50ccbab8d672da5fccefc398479604c44e7f131ded7a9bf241ffd0ce1aa15ef27ef046b94f7bb86c08aab1021741e5eca94a2dba56f981b97900",
+      "valid": false,
+      "libraryDefault": true
+    }
+  ]
+}

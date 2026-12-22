@@ -1,0 +1,23 @@
+Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-KAT.
+Verifies Ed25519 with the library default, ZIP-215, which accepts non-canonical encodings and
+small-order keys. The point predicate goes too: behind it, ZIP-215 changes no verdict (ADR-0117).
+
+diff --git a/src/lib/chain/signature.ts b/src/lib/chain/signature.ts
+--- a/src/lib/chain/signature.ts
++++ b/src/lib/chain/signature.ts
+@@ -35,13 +35,8 @@
+ 
+ /** Whether `sig` is a valid signature by `key` over any message. Malformed input is not valid. */
+ export function verifySignature(sig: Uint8Array, message: Uint8Array, key: Uint8Array): boolean {
+-  if (sig.length !== SIGNATURE_BYTES) return false;
+-  const r = sig.subarray(0, POINT_BYTES);
+-  return (
+-    satisfiesPointPredicate(key) &&
+-    satisfiesPointPredicate(r) &&
+-    ed25519.verify(sig, message, key, { zip215: false })
+-  );
++  if (sig.length !== SIGNATURE_BYTES || key.length !== POINT_BYTES) return false;
++  return ed25519.verify(sig, message, key);
+ }
+ 
+ /**
