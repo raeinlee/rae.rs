@@ -7,6 +7,7 @@ import { buildContent } from './src/lib/content/build.ts';
 import { finishImages } from './src/lib/images/finish.ts';
 import { markdown } from './src/lib/markdown/pipeline.ts';
 import { SITE_ADDRESS } from './src/lib/page/feeds.ts';
+import { finishRobots } from './src/lib/page/robots-header.ts';
 
 // Static output only (R-NFR-06, whitepaper §4.1). Posts and work entries are Markdown only
 // (R-CNT-01, ADR-0076). Math and code render at build time through one Markdown pipeline
@@ -18,7 +19,7 @@ import { SITE_ADDRESS } from './src/lib/page/feeds.ts';
 // stops when it fails. Serving dist/ needs no content.
 // After Astro, the build completes the CSP's img-src in dist/_headers from i.ytimg.com and the
 // hosts site.yml lists, and, outside production, serves the mock image placeholder (§4.8,
-// ADR-0106).
+// ADR-0106). A preview build's headers also tell crawlers not to index it (§4.6.1).
 const content = {
   name: 'content',
   hooks: {
@@ -27,7 +28,10 @@ const content = {
       if (command !== 'preview') buildContent(process.env, process.cwd());
     },
     /** @param {{ dir: URL }} options */
-    'astro:build:done': ({ dir }) => finishImages(fileURLToPath(dir), process.env, process.cwd()),
+    'astro:build:done': ({ dir }) => {
+      finishImages(fileURLToPath(dir), process.env, process.cwd());
+      finishRobots(fileURLToPath(dir), process.env);
+    },
   },
 };
 

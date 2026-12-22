@@ -7,7 +7,7 @@ import { findRoutes, pageRoutes } from '../../../gates/scripts/routes.ts';
 import { Then, UNKNOWN_ADDRESS, When } from './fixtures.ts';
 
 /** The headers of each address requested by "I request every address the site serves". */
-const served = new Map<string, Record<string, string>>();
+export const served = new Map<string, Record<string, string>>();
 /** Per page opened: the cookies the browser held, and every response the page brought. */
 const opened = new Map<string, { cookies: number; setCookie: string[]; scripts: string[] }>();
 
