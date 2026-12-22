@@ -238,6 +238,6 @@
     }
   },
   "trace": {
-    "enforcedMilestones": ["M0", "M1"]
+    "enforcedMilestones": ["M0", "M1", "M2"]
   }
 }
