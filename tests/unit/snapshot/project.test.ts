@@ -342,6 +342,24 @@ describe('Markdown checks', () => {
     );
   });
 
+  it('fails on a second definition of a label, which no link uses, naming its line', () => {
+    const body = (second: string) =>
+      post(
+        `A [ref] link.\n\n[ref]: https://example.org/\n${second}: https://example.org/b "note"\n`,
+      );
+    for (const second of ['[ref]', '[REF]', '[ ref ]']) {
+      expect(() => project('posts/a.md', body(second))).toThrow(
+        /has a second link reference definition of \[ ?ref ?\] on line 9, which no link uses/i,
+      );
+    }
+    // The page uses the first definition wherever it stands, so the later one is refused.
+    fails(
+      'posts/a.md',
+      post('[ref]: https://example.org/\n\nA [ref] link.\n\n> [ref]: https://example.org/b\n'),
+      /second/,
+    );
+  });
+
   it('accepts a definition that a link or an image uses, however the label is written', () => {
     for (const use of ['[x][Ref]', '[Ref][]', '[ref]', '![alt][REF]', '[x][ ref ]']) {
       expect(() =>
