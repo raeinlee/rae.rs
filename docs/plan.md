@@ -17,26 +17,26 @@ These milestones turn M1's site into a chain of authorized states of the whole w
 the editorial boundary and the protocol core (M2), the verifiable site and `/verify/` (M4), the
 publication pipeline, the signer, the ledger and timestamps (M5), then content and launch (M7).
 M3 has four review points below. Plan M6 (search) and MX when they start (§8). M3 runs
-right after M2's editorial boundary (S2.10); M6 and MX can run any time after it.
+right after M2 closes (ADR-0118); M6 and MX can run any time after S2.10.
 
-**Order** (owner, 2026-12-12, ADR-0099)**:** M1 closed on 2026-12-12 ("M1 close status", below).
+**Order** (owner, 2026-12-12, ADR-0099; M2b moved before M3 on 2026-12-22, ADR-0118)**:** M1 closed on
+2026-12-12 ("M1 close status", below).
 1. M2a, the editorial boundary (S2.1 to S2.10).
-2. M3, the ASCII engine. Use the review order below. The two tiers of rigor
+2. M2b, the protocol core (S2.11 to S2.16), and M2's QA run (S2.19).
+3. M3, the ASCII engine. Use the review order below. The two tiers of rigor
    (whitepaper §6.1), the light-tier folders and the check that strict code imports no light
    code, came earlier, in S2.0b (owner, 2026-12-14, ADR-0101). They keep G-COV as it is (owner, 2026-12-13,
    option (a), whitepaper §6.1, ADR-0099 amended): the whole-repo limit (90%) measures light-tier
    script files and no coverage exclude widens, so islands stay thin wiring and logic that can be
    tested without a browser goes in `src/lib/`, in the strict tier.
-3. M2b, the protocol core (S2.11 to S2.16), and M2's QA run (S2.19).
 4. M4a, M4b and M5a in that order; M5b and M5c after M5a. The Python reference verifier
    (S5.12a to S5.12c) is part of M5b and lands before S5.13, the genesis rehearsal (R-CRY-18).
 5. M7 last.
 
-**Where M2 stands** (`master` at `2eb0f33`, 2026-12-19): the Status table below is the record.
-The owner's prerequisites ("Before S2.1") are done, and so is every M2a slice not dropped
-except two: S2.4b (the linked-images mock post into the mock build, `snapshot-update`) and S2.10
-(per-mode headers, telemetry off). Neither depends on the other. When both have merged, start M3.
-M2b and S2.19 follow it, and the reference verifier lands in M5 (step 4).
+**Where M2 stands** (2026-12-22): the Status table below is the record. The owner's prerequisites
+("Before S2.1") are done, and so is every M2a slice not dropped. In M2b, S2.11 to S2.14 are merged;
+S2.15 and S2.16 are in review. Merge #119, then #120. S2.19, M2's QA run, follows on the merged result. Then
+start M3. The reference verifier lands in M5 (step 4).
 
 ## M3 review order
 
@@ -145,24 +145,24 @@ ADR-0003).
 | S2.0a Agents in the Owner account (`spec-change`, ADR-0100) | `spec-change/drop-engineering-account` | none | done (PR #87) |
 | S2.0b Claude Code read denial for the store, `~/.ssh/` and the exchange folder; the two tiers (the strict-imports-no-light check in G-LINT); `CLAUDE.md` and `testing.md` (`gate-change`, ADR-0101) | `gate-change/read-deny-and-light-tier` | G-LINT, G-SELF | done (PR #88) |
 | S2.1 G-BOUNDARY, the `snapshot` mutation area, the TEST-key allowlist (`gate-change`) | `gate-change/g-boundary` | G-BOUNDARY (new), G-MUT, G-SECRETS, G-SELF | done (PR #90, ADR-0103) |
-| Validation by impact: quick without G-MUT, CI's plan job (`gate-change`, ADR-0116) | `gate-change/validation-by-impact` | G-MUT, G-REPRO, G-BDD, G-VIS, G-A11Y, G-RATCHET, G-SELF | in review |
+| Validation by impact: quick without G-MUT, CI's plan job (`gate-change`, ADR-0116) | `gate-change/validation-by-impact` | G-MUT, G-REPRO, G-BDD, G-VIS, G-A11Y, G-RATCHET, G-SELF | done (PR #112) |
 | S2.2 G-COPY (`gate-change`) | none | none | dropped (ADR-0104) |
 | S2.3 Copy-coverage scenarios | none | none | dropped (ADR-0104) |
 | S2.4 Markdown only | `m2/s2.4-markdown-only` | G-UNIT, G-DEPS, G-VIS | done (PR #96) |
 | S2.4a Linked images and videos | `m2/s2.4a-linked-images` | G-UNIT, G-BDD, G-VIS, G-HEADERS | done (PR #103, ADR-0112) |
-| S2.4b Linked images in the mock build (`snapshot-update`, ADR-0112) | `m2/s2.4b-mock-images` | G-VIS, G-BDD | todo |
+| S2.4b Linked images in the mock build (`snapshot-update`, ADR-0112) | `m2/s2.4b-mock-images` | G-VIS, G-BDD | done (PR #113) |
 | S2.5 Projection v1 | `m2/s2.5-projection` | G-UNIT, G-KAT, G-MUT | done (PR #97, ADR-0107) |
 | S2.6 Publishable tree and preparation | `m2/s2.6-prepare` | G-UNIT, G-COV | done (PR #98, ADR-0108) |
 | S2.7 Single root, drafts as a location (unlock) | `m2/s2.7-single-root` | G-BDD, G-MOCK, G-VIS | done (PR #99, ADR-0109) |
 | S2.8 G-MOCK, G-REDACT and G-FIT on the single root (`gate-change`) | `gate-change/single-root-gates` | G-MOCK, G-REDACT, G-FIT, G-VIS, G-SELF | done (PR #100, ADR-0110) |
 | S2.9 Private preview | `m2/s2.9-private-preview` | G-BDD, G-UNIT | done (PR #104, ADR-0113) |
-| S2.10 Per-mode headers, telemetry off | `m2/s2.10-mode-headers` | G-BDD, G-HEADERS | todo |
-| S2.11 JCS and the field grammar | `m2/s2.11-jcs-grammar` | G-UNIT, G-KAT, G-MUT | todo |
-| S2.12 Signatures and the point predicate | `m2/s2.12-signatures` | G-KAT, G-MUT | todo |
-| S2.13 Tree, proofs and manifest | `m2/s2.13-tree` | G-UNIT, G-KAT, G-MUT | todo |
-| S2.14 Mining, genesis and records | `m2/s2.14-mining` | G-UNIT, G-KAT, G-MUT | todo |
-| S2.15 Verification | `m2/s2.15-verify` | G-UNIT, G-MUT | todo |
-| S2.16 TEST key and TypeScript fixtures | `m2/s2.16-fixtures` | G-KAT, G-SECRETS | todo |
+| S2.10 Per-mode headers, telemetry off | `m2/s2.10-mode-headers` | G-BDD, G-HEADERS | done (PR #117) |
+| S2.11 JCS and the field grammar | `m2/s2.11-jcs-grammar` | G-UNIT, G-KAT, G-MUT | done (PR #114) |
+| S2.12 Signatures and the point predicate | `m2/s2.12-signatures` | G-KAT, G-MUT | done (PR #115) |
+| S2.13 Tree, proofs and manifest | `m2/s2.13-tree` | G-UNIT, G-KAT, G-MUT | done (PR #116) |
+| S2.14 Mining, genesis and records | `m2/s2.14-mining` | G-UNIT, G-KAT, G-MUT | done (PR #118) |
+| S2.15 Verification | `m2/s2.15-verify` | G-UNIT, G-MUT | in review (PR #119) |
+| S2.16 TEST key and TypeScript fixtures | `m2/s2.16-fixtures` | G-KAT, G-SECRETS | in review (PR #120) |
 | S2.19 M2 QA run | `m2/s2.19-qa` | none | todo |
 | S4.1 Fixture chain and published documents | `m4/s4.1-fixture-chain` | G-BDD, G-REPRO, G-HTML | todo |
 | S4.2 Production Worker configuration | `m4/s4.2-production-config` | G-HEADERS | todo |
