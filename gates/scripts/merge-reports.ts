@@ -1,9 +1,14 @@
 // Merges the reports of CI's gauntlet jobs into one (ADR-0059). Owner-controlled (§2.4).
 //
-//   node gates/scripts/merge-reports.ts <downloaded-dir> <reports-dir> [profile]
+//   node gates/scripts/merge-reports.ts <downloaded-dir> <reports-dir> [profile [decision.json]]
 //
 // The profile defaults to pr, the gauntlet's; the nightly workflow merges its jobs with nightly
-// (ADR-0088).
+// (ADR-0088). The gauntlet passes the impact decision its plan job made (impact.ts, ADR-0116), and
+// the merge holds the jobs to it: a gate it defers is reported skipped, with why and when it runs,
+// and fails if a job ran it anyway; G-BDD must have run in exactly its engines, G-VIS compared
+// exactly its views, and G-RATCHET held scores to its basis. Without a decision every gate runs.
+// A job whose gauntlet.json records its run must hold a report of that run for every gate it
+// lists: a missing or stale report fails the gate.
 //
 // CI runs the pr profile in jobs side by side, each with `gates/run.mjs --only` or `--except`,
 // and uploads each job's reports/ as the artifact gauntlet-reports-<job>. The final `gauntlet`
@@ -49,6 +54,18 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadManifests, markdownSummary, summarize, textSummary } from '../run.mjs';
 
+/**
+ * The parts of impact.ts's Decision the merge reads. Declared here, not imported: the final job
+ * runs this script with nothing installed, and a test keeps its imports to Node and the runner.
+ */
+export interface Decision {
+  class: string;
+  deferred: { gate: string; why: string; when: string }[];
+  bddEngines: string[];
+  visualViews: string | null;
+  scores: 'floors' | 'master';
+}
+
 /** Each job's artifact name starts with this; the rest is the job's name. */
 export const ARTIFACT_PREFIX = 'gauntlet-reports-';
 /** The gate whose patches CI splits across jobs, and merges here (ADR-0061). */
@@ -80,6 +97,7 @@ interface SharedEntry {
 }
 
 interface JobSummary {
+  run?: string | null;
   gates: GateEntry[];
   shared: SharedEntry[];
   wallMs: number;
@@ -360,7 +378,7 @@ function mergeSelftest(
 }
 
 /** What is wrong with how the G-BDD jobs split the engines: a gap, an overlap, a stray job. */
-function engineSplitProblems(shards: Shard[]): string[] {
+function engineSplitProblems(shards: Shard[], engines: readonly string[]): string[] {
   const unselected = shards.filter((s) => !s.result?.selection?.engines).map((s) => s.job);
   const stray =
     unselected.length > 0
@@ -368,7 +386,7 @@ function engineSplitProblems(shards: Shard[]): string[] {
           `${unselected.join(', ')} reported ${ENGINE_GATE} without an engine selection, beside other ${ENGINE_GATE} jobs`,
         ]
       : [];
-  const each = MERGED_ENGINES.flatMap((engine) => {
+  const each = engines.flatMap((engine) => {
     const ran = shards.filter((s) => s.result?.selection?.engines?.includes(engine));
     if (ran.length === 0)
       return [`no job ran ${ENGINE_GATE} in ${engine}, so its scenarios did not run`];
@@ -381,22 +399,49 @@ function engineSplitProblems(shards: Shard[]): string[] {
   return [...stray, ...each];
 }
 
+/** Parts that ran G-BDD in an engine the decision doesn't select (ADR-0116). */
+function unselectedEngines(shards: Shard[], engines: readonly string[]): string[] {
+  return shards.flatMap((s) => {
+    const extra = (s.result?.selection?.engines ?? []).filter((e) => !engines.includes(e));
+    return extra.length === 0
+      ? []
+      : [`${s.job} ran ${ENGINE_GATE} in ${extra.join(', ')}, which this change does not select`];
+  });
+}
+
 /** Merges G-BDD: one job's report as it is, or the reports of the jobs that split its engines. */
 function mergeEngines(
   gate: { id: string; title: string; blocking: boolean },
   jobs: Job[],
   missing: string,
+  engines: readonly string[] = MERGED_ENGINES,
 ): Merged {
   const shards = shardsOf(gate, jobs);
-  if (unsplit(shards)) return { entry: mergeGate(gate, jobs, missing), report: null };
-  const problems = [...engineSplitProblems(shards), ...verdictProblems(shards)];
-  const status: Status = problems.length > 0 ? 'fail' : 'pass';
+  if (unsplit(shards)) {
+    const entry = mergeGate(gate, jobs, missing);
+    const all = MERGED_ENGINES.every((e) => engines.includes(e));
+    if (shards.length === 0 || all) return { entry, report: null };
+    return {
+      entry: failWith(entry, [
+        `one job ran every engine, but this change selects ${engines.join(', ')}`,
+      ]),
+      report: null,
+    };
+  }
+  const problems = [
+    ...engineSplitProblems(shards, engines),
+    ...unselectedEngines(shards, engines),
+    ...verdictProblems(shards),
+  ];
+  const allSkipped = problems.length === 0 && shards.every((s) => s.g.status === 'skip');
+  const status: Status = problems.length > 0 ? 'fail' : allSkipped ? 'skip' : 'pass';
+  const reasons = { fail: problems.join('; '), skip: shards[0]?.g.reason ?? null, pass: null };
   const entry: GateEntry = {
     id: gate.id,
     title: gate.title,
     blocking: gate.blocking,
     status,
-    reason: status === 'fail' ? problems.join('; ') : null,
+    reason: reasons[status],
     durationMs: Math.max(...shards.map((s) => s.g.durationMs)),
   };
   const result = {
@@ -436,13 +481,118 @@ function copyReports(jobs: Job[], out: string) {
   }
 }
 
+/** An entry failed for these problems, after any failure of its own. */
+function failWith(entry: GateEntry, problems: string[]): GateEntry {
+  if (problems.length === 0) return entry;
+  const own = entry.status === 'fail' && entry.reason ? [entry.reason] : [];
+  return { ...entry, status: 'fail', reason: [...own, ...problems].join('; ') };
+}
+
+/** A gate the decision defers: skipped with why and when it runs, or failed if a job ran it. */
+function mergeDeferred(
+  gate: { id: string; title: string; blocking: boolean },
+  jobs: Job[],
+  decision: Decision,
+): GateEntry | null {
+  const deferral = decision.deferred.find((d) => d.gate === gate.id);
+  if (!deferral) return null;
+  const base = { id: gate.id, title: gate.title, blocking: gate.blocking, durationMs: 0 };
+  const ran = jobs.filter((j) => j.summary?.gates.some((g) => g.id === gate.id)).map((j) => j.name);
+  if (ran.length > 0) {
+    const reason = `${ran.join(', ')} ran it, but this change defers it (${decision.class}): each job runs only what the plan selects.`;
+    return { ...base, status: 'fail', reason };
+  }
+  return { ...base, status: 'skip', reason: `deferred: ${deferral.why}; runs ${deferral.when}.` };
+}
+
+/** The result one job's report of a gate holds, when exactly one job reported it. */
+function onlyResult(gate: string, jobs: Job[]): Record<string, unknown> | null | undefined {
+  const found = jobs.filter((j) => j.summary?.gates.some((g) => g.id === gate));
+  const [only] = found;
+  if (found.length !== 1 || !only) return undefined;
+  return readGateResult(only.dir, gate) as Record<string, unknown> | null;
+}
+
+/** What G-VIS and G-RATCHET recorded that differs from the decision. */
+function decisionProblems(id: string, jobs: Job[], decision: Decision): string[] {
+  const result = onlyResult(id, jobs);
+  if (result === undefined) return [];
+  if (id === 'G-VIS') {
+    const selection = result?.selection as { views?: string | null } | undefined;
+    const got = selection?.views ?? null;
+    const want = decision.visualViews;
+    const name = (v: string | null) => (v === null ? 'every view' : `the views matching ${v}`);
+    return got === want ? [] : [`compared ${name(got)}, but this change selects ${name(want)}`];
+  }
+  if (id === 'G-RATCHET') {
+    const basis = result?.basis ?? 'no recorded basis';
+    return basis === decision.scores
+      ? []
+      : [`held scores to ${String(basis)}, but this change's are held to ${decision.scores}`];
+  }
+  return [];
+}
+
+/**
+ * Why a job's report of a gate can't be trusted: listed by a summary without its run's id
+ * (the runner always writes one), missing, unreadable, or from another run.
+ */
+function staleReport(job: Job, id: string): string | null {
+  const run = job.summary?.run;
+  if (!run) return `${job.name}'s summary has no run id`;
+  const file = join(job.dir, 'gates', `${id}.json`);
+  if (!existsSync(file)) return `${job.name} listed it but wrote no report`;
+  try {
+    const written = JSON.parse(readFileSync(file, 'utf8')).run;
+    return written === run
+      ? null
+      : `${job.name}'s report is from another run (${written ?? 'none'}, not ${run})`;
+  } catch {
+    return `${job.name}'s report is not readable`;
+  }
+}
+
+/** The stale or missing reports of each gate, across the jobs that list it. */
+function staleProblems(id: string, jobs: Job[]): string[] {
+  return jobs.flatMap((j) =>
+    (j.summary?.gates ?? []).some((g) => g.id === id) ? (staleReport(j, id) ?? []) : [],
+  );
+}
+
+/** A blocking gate the decision selects must run: its skip fails, unlike a deferral (ADR-0116). */
+function selectedSkip(entry: GateEntry, decision: Decision | null): string[] {
+  if (!decision || !entry.blocking || entry.status !== 'skip') return [];
+  if (decision.deferred.some((d) => d.gate === entry.id)) return [];
+  return [`this change selects it, but it skipped (${entry.reason ?? 'no reason given'})`];
+}
+
+/** One gate's merged entry, and its report when it is not one job's own. */
+function mergeOne(
+  m: { id: string; title: string; blocking: boolean },
+  jobs: Job[],
+  missing: string,
+  decision: Decision | null,
+): Merged {
+  const deferred = decision ? mergeDeferred(m, jobs, decision) : null;
+  if (deferred) return { entry: deferred, report: null };
+  if (m.id === SPLIT_GATE) return mergeSelftest(m, jobs, missing);
+  if (m.id === ENGINE_GATE) return mergeEngines(m, jobs, missing, decision?.bddEngines);
+  const entry = mergeGate(m, jobs, missing);
+  const problems = decision ? decisionProblems(m.id, jobs, decision) : [];
+  return { entry: failWith(entry, problems), report: null };
+}
+
 const jobStatus = (summary: JobSummary | null): 'pass' | 'fail' =>
   summary !== null && !summary.gates.some((g) => g.blocking && g.status === 'fail')
     ? 'pass'
     : 'fail';
 
 /** Merges the downloaded job reports. Returns the exit code: 0 pass, 1 fail. */
-export function mergeReports(io: MergeIo, profile = 'pr'): number {
+export function mergeReports(
+  io: MergeIo,
+  profile = 'pr',
+  decision: Decision | null = null,
+): number {
   const manifests = loadManifests(join(io.root, 'gates', 'gauntlet')).filter((m) =>
     m.profiles.includes(profile),
   );
@@ -451,9 +601,9 @@ export function mergeReports(io: MergeIo, profile = 'pr'): number {
   const missing = unreadable.map((n) => ` ${n} wrote no readable gauntlet.json.`).join('');
   const known = new Set(manifests.map((m) => m.id));
   const merged = manifests.map((m) => {
-    if (m.id === SPLIT_GATE) return { id: m.id, ...mergeSelftest(m, jobs, missing) };
-    if (m.id === ENGINE_GATE) return { id: m.id, ...mergeEngines(m, jobs, missing) };
-    return { id: m.id, entry: mergeGate(m, jobs, missing), report: null };
+    const one = mergeOne(m, jobs, missing, decision);
+    const problems = [...selectedSkip(one.entry, decision), ...staleProblems(m.id, jobs)];
+    return { id: m.id, entry: failWith(one.entry, problems), report: one.report };
   });
   const gates = [...merged.map((m) => m.entry), ...strays(jobs, known, profile)];
   const shared = jobs.flatMap((j) =>
@@ -466,7 +616,11 @@ export function mergeReports(io: MergeIo, profile = 'pr'): number {
     status: jobStatus(j.summary),
     wallMs: j.summary?.wallMs ?? 0,
   }));
-  const summary = { ...summarize(profile, gates, shared, { wallMs, jobs: parallel }), ciJobs };
+  const summary = {
+    ...summarize(profile, gates, shared, { wallMs, jobs: parallel }),
+    ciJobs,
+    ...(decision ? { impact: decision } : {}),
+  };
   copyReports(jobs, io.out);
   for (const m of merged)
     if (m.report !== null)
@@ -491,13 +645,20 @@ export function mergeReports(io: MergeIo, profile = 'pr'): number {
 // Not import.meta.main: Node versions without it would skip this and exit 0, a silent pass.
 const entry = process.argv[1];
 if (entry && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))) {
-  const [input, out, profile] = process.argv.slice(2);
+  const [input, out, profile, decisionFile] = process.argv.slice(2);
+  let decision: Decision | null = null;
+  try {
+    decision = decisionFile ? JSON.parse(readFileSync(decisionFile, 'utf8')) : null;
+  } catch (err) {
+    process.stderr.write(`merge-reports: could not read the impact decision: ${String(err)}\n`);
+    process.exitCode = 1;
+  }
   if (input === undefined || out === undefined) {
     process.stderr.write(
-      'usage: node gates/scripts/merge-reports.ts <downloaded-dir> <reports-dir> [profile]\n',
+      'usage: node gates/scripts/merge-reports.ts <downloaded-dir> <reports-dir> [profile [decision.json]]\n',
     );
     process.exitCode = 2;
-  } else {
+  } else if (process.exitCode !== 1) {
     process.exitCode = mergeReports(
       {
         root: process.cwd(),
@@ -507,6 +668,7 @@ if (entry && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url)
         write: (text) => process.stdout.write(text),
       },
       profile,
+      decision,
     );
   }
 }

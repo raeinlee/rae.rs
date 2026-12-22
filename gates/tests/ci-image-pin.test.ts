@@ -36,12 +36,13 @@ describe('the CI image pin', () => {
   });
 
   it.each([
-    ['gauntlet.yml', 'gates'],
-    ['nightly.yml', 'gates'],
-  ])('%s runs its image jobs in the pinned image, with its options', (file, job) => {
+    // The gauntlet's gate jobs also wait for its plan, which picks them (ADR-0116).
+    ['gauntlet.yml', 'gates', ['image', 'plan']],
+    ['nightly.yml', 'gates', 'image'],
+  ])('%s runs its image jobs in the pinned image, with its options', (file, job, needs) => {
     const jobs = jobsOf(file);
     expect(jobs.image?.uses).toBe('./.github/workflows/ci-image-pin.yml');
-    expect(jobs[job]?.needs).toBe('image');
+    expect(jobs[job]?.needs).toEqual(needs);
     expect(jobs[job]?.container).toEqual({
       image: expr("matrix.in_image && needs.image.outputs.image || ''"),
       options: expr('needs.image.outputs.options'),

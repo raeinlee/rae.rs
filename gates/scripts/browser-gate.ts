@@ -16,6 +16,10 @@
 //   G-VIS's manifest limits it to Linux and the runner skips it elsewhere (ADR-0015). A missing
 //   baseline fails the gate; Playwright writes it, and the gate copies it into reports/ to be
 //   downloaded and committed.
+//   For a proven cosmetic change, G-VIS compares only the views the impact decision names, still
+//   in every engine, theme and width (impact.ts, ADR-0116). It hands the spec the same views in
+//   VISUAL_VIEWS, judges the run against the same cases, and records them in its result, which
+//   the merge holds to the decision. G-A11Y always hands its spec an empty VISUAL_VIEWS: every view.
 
 import { execFileSync } from 'node:child_process';
 import {
@@ -30,6 +34,7 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { decide, pageKey, viewMatches } from './impact.ts';
 import { mockOnlyBuild } from './mock-build.ts';
 import {
   BROWSERS_DIR,
@@ -51,6 +56,8 @@ export const VISUAL_SPEC = 'tests/e2e/visual.spec.ts';
 export const NEW_BASELINES_DIR = 'reports/playwright/new-baselines';
 /** No page has this address, so the host answers it with the not-found page. */
 export const NOT_FOUND_ADDRESS = '/no-page-at-this-address/';
+/** The views G-VIS's spec screenshots, as a pattern over page names; empty for every view. */
+export const VISUAL_VIEWS = 'VISUAL_VIEWS';
 
 export const THEMES = ['light', 'dark'] as const;
 export const WIDTHS = [375, 1280] as const;
@@ -74,9 +81,18 @@ export function screenshotName(url: string, theme: Theme, width: number): string
   return `${base}-${theme}-${width}.png`;
 }
 
-/** Every page in dist/, in each theme, at each width. */
-export function browserCases(dist: string): BrowserCase[] {
-  return pageRoutes(dist).flatMap((route) =>
+/**
+ * Every page in dist/, in each theme, at each width; with `views`, only the pages it names. The
+ * gates always pass `views`; the specs take it from VISUAL_VIEWS, which the gates set.
+ */
+export function browserCases(
+  dist: string,
+  views: string | null = process.env[VISUAL_VIEWS] || null,
+): BrowserCase[] {
+  const routes = pageRoutes(dist).filter(
+    (route) => views === null || viewMatches(views, pageKey(route.url)),
+  );
+  return routes.flatMap((route) =>
     THEMES.flatMap((theme) =>
       WIDTHS.map((width) => ({
         title: `${route.url} ${theme} ${width}px`,
@@ -196,9 +212,11 @@ export interface BrowserIo {
   run: CliRunner;
   /** Builds the site from mock content only and returns the folder holding it (G-VIS). */
   mockBuild: (root: string) => string;
+  /** The views G-VIS compares; by default the impact decision's for `root` and `env` (null: every view). */
+  visualViews?: () => string | null;
 }
 
-type Outcome = { value: string; problems: string[]; metrics: object };
+type Outcome = { value: string; problems: string[]; metrics: object; selection?: object };
 
 const PLAYWRIGHT = 'node_modules/@playwright/test/cli.js';
 const ENGINE_LIST = ENGINES.join(', ');
@@ -211,12 +229,14 @@ export function runSpec(
   spec: string,
   extra: string[],
   cwd = io.root,
+  more: Record<string, string> = {},
 ) {
   const json = join(io.root, 'reports', 'playwright', `${gate}.json`);
   rmSync(json, { force: true });
   const env = {
     PLAYWRIGHT_BROWSERS_PATH: join(io.root, BROWSERS_DIR),
     PLAYWRIGHT_JSON_OUTPUT_FILE: json,
+    ...more,
   };
   const status = io.run(
     cwd,
@@ -243,10 +263,10 @@ export function runProblems(status: number, report: PlaywrightReport, titles: st
 }
 
 function a11y(io: BrowserIo): Outcome {
-  const cases = browserCases(join(io.root, 'dist'));
+  const cases = browserCases(join(io.root, 'dist'), null);
   const pages = cases.length / (THEMES.length * WIDTHS.length);
   const where = `on ${pages} page(s), light and dark, 375 and 1280 px, in ${ENGINE_LIST}`;
-  const { status, report } = runSpec(io, 'a11y', A11Y_SPEC, []);
+  const { status, report } = runSpec(io, 'a11y', A11Y_SPEC, [], io.root, { [VISUAL_VIEWS]: '' });
   if (!report) {
     const problems = [`Playwright wrote no JSON report (exit code ${status}).`];
     return { value: `axe did not run ${where}`, problems, metrics: {} };
@@ -308,10 +328,20 @@ function visual(io: BrowserIo): Outcome {
 
 /** Runs the visual spec in the mock build's copy, which serves and screenshots its dist/. */
 function compare(io: BrowserIo, dir: string): Outcome {
-  const cases = browserCases(join(dir, 'dist'));
-  const pages = cases.length / (THEMES.length * WIDTHS.length);
+  const views = io.visualViews ? io.visualViews() : decide(io.root, io.env).visualViews;
+  const cases = browserCases(join(dir, 'dist'), views);
+  const perPage = THEMES.length * WIDTHS.length;
+  const pages = cases.length / perPage;
+  const all = browserCases(join(dir, 'dist'), null).length / perPage;
+  if (views !== null && pages === 0) {
+    const problems = [
+      `the views matching ${views} select no page of the build, so none was compared.`,
+    ];
+    return { value: 'no view selected', problems, metrics: {}, selection: { views } };
+  }
   const update = ['--update-snapshots=missing'];
-  const { status, report } = runSpec(io, 'visual', VISUAL_SPEC, update, dir);
+  const env = { [VISUAL_VIEWS]: views ?? '' };
+  const { status, report } = runSpec(io, 'visual', VISUAL_SPEC, update, dir, env);
   const created = keepNewBaselines(io, dir);
   const titles = cases.map((c) => c.title);
   const problems = report
@@ -325,9 +355,11 @@ function compare(io: BrowserIo, dir: string): Outcome {
     screenshots: cases.length * ENGINES.length,
     newBaselines: created.length,
   };
-  const where = `${pages} page(s) of the mock-only build, light and dark, 375 and 1280 px, in ${ENGINE_LIST}`;
+  const some = views === null ? `${pages}` : `${pages} of ${all}`;
+  const which = views === null ? '' : ` (the views matching ${views})`;
+  const where = `${some} page(s) of the mock-only build${which}, light and dark, 375 and 1280 px, in ${ENGINE_LIST}`;
   const value = `${where} ${visualVerdict(created.length, problems.length)}`;
-  return { value, problems, metrics };
+  return { value, problems, metrics, ...(views === null ? {} : { selection: { views } }) };
 }
 
 const GATES = { a11y, visual };
