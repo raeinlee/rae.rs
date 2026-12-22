@@ -5,8 +5,8 @@
 // Which paths a mode may read (drafts/, mock entries) is the preparation step's concern (§4.6.1).
 // ADR-0107 adds what §4.4.5's idempotence needs: a string value a YAML escape writes is
 // normalized and checked like the text, and a redacted work entry may omit org.
-// JCS here is §4.4.1's sorted-keys JSON.stringify over the profile; S2.11 brings the shared module.
 
+import { jcs } from '../chain/jcs.ts';
 import { logSchema, postSchema, workSchema } from '../content/collections.ts';
 import { mockFlag, REQUIRED, requireStrings } from '../content/site.ts';
 import { checkMarkdown } from './markdown.ts';
@@ -91,16 +91,6 @@ function validate<T>(
 interface SchemaIssue {
   path: PropertyKey[];
   message: string;
-}
-
-/** JCS over the profile: JSON.stringify with every object's keys sorted (§4.4.1). */
-function jcs(value: unknown): string {
-  if (typeof value !== 'object') return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(jcs).join(',')}]`;
-  const object = value as Fields;
-  // Keys are ASCII (checkValues), so the default sort, by UTF-16 code units, is JCS's order.
-  const keys = Object.keys(object).sort();
-  return `{${keys.map((key) => `${JSON.stringify(key)}:${jcs(object[key])}`).join(',')}}`;
 }
 
 /** A post or work entry: front matter between two --- lines, then the body. */
