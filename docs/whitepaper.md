@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.19.0 |
-| Date | 2026-12-22 |
+| Version | 0.19.1 |
+| Date | 2026-12-23 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.19.1: G-MUT's floor applies to each file as well as each area (§6.1, ADR-0119), so a well-tested area can't hide a weakly tested file. The limits, the ratchet and the requirements in §3 are unchanged.
 - 0.19.0: Validate by impact (ADR-0116), the coordinated workflow change ADR-0115 allowed, which closes its exception. `pnpm gauntlet:quick` no longer runs G-MUT; `--only G-MUT` runs it during strict work. CI decides from a pull request's trusted base-to-merge diff which jobs to start: a proven cosmetic change (narrowly defined spacing in a listed style file, with its views' baselines) defers G-MUT and G-REPRO to the push to `master` and the daily scheduled run, runs G-BDD in Chromium and G-VIS on the views that file styles, and holds measured scores to their floors; every other change, and every push to `master`, runs every gate and compares scores with `master`. The `gauntlet` check holds every job's reports to the same decision and fails missing, skipped, stale or unexpected work (P4, P5, §6.1, §6.2, §6.3, §6.7, §8, Appendices B and C). Requirements in §3, thresholds, labels, hooks and publication are unchanged.
 - 0.18.0: Preview reversible visual changes before stabilizing them. Define local evidence for appearance-only work, group M3 by visible outcomes and authorize one coordinated workflow change (§0.4, §2.1, §6.1, §6.7, §8 and Appendices A–C, ADR-0115). CI, hooks, coverage scope, labels, publication rules and the requirements in §3 are unchanged.
 - 0.17.3: Says which account is which. Coding agents run in the owner's macOS account and work on GitHub as an account of their own, `agent-tenx`, with the Write role on this repository only (OD-11). The owner's own GitHub login is also signed in on that Mac, so an agent could still reach the ledger repository; the risk ADR-0100 accepted is unchanged. The Abstract and §2.5 said "an account of their own" and "the owner's GitHub login" without saying which kind of account. No requirement, gate or threshold changes.
@@ -1226,7 +1227,7 @@ All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate
 | G-UNIT | Unit and property tests | Vitest, `fast-check` | 100% pass. Each property test runs at least 1,000 cases in CI. | PR |
 | G-KAT | Known-answer tests | Vitest, and the reference verifier | SHA-256 (NIST CAVP short-message vectors), Ed25519 (RFC 8032 §7.1), JCS (RFC 8785 reference test data), RFC 6962 trees and proofs, the worked examples (§4.4.11). Ed25519 edge cases (Wycheproof, and the small-order, mixed-order, non-canonical and torsion-component cases) judged alike by both implementations under §4.4.2's rules. Protocol fixtures produced independently by both implementations, byte-identical, each verified by the other (R-CRY-18). Until the reference verifier lands in M5, the TypeScript side alone | PR |
 | G-COV | Coverage | `@vitest/coverage-v8` | `src/lib/**`: ≥ 98% lines, branches and functions. Whole repo: ≥ 90% | PR |
-| G-MUT | Mutation testing | Stryker | Score ≥ 90 for `crypto`, `snapshot`, `chain`, `ec`. Score ≥ 80 for `ascii`, `bloom`. Incremental on PRs and pushes, full nightly. Strict tier only: the light tier isn't mutated (below) | PR (deferred for a cosmetic change) + push + nightly |
+| G-MUT | Mutation testing | Stryker | Score ≥ 90 for `crypto`, `snapshot`, `chain`, `ec`. Score ≥ 80 for `ascii`, `bloom`. Each file in an area must meet the area's score too (ADR-0119). Incremental on PRs and pushes, full nightly. Strict tier only: the light tier isn't mutated (below) | PR (deferred for a cosmetic change) + push + nightly |
 | G-GOLD | Golden outputs | Vitest snapshots | ASCII frames at fixed parameters and fingerprint SVGs match exactly. Updates require the `snapshot-update` label. | PR |
 | G-BDD | Acceptance | Playwright, `playwright-bdd` | 100% of scenarios pass against the built site. Every scenario that opens a browser passes in Chromium, WebKit and Firefox. Scenarios that open no browser (those tagged `@harness`, and the build-only scenarios listed in `ONE_ENGINE_SCENARIOS` in `gates/scripts/playwright-gate.ts` (ADR-0059, ADR-0098)) pass in Chromium (ADR-0059). | PR |
 | G-TRACE | Traceability | script | Every R-ID whose milestone is in `trace.enforcedMilestones` has at least one scenario tag. No `@R-*` tag outside `requirements.yml`. Other tags, such as `@harness`, are allowed. | PR |
