@@ -34,8 +34,8 @@ right after M2 closes (ADR-0118); M6 and MX can run any time after S2.10.
 5. M7 last.
 
 **Where M2 stands** (2026-12-22): the Status table below is the record. The owner's prerequisites
-("Before S2.1") are done, and so is every M2a slice not dropped. In M2b, S2.11 to S2.14 are merged;
-S2.15 and S2.16 are in review. Merge #119, then #120. S2.19, M2's QA run, follows on the merged result. Then
+("Before S2.1") are done, and so is every M2a slice not dropped. M2b (S2.11 to S2.16) is
+merged. S2.19, M2's QA run, is in progress and must pass before M2 closes. Then
 start M3. The reference verifier lands in M5 (step 4).
 
 ## M3 review order
@@ -161,9 +161,9 @@ ADR-0003).
 | S2.12 Signatures and the point predicate | `m2/s2.12-signatures` | G-KAT, G-MUT | done (PR #115) |
 | S2.13 Tree, proofs and manifest | `m2/s2.13-tree` | G-UNIT, G-KAT, G-MUT | done (PR #116) |
 | S2.14 Mining, genesis and records | `m2/s2.14-mining` | G-UNIT, G-KAT, G-MUT | done (PR #118) |
-| S2.15 Verification | `m2/s2.15-verify` | G-UNIT, G-MUT | in review (PR #119) |
-| S2.16 TEST key and TypeScript fixtures | `m2/s2.16-fixtures` | G-KAT, G-SECRETS | in review (PR #120) |
-| S2.19 M2 QA run | `m2/s2.19-qa` | none | todo |
+| S2.15 Verification | `m2/s2.15-verify` | G-UNIT, G-MUT | done (PR #119) |
+| S2.16 TEST key and TypeScript fixtures | `m2/s2.16-fixtures` | G-KAT, G-SECRETS | done (PR #120) |
+| S2.19 M2 QA run | `m2/s2.19-qa` | none | in progress |
 | S4.1 Fixture chain and published documents | `m4/s4.1-fixture-chain` | G-BDD, G-REPRO, G-HTML | todo |
 | S4.2 Production Worker configuration | `m4/s4.2-production-config` | G-HEADERS | todo |
 | S4.3a G-CHAIN with the TypeScript verifier (`gate-change`) | `gate-change/g-chain` | G-CHAIN (new), G-SELF | todo |
