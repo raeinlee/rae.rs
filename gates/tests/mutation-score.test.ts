@@ -7,6 +7,7 @@ import {
   type AreaScore,
   areaOf,
   disableCommentsIn,
+  fileProblems,
   type MutationReport,
   mutationGate,
   mutationMetrics,
@@ -197,6 +198,48 @@ describe('scoreProblems', () => {
     expect(scoreProblems([score('crypto', 94)], parseThresholds(JSON.stringify(data)))).toEqual([
       'src/lib/crypto/: mutation score 94 is below 95 (mutation.crypto).',
     ]);
+  });
+});
+
+describe('fileProblems', () => {
+  const file = (killed: number, survived: number): [string, string?][] => [
+    ...times(killed, ['Killed'] as [string]),
+    ...times(survived, ['Survived'] as [string]),
+  ];
+
+  it('fails a file below its area limit, even when the area as a whole passes', () => {
+    const r = report({
+      'src/lib/chain/jcs.ts': file(100, 0),
+      'src/lib/chain/pow.ts': file(8, 2),
+    });
+    expect(scoreProblems(scoreAreas(ROOT, r), thresholds)).toEqual([]);
+    expect(fileProblems(ROOT, r, thresholds)).toEqual([
+      'src/lib/chain/pow.ts: mutation score 80 is below 90 (mutation.chain, per file).',
+    ]);
+  });
+
+  it('holds each file to the limit of its own area, and passes a file exactly at it', () => {
+    const r = report({
+      'src/lib/crypto/a.ts': file(9, 1),
+      'src/lib/ascii/a.ts': file(8, 2),
+      'src/lib/util.ts': file(79, 21),
+    });
+    expect(fileProblems(ROOT, r, thresholds)).toEqual([
+      'src/lib/util.ts: mutation score 79 is below 80 (mutation.other, per file).',
+    ]);
+  });
+
+  it('names absolute paths from the repo root and sorts by file', () => {
+    const r = report({ '/repo/src/lib/ec/b.ts': file(0, 1), 'src/lib/ec/a.ts': file(0, 1) });
+    expect(fileProblems('/repo', r, thresholds)).toEqual([
+      'src/lib/ec/a.ts: mutation score 0 is below 90 (mutation.ec, per file).',
+      'src/lib/ec/b.ts: mutation score 0 is below 90 (mutation.ec, per file).',
+    ]);
+  });
+
+  it('passes a file with no valid mutant, and ignores files outside src/lib/', () => {
+    const r = report({ 'src/lib/chain/types.ts': [['Ignored']], 'src/pages/a.ts': file(0, 1) });
+    expect(fileProblems(ROOT, r, thresholds)).toEqual([]);
   });
 });
 
@@ -442,6 +485,20 @@ describe('mutationGate', () => {
     );
     expect(s.output()).toContain('src/lib/chain/pow.ts:2 EqualityOperator → <= (Survived)');
     expect(s.result().survivors).toHaveLength(2);
+  });
+
+  it('fails one weak file in an area that passes as a whole', () => {
+    const s = setup({
+      report: report({
+        'src/lib/chain/jcs.ts': times(100, ['Killed'] as [string]),
+        'src/lib/chain/pow.ts': [['Killed'], ['Survived']],
+      }),
+    });
+    expect(mutationGate(s.io)).toBe(1);
+    expect(s.output()).toContain('mutation: FAIL. chain 99.01');
+    expect(s.result().problems).toEqual([
+      'src/lib/chain/pow.ts: mutation score 50 is below 90 (mutation.chain, per file).',
+    ]);
   });
 
   it('fails on a Stryker disable comment without an entry', () => {

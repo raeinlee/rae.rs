@@ -6,6 +6,8 @@
 // every mutant again on the nightly profile (§6.1). Then it fails when:
 // - an area's mutation score is below its limit in gates/thresholds.json: crypto, snapshot, chain
 //   and ec at 90; ascii, bloom, and the rest of src/lib/ ("other") at 80;
+// - a single file's score is below its area's limit, so a well-tested area can't hide a weak file
+//   (ADR-0119);
 // - a comment under src/ that switches Stryker mutants off has no entry in gates/equivalent-mutants.md (§2.4),
 //   or that file holds a malformed entry.
 // It lists every surviving mutant, and how many results Stryker reused from its incremental file.
@@ -139,6 +141,27 @@ export function scoreProblems(scores: AreaScore[], thresholds: Thresholds): stri
     if (score === null || meets(needed, score)) return [];
     return [`${areaLabel(area)}: mutation score ${round(score)} is below ${needed.value} (${id}).`];
   });
+}
+
+/** Files whose own score is below their area's limit, by file (ADR-0119). No valid mutant passes. */
+export function fileProblems(
+  root: string,
+  report: MutationReport,
+  thresholds: Thresholds,
+): string[] {
+  return Object.entries(report.files)
+    .map(([name, file]) => ({ name: fileOf(root, name), file }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .flatMap(({ name, file }) =>
+      scoreAreas(root, { files: { [name]: file } }).flatMap(({ area, score }) => {
+        const id = `mutation.${area}`;
+        const needed = limit(thresholds, id);
+        if (score === null || meets(needed, score)) return [];
+        return [
+          `${name}: mutation score ${round(score)} is below ${needed.value} (${id}, per file).`,
+        ];
+      }),
+    );
 }
 
 export interface Survivor {
@@ -362,9 +385,11 @@ function judge(io: MutationIo, { report, status, reused, rerun }: Verdict): numb
     (n, s) => n + s.killed + s.timeout + s.survived + s.noCoverage + s.ignored + s.invalid,
     0,
   );
+  const thresholds = readThresholds(io.root);
   const problems = [
     ...(mutants === 0 ? ['Stryker reported no mutants in src/lib/.'] : []),
-    ...scoreProblems(scores, readThresholds(io.root)),
+    ...scoreProblems(scores, thresholds),
+    ...fileProblems(io.root, report, thresholds),
     ...disableProblems(io.root),
   ];
   if (status !== 0 && problems.length === 0) problems.push(`Stryker exited with code ${status}.`);
