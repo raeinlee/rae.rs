@@ -33,10 +33,11 @@ right after M2 closes (ADR-0118); M6 and MX can run any time after S2.10.
    (S5.12a to S5.12c) is part of M5b and lands before S5.13, the genesis rehearsal (R-CRY-18).
 5. M7 last.
 
-**Where M2 stands** (2026-12-22): the Status table below is the record. The owner's prerequisites
+**Where M2 stands** (2026-12-23): the Status table below is the record. The owner's prerequisites
 ("Before S2.1") are done, and so is every M2a slice not dropped. M2b (S2.11 to S2.16) is
 merged. S2.19, M2's QA run, found three failures, fixed in S2.20 to
-S2.22. M2 closes once the verifier's recheck and a nightly run pass and the owner enforces it in G-TRACE. Then
+S2.22 and confirmed by its recheck. The nightly passed on the merged `master` (run 51093439802,
+G-SELF 37 of 37). One step is left: M2 closes when the owner enforces it in G-TRACE (PR #127). Then
 start M3. The reference verifier lands in M5 (step 4).
 
 ## M3 review order
@@ -65,13 +66,13 @@ scenarios for its later parts.
 
 | R-ID | Due | Slices |
 |---|---|---|
-| R-CRY-01 Published documents | M2 | S2.5, S2.13, S4.1 |
-| R-CRY-02 Content hash | M2 | S2.13, S4.7 |
-| R-CRY-04 Proof of work | M2 | S2.14, S4.5 |
-| R-CRY-05 Genesis | M2 | S2.14, S5.5, S5.13 |
-| R-CRY-06 Chain verification | M2 | S2.11, S2.12, S2.15, S4.3a, S5.12c |
-| R-PUB-04 Private preview | M2 | S2.6, S2.9, S5.7 |
-| R-PUB-05 Editorial boundary and publishable tree | M2 | S2.1, S2.5 to S2.8, S5.1 |
+| R-CRY-01 Published documents | M2 | S2.5, S2.13, S4.1, S2.20, S2.21 |
+| R-CRY-02 Content hash | M2 | S2.13, S4.7, S2.20 |
+| R-CRY-04 Proof of work | M2 | S2.14, S4.5, S2.20 |
+| R-CRY-05 Genesis | M2 | S2.14, S5.5, S5.13, S2.20 |
+| R-CRY-06 Chain verification | M2 | S2.11, S2.12, S2.15, S4.3a, S5.12c, S2.20 |
+| R-PUB-04 Private preview | M2 | S2.6, S2.9, S5.7, S5.7a |
+| R-PUB-05 Editorial boundary and publishable tree | M2 | S2.1, S2.5 to S2.8, S5.1, S2.21, S2.22 |
 | R-CNT-03 Post verification section | M4 | S4.6, S4.7 |
 | R-CNT-06 OG images | M4 | S4.8 |
 | R-CRY-03 Ledger | M4 | S4.1, S4.5 |
@@ -131,7 +132,8 @@ ADR-0003).
    the Owner account (ADR-0100) but never touch the store, the Signer account, the ledger
    repository or Cloudflare; only the owner does.
 8. **`requirements.yml` cites the whitepaper version only when §3 changes** (owner, 2026-12-14).
-   Its header and `source:` line keep the version in which §3 last changed, so a whitepaper bump
+   The next change to the file also corrects its header's M2 count, 8 to 7 (found by M2's QA).
+   The file's header and `source:` line keep the version in which §3 last changed, so a whitepaper bump
    that leaves §3 alone doesn't touch the file. When §3 does change, a `gate-change` PR stacked
    on the `spec-change` regenerates `gates/selftest/G-TRACE--requirement-without-scenario.patch`,
    whose context includes the `source:` and `total:` lines, and proves it with
@@ -164,10 +166,11 @@ ADR-0003).
 | S2.14 Mining, genesis and records | `m2/s2.14-mining` | G-UNIT, G-KAT, G-MUT | done (PR #118) |
 | S2.15 Verification | `m2/s2.15-verify` | G-UNIT, G-MUT | done (PR #119) |
 | S2.16 TEST key and TypeScript fixtures | `m2/s2.16-fixtures` | G-KAT, G-SECRETS | done (PR #120) |
-| S2.19 M2 QA run | `m2/s2.19-qa` | none | in progress |
+| S2.19 M2 QA run | `m2/s2.19-qa` | none | done (PR #123) |
 | S2.20 Protocol scenarios (QA F1) | `m2/s2.20-protocol-scenarios` | G-BDD, G-TRACE | done (PR #124) |
 | S2.21 Repeated link definitions (QA F2) | `m2/s2.21-repeated-definitions` | G-UNIT, G-MUT | done (PR #125, ADR-0120) |
 | S2.22 Publication boundary scenarios (QA F3) | `m2/s2.22-boundary-scenarios` | G-BDD | done (PR #126) |
+| S2.23 `domutils` advisories | `m2/s2.23-domutils-advisory` | G-DEPS | done (PR #128, ADR-0122) |
 | S4.1 Fixture chain and published documents | `m4/s4.1-fixture-chain` | G-BDD, G-REPRO, G-HTML | todo |
 | S4.2 Production Worker configuration | `m4/s4.2-production-config` | G-HEADERS | todo |
 | S4.3a G-CHAIN with the TypeScript verifier (`gate-change`) | `gate-change/g-chain` | G-CHAIN (new), G-SELF | todo |
@@ -568,6 +571,9 @@ document stays in whitepaper §2.3, without a gate.
 ### S4.11 M4 QA run
 
 - **Gates:** none. `docs/qa/M4.md`, including the `curl … | sha256sum` check on the preview.
+- **Before it runs** (owner, `gate-change`; found by M2's QA): correct step 4 of
+  `.claude/agents/verifier.md`. The leaf is `SHA-256(0x00 ‖ contentHash ‖ UTF-8(path))`, the root is
+  the header's `root`, the file is `/chain/<h>.json`, and posts and a chain exist from M4, not M2.
 
 ### S5.1 Resolve, prepare and the no-op
 
