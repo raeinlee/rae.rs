@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { Decision } from '../scripts/impact.ts';
 import { ARTIFACT_PREFIX, MERGED_ENGINES, mergeReports } from '../scripts/merge-reports.ts';
 import { ENGINES } from '../scripts/playwright-gate.ts';
 
@@ -48,7 +49,15 @@ function setup(extra: ReturnType<typeof manifest>[] = []) {
 }
 
 /** Writes one job's reports as `gates/run.mjs` would: gauntlet.json and a report per gate. */
-function job(input: string, name: string, gates: Entry[], wallMs = 1000) {
+/** `run` stamps the summary and every report as the runner does; null leaves them unstamped. */
+function job(
+  input: string,
+  name: string,
+  gates: Entry[],
+  wallMs = 1000,
+  run: string | null = 'r1',
+) {
+  const stamp = run === null ? {} : { run };
   const dir = join(input, `${ARTIFACT_PREFIX}${name}`);
   mkdirSync(join(dir, 'gates'), { recursive: true });
   mkdirSync(join(dir, 'shared'), { recursive: true });
@@ -62,7 +71,7 @@ function job(input: string, name: string, gates: Entry[], wallMs = 1000) {
   for (const { result, ...g } of full) {
     writeFileSync(
       join(dir, 'gates', `${g.id}.json`),
-      JSON.stringify({ ...g, result: result ?? { value: g.id } }),
+      JSON.stringify({ ...g, ...stamp, result: result ?? { value: g.id } }),
     );
   }
   writeFileSync(join(dir, 'shared', 'build.log'), `built in ${name}\n`);
@@ -74,6 +83,7 @@ function job(input: string, name: string, gates: Entry[], wallMs = 1000) {
       counts: {},
       wallMs,
       jobs: 4,
+      ...stamp,
       gates: full.map(({ result: _, ...g }) => g),
       shared: [{ id: 'build', title: 'Build', status: 'pass', durationMs: 50 }],
     }),
@@ -670,7 +680,7 @@ describe('mergeReports with G-BDD split by engine (ADR-0089)', () => {
     rmSync(join(s.input, `${ARTIFACT_PREFIX}bdd-webkit`, 'gates', 'G-BDD.json'));
     expect(mergeReports(s.io)).toBe(1);
     expect(bdd(s.io.out).reason).toBe(
-      'bdd-webkit reported G-BDD without an engine selection, beside other G-BDD jobs; no job ran G-BDD in webkit, so its scenarios did not run',
+      'bdd-webkit reported G-BDD without an engine selection, beside other G-BDD jobs; no job ran G-BDD in webkit, so its scenarios did not run; bdd-webkit listed it but wrote no report',
     );
     const report = bddReport(s.io.out);
     expect(report.result.value).toContain('bdd-webkit: pass');
@@ -704,5 +714,311 @@ describe('mergeReports with G-BDD split by engine (ADR-0089)', () => {
     const s = split();
     expect(mergeReports(s.io)).toBe(1);
     expect(bdd(s.io.out).reason).toBe('no CI job reported this gate, so it did not run.');
+  });
+});
+
+describe('mergeReports without a decision (nightly and local merges)', () => {
+  it('merges G-BDD jobs that all skipped as skipped, never as passed', () => {
+    const s = setup([manifest('G-BDD', 100)]);
+    job(s.input, 'rest', [
+      { id: 'G-A', status: 'pass' },
+      { id: 'G-B', status: 'pass' },
+      { id: 'G-C', status: 'pass' },
+    ]);
+    for (const e of MERGED_ENGINES)
+      job(s.input, `bdd-${e}`, [
+        {
+          id: 'G-BDD',
+          status: 'skip',
+          reason: 'nothing to run',
+          result: { selection: { engines: [e] }, skipped: 'nothing to run' },
+        },
+      ]);
+    expect(mergeReports(s.io)).toBe(0);
+    const g = (summaryOf(s.io.out).gates as Entry[]).find((x) => x.id === 'G-BDD');
+    expect(g).toMatchObject({ status: 'skip', reason: 'nothing to run' });
+  });
+});
+
+describe('mergeReports held to the impact decision (ADR-0116)', () => {
+  const decision = (over: Partial<Decision> = {}): Decision => ({
+    event: 'pull_request',
+    class: 'full',
+    reasons: ['src/lib/x.ts: needs every gate'],
+    deferred: [{ gate: 'G-SELF', why: 'G-SELF runs nightly', when: 'in the nightly run' }],
+    notes: [],
+    bddEngines: [...MERGED_ENGINES],
+    visualViews: null,
+    selftest: false,
+    scores: 'master',
+    ...over,
+  });
+  const cosmetic = (over: Partial<Decision> = {}) =>
+    decision({
+      class: 'cosmetic',
+      reasons: ['src/styles/posts.css: spacing only'],
+      deferred: [
+        { gate: 'G-MUT', why: 'spacing only', when: 'on the push to master' },
+        { gate: 'G-REPRO', why: 'spacing only', when: 'on the push to master' },
+        { gate: 'G-SELF', why: 'G-SELF runs nightly', when: 'in the nightly run' },
+      ],
+      bddEngines: ['chromium'],
+      visualViews: '^(?:index|posts|posts-.+)$',
+      scores: 'floors',
+      ...over,
+    });
+  const views = '^(?:index|posts|posts-.+)$';
+  /** A job's artifact as CI's runner writes it: every report stamped with the run's id. */
+  const stamped = (input: string, name: string, gates: Entry[], run = 'r1') =>
+    job(input, name, gates, 1000, run);
+
+  /** The pr gates CI runs, as this repository names them, with nothing reported yet. */
+  function ci() {
+    return setup(
+      ['G-BDD', 'G-VIS', 'G-MUT', 'G-REPRO', 'G-RATCHET', 'G-SELF'].map((id, i) =>
+        manifest(id, 100 + i),
+      ),
+    );
+  }
+  const others = [
+    { id: 'G-A', status: 'pass' },
+    { id: 'G-B', status: 'pass' },
+    { id: 'G-C', status: 'pass' },
+  ];
+  const bddPart = (engine: string) => ({
+    id: 'G-BDD',
+    status: 'pass',
+    result: { value: `${engine} ran`, selection: { engines: [engine] } },
+  });
+  const vis = (selection?: object) => ({
+    id: 'G-VIS',
+    status: 'pass',
+    result: { value: 'compared', ...(selection ? { selection } : {}) },
+  });
+  const ratchet = (basis: string) => ({ id: 'G-RATCHET', status: 'pass', result: { basis } });
+  const gateOf = (out: string, id: string) =>
+    (summaryOf(out).gates as Entry[]).find((g) => g.id === id) as Entry;
+
+  function cosmeticRun(s: ReturnType<typeof ci>) {
+    stamped(s.input, 'rest', [...others, ratchet('floors')]);
+    stamped(s.input, 'bdd-chromium', [bddPart('chromium')]);
+    stamped(s.input, 'pages', [vis({ views })]);
+  }
+
+  it('passes a cosmetic run, listing each deferred gate as skipped with why and when it runs', () => {
+    const s = ci();
+    cosmeticRun(s);
+    expect(mergeReports(s.io, 'pr', cosmetic())).toBe(0);
+    const summary = summaryOf(s.io.out);
+    expect(summary.impact.class).toBe('cosmetic');
+    expect(gateOf(s.io.out, 'G-MUT')).toMatchObject({
+      status: 'skip',
+      reason: 'deferred: spacing only; runs on the push to master.',
+    });
+    expect(gateOf(s.io.out, 'G-REPRO').status).toBe('skip');
+    expect(gateOf(s.io.out, 'G-SELF').status).toBe('skip');
+    expect(summary.counts).toMatchObject({ fail: 0, skip: 3 });
+  });
+
+  it('fails a deferred gate a job ran anyway: an unexpected shard', () => {
+    const s = ci();
+    cosmeticRun(s);
+    stamped(s.input, 'extra', [{ id: 'G-MUT', status: 'pass' }]);
+    expect(mergeReports(s.io, 'pr', cosmetic())).toBe(1);
+    expect(gateOf(s.io.out, 'G-MUT').reason).toContain('extra ran it, but this change defers it');
+  });
+
+  it("fails when G-BDD ran in other engines than the decision's", () => {
+    const s = ci();
+    cosmeticRun(s);
+    stamped(s.input, 'bdd-webkit', [bddPart('webkit')]);
+    expect(mergeReports(s.io, 'pr', cosmetic())).toBe(1);
+    expect(gateOf(s.io.out, 'G-BDD').reason).toContain('webkit');
+    const full = ci();
+    cosmeticRun(full);
+    expect(mergeReports(full.io, 'pr', cosmetic({ bddEngines: [...MERGED_ENGINES] }))).toBe(1);
+    expect(gateOf(full.io.out, 'G-BDD').reason).toContain('no job ran G-BDD in firefox');
+  });
+
+  it("fails when G-VIS compared other views than the decision's, or every view for a cosmetic change", () => {
+    for (const selection of [undefined, { views: '^about$' }]) {
+      const s = ci();
+      stamped(s.input, 'rest', [...others, ratchet('floors')]);
+      stamped(s.input, 'bdd-chromium', [bddPart('chromium')]);
+      stamped(s.input, 'pages', [vis(selection)]);
+      expect(mergeReports(s.io, 'pr', cosmetic())).toBe(1);
+      expect(gateOf(s.io.out, 'G-VIS').reason).toContain(views);
+    }
+  });
+
+  it('fails when G-RATCHET held scores to another basis than the decision, or recorded none', () => {
+    for (const basis of ['master', null]) {
+      const s = ci();
+      const held =
+        basis === null ? { id: 'G-RATCHET', status: 'pass', result: {} } : ratchet(basis);
+      stamped(s.input, 'rest', [...others, held]);
+      stamped(s.input, 'bdd-chromium', [bddPart('chromium')]);
+      stamped(s.input, 'pages', [vis({ views })]);
+      expect(mergeReports(s.io, 'pr', cosmetic())).toBe(1);
+      expect(gateOf(s.io.out, 'G-RATCHET').reason).toContain('floors');
+    }
+  });
+
+  it('accepts one G-BDD report of every engine only when the decision runs every engine', () => {
+    const whole = { id: 'G-BDD', status: 'pass', result: { value: 'every engine ran' } };
+    const s = ci();
+    stamped(s.input, 'rest', [...others, ratchet('master'), { id: 'G-MUT', status: 'pass' }]);
+    stamped(s.input, 'repro', [{ id: 'G-REPRO', status: 'pass' }]);
+    stamped(s.input, 'bdd', [whole]);
+    stamped(s.input, 'pages', [vis()]);
+    expect(mergeReports(s.io, 'pr', decision())).toBe(0);
+    const c = ci();
+    stamped(c.input, 'rest', [...others, ratchet('floors')]);
+    stamped(c.input, 'bdd', [whole]);
+    stamped(c.input, 'pages', [vis({ views })]);
+    expect(mergeReports(c.io, 'pr', cosmetic())).toBe(1);
+    expect(gateOf(c.io.out, 'G-BDD').reason).toBe(
+      'one job ran every engine, but this change selects chromium',
+    );
+  });
+
+  it("keeps a gate's own failure beside a mismatch with the decision", () => {
+    const s = ci();
+    stamped(s.input, 'rest', [...others, ratchet('floors')]);
+    stamped(s.input, 'bdd-chromium', [bddPart('chromium')]);
+    stamped(s.input, 'pages', [
+      { id: 'G-VIS', status: 'fail', reason: 'pixels differ', result: {} },
+    ]);
+    expect(mergeReports(s.io, 'pr', cosmetic())).toBe(1);
+    expect(gateOf(s.io.out, 'G-VIS').reason).toBe(
+      `pixels differ; compared every view, but this change selects the views matching ${views}`,
+    );
+  });
+
+  it('fails a full change whose mutation or reproducibility gate no job ran: a missing selected gate', () => {
+    const s = ci();
+    stamped(s.input, 'rest', [...others, ratchet('master')]);
+    for (const e of MERGED_ENGINES) stamped(s.input, `bdd-${e}`, [bddPart(e)]);
+    stamped(s.input, 'pages', [vis()]);
+    expect(mergeReports(s.io, 'pr', decision())).toBe(1);
+    expect(gateOf(s.io.out, 'G-MUT').reason).toContain('no CI job reported this gate');
+    expect(gateOf(s.io.out, 'G-REPRO').status).toBe('fail');
+    expect(gateOf(s.io.out, 'G-SELF').status).toBe('skip');
+  });
+
+  it('fails an incomplete or stale job report: a gate listed without its report, or from another run', () => {
+    const s = ci();
+    cosmeticRun(s);
+    const rest = join(s.input, `${ARTIFACT_PREFIX}rest`);
+    const summary = JSON.parse(readFileSync(join(rest, 'gauntlet.json'), 'utf8'));
+    writeFileSync(join(rest, 'gauntlet.json'), JSON.stringify({ ...summary, run: 'r1' }));
+    for (const id of ['G-A', 'G-B', 'G-RATCHET']) {
+      const file = join(rest, 'gates', `${id}.json`);
+      writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), run: 'r1' }));
+    }
+    const c = join(rest, 'gates', 'G-C.json');
+    writeFileSync(c, JSON.stringify({ ...JSON.parse(readFileSync(c, 'utf8')), run: 'r0' }));
+    const r = join(rest, 'gates', 'G-RATCHET.json');
+    const { run: _, ...unstamped } = JSON.parse(readFileSync(r, 'utf8'));
+    writeFileSync(r, JSON.stringify(unstamped));
+    rmSync(join(rest, 'gates', 'G-B.json'));
+    expect(mergeReports(s.io, 'pr', cosmetic())).toBe(1);
+    expect(gateOf(s.io.out, 'G-A').status).toBe('pass');
+    expect(gateOf(s.io.out, 'G-B').reason).toContain('rest listed it but wrote no report');
+    expect(gateOf(s.io.out, 'G-C').reason).toBe("rest's report is from another run (r0, not r1)");
+    expect(gateOf(s.io.out, 'G-RATCHET').reason).toBe(
+      "rest's report is from another run (none, not r1)",
+    );
+    writeFileSync(c, '{');
+    mergeReports(s.io, 'pr', cosmetic());
+    expect(gateOf(s.io.out, 'G-C').reason).toBe("rest's report is not readable");
+  });
+
+  it('fails a selected gate that skipped: the only Chromium G-BDD job of a cosmetic run', () => {
+    const s = ci();
+    stamped(s.input, 'rest', [...others, ratchet('floors')]);
+    stamped(s.input, 'pages', [vis({ views })]);
+    stamped(s.input, 'bdd-chromium', [
+      {
+        id: 'G-BDD',
+        status: 'skip',
+        reason: 'nothing to run',
+        result: { selection: { engines: ['chromium'] }, skipped: 'nothing to run' },
+      },
+    ]);
+    expect(mergeReports(s.io, 'pr', cosmetic())).toBe(1);
+    expect(gateOf(s.io.out, 'G-BDD')).toMatchObject({
+      status: 'fail',
+      reason: 'this change selects it, but it skipped (nothing to run)',
+    });
+  });
+
+  it('fails any selected gate that skipped, and keeps every deferral a skip', () => {
+    const s = ci();
+    stamped(s.input, 'rest', [...others, ratchet('master'), { id: 'G-MUT', status: 'pass' }]);
+    stamped(s.input, 'repro', [{ id: 'G-REPRO', status: 'skip' }]);
+    for (const e of MERGED_ENGINES) stamped(s.input, `bdd-${e}`, [bddPart(e)]);
+    stamped(s.input, 'pages', [{ id: 'G-VIS', status: 'skip', reason: 'runs on linux only' }]);
+    expect(mergeReports(s.io, 'pr', decision())).toBe(1);
+    expect(gateOf(s.io.out, 'G-VIS').reason).toBe(
+      'this change selects it, but it skipped (runs on linux only)',
+    );
+    expect(gateOf(s.io.out, 'G-REPRO').reason).toBe(
+      'this change selects it, but it skipped (no reason given)',
+    );
+    expect(gateOf(s.io.out, 'G-SELF')).toMatchObject({ status: 'skip' });
+    const g = ci();
+    stamped(g.input, 'rest', [...others, ratchet('master'), { id: 'G-MUT', status: 'pass' }]);
+    stamped(g.input, 'repro', [{ id: 'G-REPRO', status: 'pass' }]);
+    for (const e of MERGED_ENGINES) stamped(g.input, `bdd-${e}`, [bddPart(e)]);
+    stamped(g.input, 'pages', [vis()]);
+    stamped(g.input, 'selftest', [{ id: 'G-SELF', status: 'skip', reason: 'no label' }]);
+    expect(mergeReports(g.io, 'pr', decision({ deferred: [], selftest: true }))).toBe(1);
+    expect(gateOf(g.io.out, 'G-SELF').reason).toBe(
+      'this change selects it, but it skipped (no label)',
+    );
+  });
+
+  it('fails a job whose summary has no run id, with or without a decision, and accepts each job its own: a rerun of one job', () => {
+    const s = ci();
+    stamped(s.input, 'rest', [...others, ratchet('floors')]);
+    stamped(s.input, 'bdd-chromium', [bddPart('chromium')]);
+    job(s.input, 'pages', [vis({ views })], 1000, null);
+    expect(mergeReports(s.io, 'pr', cosmetic())).toBe(1);
+    expect(gateOf(s.io.out, 'G-VIS').reason).toBe("pages's summary has no run id");
+    const nightly = setup();
+    job(nightly.input, 'rest', [
+      { id: 'G-A', status: 'pass' },
+      { id: 'G-B', status: 'pass' },
+    ]);
+    job(nightly.input, 'other', [{ id: 'G-C', status: 'pass' }], 1000, null);
+    expect(mergeReports(nightly.io)).toBe(1);
+    expect(summaryOf(nightly.io.out).gates.find((g: Entry) => g.id === 'G-C').reason).toBe(
+      "other's summary has no run id",
+    );
+    const rerun = ci();
+    stamped(rerun.input, 'rest', [...others, ratchet('floors')], 'r1');
+    stamped(rerun.input, 'bdd-chromium', [bddPart('chromium')], 'r2');
+    stamped(rerun.input, 'pages', [vis({ views })], 'r3');
+    expect(mergeReports(rerun.io, 'pr', cosmetic())).toBe(0);
+  });
+
+  it('reads the decision from a file named after the profile, and fails when it cannot', () => {
+    const s = ci();
+    cosmeticRun(s);
+    const file = join(s.root, 'impact.json');
+    writeFileSync(file, JSON.stringify(cosmetic()));
+    const run = (args: string[]) =>
+      spawnSync(
+        process.execPath,
+        [join(import.meta.dirname, '..', 'scripts', 'merge-reports.ts'), ...args],
+        { cwd: s.root, encoding: 'utf8', env: { PATH: process.env.PATH ?? '' } },
+      );
+    expect(run(['downloaded', 'reports', 'pr', file]).status).toBe(0);
+    expect(run(['downloaded', 'reports', 'pr']).status).toBe(1);
+    writeFileSync(file, '{');
+    const broken = run(['downloaded', 'reports', 'pr', file]);
+    expect(broken.status).toBe(1);
+    expect(broken.stderr).toContain('impact');
   });
 });

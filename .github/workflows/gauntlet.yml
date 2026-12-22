@@ -3,6 +3,11 @@
 # gates/gauntlet/, and install their own tools from their gate commands, so this file never
 # needs to change for them.
 #
+# A plan job decides from the PR's whole diff which jobs to start (gates/scripts/impact.ts,
+# ADR-0116): a proven cosmetic change defers G-MUT and G-REPRO to the push to master and the daily
+# scheduled run, runs G-BDD in Chromium and G-VIS on the views it styles; anything else starts
+# every job. Pushes to master and the daily schedule start every job but G-SELF's.
+#
 # The gates run in jobs side by side (ADR-0059, ADR-0060, ADR-0061, ADR-0089, ADR-0090, ADR-0091): G-LH alone,
 # because it measures time; G-BDD in three jobs, one per engine (BDD_ENGINES); G-A11Y alone, and
 # G-VIS, G-NOJS and G-FIT together, since gates that share Playwright's port take turns within one
@@ -10,12 +15,13 @@
 # gate of the pr profile, so a new gate lands there; and G-SELF in seven jobs, which share its
 # patches: those for G-BDD in one job per engine (SELFTEST_ENGINES), those for G-LH and G-A11Y each
 # alone, G-VIS's, G-NOJS's and G-FIT's together, and every other patch in selftest-rest, so a new
-# patch lands there. G-SELF runs only on gate-change PRs and otherwise
-# reports itself skipped. The jobs whose gates open a browser run in the CI image, pinned by
+# patch lands there. G-SELF's jobs start only on gate-change PRs; elsewhere the merge
+# reports G-SELF deferred to the nightly run. The jobs whose gates open a browser run in the CI image, pinned by
 # digest in ci-image-pin.yml (ADR-0086, ADR-0087, ADR-0088): its system libraries and fonts are
 # fixed, and none are downloaded. The others run on the bare runner. Each job uploads its reports. The final job, `gauntlet`, is
 # the one required check: it merges the reports into `gauntlet-reports`, which the gate report
-# and the ratchet read, fails a gate that no job or two jobs ran, and fails unless every job
+# and the ratchet read (only push runs are the ratchet's baseline), holds them to the plan's
+# decision, fails a gate that no job or two jobs ran, and fails unless the plan and every job
 # succeeded. The merge also makes G-BDD's three reports one G-BDD result, and fails it unless each
 # engine ran in exactly one job; and fails G-SELF unless G-BDD's patches were proved in each engine
 # in exactly one job.
@@ -28,6 +34,10 @@ on:
     types: [opened, synchronize, reopened, labeled, unlabeled, edited]
   push:
     branches: [master]
+  # Every gate on master daily, G-SELF excepted (nightly.yml runs it): what a cosmetic PR deferred,
+  # and whatever drifted. Its result shows on master's newest commit.
+  schedule:
+    - cron: '23 2 * * *'
 
 permissions:
   contents: read
@@ -47,9 +57,35 @@ jobs:
     name: CI image
     uses: ./.github/workflows/ci-image-pin.yml
 
+  # The impact decision (ADR-0116): from the trusted base-to-merge diff of a pull request, which
+  # jobs to start and what to defer. Pushes and scheduled runs start every job but G-SELF's.
+  # Uses only Node's built-in modules, so nothing is installed.
+  plan:
+    name: plan
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    outputs:
+      decision: ${{ steps.plan.outputs.decision }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Check out, with full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node (version from "devEngines.runtime" in package.json)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: package.json
+
+      - name: Decide which gates this change needs
+        id: plan
+        run: node gates/scripts/impact.ts plan
+
   gates:
     name: gates (${{ matrix.group }})
-    needs: image
+    needs: [image, plan]
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     # A job without `in_image` gets an empty image, and so runs on the runner itself.
@@ -59,68 +95,12 @@ jobs:
     strategy:
       # Every job finishes, so the report shows every gate even when one job fails.
       fail-fast: false
+      # The jobs the plan starts, from impact.ts's JOBS: G-LH alone; G-BDD one job per engine
+      # (BDD_ENGINES); G-A11Y alone; G-VIS, G-NOJS and G-FIT together; every other gate in rest;
+      # and, on gate-change PRs, G-SELF's patches in seven jobs (SELFTEST_ONLY, SELFTEST_EXCEPT,
+      # SELFTEST_ENGINES).
       matrix:
-        include:
-          - group: lighthouse
-            in_image: true
-            select: --only G-LH
-          # G-BDD, one job per engine (BDD_ENGINES). The merge makes their three reports one
-          # G-BDD result, and fails it unless each engine ran in exactly one job (ADR-0089).
-          - group: bdd-chromium
-            in_image: true
-            select: --only G-BDD
-            bdd_engines: chromium
-          - group: bdd-firefox
-            in_image: true
-            select: --only G-BDD
-            bdd_engines: firefox
-          - group: bdd-webkit
-            in_image: true
-            select: --only G-BDD
-            bdd_engines: webkit
-          # The browser gates that share Playwright's port take turns within a job, so G-A11Y,
-          # the longest, runs alone (ADR-0090).
-          - group: a11y
-            in_image: true
-            select: --only G-A11Y
-          - group: pages
-            in_image: true
-            select: --only G-VIS,G-NOJS,G-FIT
-          - group: rest
-            select: --except G-LH,G-BDD,G-A11Y,G-VIS,G-NOJS,G-FIT,G-SELF
-          # G-SELF's patches, split by the gates they test (SELFTEST_ONLY / SELFTEST_EXCEPT), and
-          # G-BDD's by engine (SELFTEST_ENGINES, ADR-0091). G-SELF sets BDD_ENGINES on its inner
-          # runs itself. The merge makes their seven reports one G-SELF result.
-          - group: selftest-bdd-chromium
-            in_image: true
-            select: --only G-SELF
-            selftest_only: G-BDD
-            selftest_engines: chromium
-          - group: selftest-bdd-firefox
-            in_image: true
-            select: --only G-SELF
-            selftest_only: G-BDD
-            selftest_engines: firefox
-          - group: selftest-bdd-webkit
-            in_image: true
-            select: --only G-SELF
-            selftest_only: G-BDD
-            selftest_engines: webkit
-          - group: selftest-lh
-            in_image: true
-            select: --only G-SELF
-            selftest_only: G-LH
-          - group: selftest-a11y
-            in_image: true
-            select: --only G-SELF
-            selftest_only: G-A11Y
-          - group: selftest-pages
-            in_image: true
-            select: --only G-SELF
-            selftest_only: G-VIS,G-NOJS,G-FIT
-          - group: selftest-rest
-            select: --only G-SELF
-            selftest_except: G-BDD,G-LH,G-A11Y,G-VIS,G-NOJS,G-FIT
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       ASTRO_TELEMETRY_DISABLED: '1'
     steps:
@@ -224,7 +204,7 @@ jobs:
   # is always uploaded, and it fails unless every job succeeded and every gate passed or skipped.
   gauntlet:
     name: gauntlet
-    needs: gates
+    needs: [plan, gates]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -248,17 +228,24 @@ jobs:
           gh run download "${{ github.run_id }}" --repo "${{ github.repository }}" \
             --pattern 'gauntlet-reports-*' --dir job-reports || echo "::warning::Some job reports could not be downloaded."
 
-      - name: Merge the reports, and fail on any failed or unreported gate
-        run: node gates/scripts/merge-reports.ts job-reports reports
+      # The decision is data: it reaches the shell only through the environment.
+      - name: Write the plan's decision
+        env:
+          DECISION: ${{ needs.plan.outputs.decision }}
+        run: printf '%s' "$DECISION" > impact.json
 
-      - name: Fail unless every job succeeded
+      - name: Merge the reports, hold them to the decision, and fail on any failed or unreported gate
+        run: node gates/scripts/merge-reports.ts job-reports reports pr impact.json
+
+      - name: Fail unless the plan and every job succeeded
         if: always()
         run: |
-          result="${{ needs.gates.result }}"
-          if [ "$result" != "success" ]; then
-            echo "::error::The gate jobs ended with \"$result\", not \"success\"."
-            exit 1
-          fi
+          for result in "${{ needs.plan.result }}" "${{ needs.gates.result }}"; do
+            if [ "$result" != "success" ]; then
+              echo "::error::The plan or the gate jobs ended with \"$result\", not \"success\"."
+              exit 1
+            fi
+          done
 
       - name: Upload the merged gate reports
         if: always()

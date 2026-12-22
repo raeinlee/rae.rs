@@ -32,6 +32,8 @@ export interface GateSummary {
 
 export interface RunSummary {
   gates: GateSummary[];
+  /** The impact decision the merge held the run to (impact.ts, ADR-0116); absent before it. */
+  impact?: { class: string; reasons: string[]; notes: string[] };
 }
 
 interface Survivor {
@@ -124,6 +126,14 @@ function verdict(g: GateSummary): string {
   if (g.status === 'skip') return 'skipped';
   if (g.status === 'pass') return 'pass';
   return g.blocking ? '**FAIL**' : 'fail (non-blocking)';
+}
+
+/** The change's class and what ran narrower than usual; deferred gates are listed as skipped. */
+function impactLine(run: RunSummary): string[] {
+  const impact = run.impact;
+  if (!impact) return [];
+  const notes = impact.notes.map((n) => ` ${n}.`).join('');
+  return [`**Impact:** ${text(`${impact.class} (${impact.reasons.join('; ')}).${notes}`)}`];
 }
 
 /** The failed and skipped gates, each with its reason, above the table. */
@@ -265,6 +275,7 @@ export function renderReport(input: RenderInput): string {
     input.base === null ? ['vs master: no successful gauntlet run on master to compare with.'] : [];
   const sections = [
     [MARKER, header(run)].join('\n'),
+    ...impactLine(run),
     ...callouts(run),
     table(input, run).join('\n'),
     ...compare,

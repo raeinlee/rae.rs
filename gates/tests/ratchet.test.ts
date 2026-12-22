@@ -7,6 +7,7 @@ import {
   fetchMasterBaseline,
   floorComparison,
   metricsFromReports,
+  omittedFrom,
   type RatchetPart,
   ratchetGate,
   realGh,
@@ -126,6 +127,13 @@ describe('scoreComparison', () => {
     const r = scoreComparison({ 'mutation.ec': 91 }, {});
     expect(r.problems).toEqual([]);
     expect(r.skipped[0]).toContain('mutation.ec');
+  });
+
+  it('fails a score master has that this run should have measured, unless it is omitted', () => {
+    const omitted = (id: string) => (id === 'mutation.ec' ? 'G-MUT is not part of this run' : null);
+    const r = scoreComparison({ 'mutation.ec': 91, 'mutation.chain': 90 }, {}, omitted);
+    expect(r.problems).toEqual(['mutation.chain: master has a score, but this run measured none.']);
+    expect(r.skipped).toEqual(['mutation.ec: G-MUT is not part of this run.']);
   });
 
   it('skips, visibly, a score master has no record of', () => {
@@ -452,6 +460,165 @@ describe('ratchetGate without gh', () => {
       fetchBaseline: () => BASELINE,
     });
     expect(code).toBe(1);
+  });
+});
+
+/** Gate reports written by one run of the runner, each recording the run's id. */
+function writeRunReports(dir: string, reports: Record<string, { run: string; metrics: object }>) {
+  mkdirSync(join(dir, 'gates'), { recursive: true });
+  for (const [id, r] of Object.entries(reports))
+    writeFileSync(
+      join(dir, 'gates', `${id}.json`),
+      JSON.stringify({ run: r.run, result: { metrics: r.metrics } }),
+    );
+}
+
+describe('scores in a run of the runner (ADR-0116)', () => {
+  const MASTER: Baseline = {
+    run: 'run 7',
+    metrics: { 'coverage.lib.lines': 99, 'mutation.chain': 93 },
+  };
+
+  function scores(
+    reports: Record<string, { run: string; metrics: object }>,
+    env: Record<string, string>,
+    basis: 'floors' | 'master' = 'master',
+  ) {
+    const { root, event } = repoWithThresholds(THRESHOLDS);
+    writeRunReports(join(root, 'reports'), reports);
+    const out: string[] = [];
+    const resultFile = join(root, '.result.json');
+    let fetched = 0;
+    const code = ratchetGate(
+      {
+        root,
+        env: { GITHUB_EVENT_PATH: event, GAUNTLET_RUN: 'r1', ...env },
+        resultFile,
+        write: (t) => out.push(t),
+        fetchBaseline: () => {
+          fetched += 1;
+          return MASTER;
+        },
+        scoresBasis: () => basis,
+      },
+      'scores',
+    );
+    return {
+      code,
+      out: out.join(''),
+      result: JSON.parse(readFileSync(resultFile, 'utf8')),
+      fetched,
+    };
+  }
+  const cov = (value: number, run = 'r1') => ({ run, metrics: { 'coverage.lib.lines': value } });
+  const mut = (value: number, run = 'r1') => ({ run, metrics: { 'mutation.chain': value } });
+
+  it('reads only the reports of the run it is part of', () => {
+    const dir = gitRepo({});
+    writeRunReports(dir, { 'G-COV': cov(99), 'G-MUT': mut(95, 'r0') });
+    expect(metricsFromReports(dir, 'r1')).toEqual({ 'coverage.lib.lines': 99 });
+    expect(metricsFromReports(dir)).toEqual({ 'coverage.lib.lines': 99, 'mutation.chain': 95 });
+  });
+
+  it('lists a score whose gate this run left out as not measured, and passes', () => {
+    const r = scores({ 'G-COV': cov(99) }, { GAUNTLET_GATES: 'G-COV,G-RATCHET' });
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('skipped: mutation.chain: G-MUT is not part of this run');
+  });
+
+  it('fails a score master has when its gate ran and reported none: missing data is no omission', () => {
+    const r = scores({ 'G-COV': cov(99) }, { GAUNTLET_GATES: 'G-COV,G-MUT,G-RATCHET' });
+    expect(r.code).toBe(1);
+    expect(r.result.problems[0]).toContain('mutation.chain');
+  });
+
+  it('never counts a stale mutation result from an earlier run', () => {
+    const r = scores(
+      { 'G-COV': cov(99), 'G-MUT': mut(99, 'r0') },
+      { GAUNTLET_GATES: 'G-COV,G-MUT,G-RATCHET' },
+    );
+    expect(r.code).toBe(1);
+    expect(r.result.problems.join(' ')).toContain('mutation.chain');
+  });
+
+  it("holds a proven cosmetic change to the floors, without master's best, and says so", () => {
+    const r = scores({ 'G-COV': cov(98.5) }, { GAUNTLET_GATES: 'G-COV,G-RATCHET' }, 'floors');
+    expect(r.code).toBe(0);
+    expect(r.result.basis).toBe('floors');
+    expect(r.fetched).toBe(0);
+    expect(r.out).toContain('G-MUT is not part of this run');
+  });
+
+  it('names every scored gate left out of a cosmetic run, and none without a list of its gates', () => {
+    const listed = scores({ 'G-COV': cov(99) }, { GAUNTLET_GATES: 'G-COV' }, 'floors');
+    expect(listed.result.skipped).toContain('mutation.*: G-MUT is not part of this run.');
+    const unlisted = scores({ 'G-COV': cov(99) }, {}, 'floors');
+    expect(unlisted.result.skipped.join(' ')).not.toContain('not part of this run');
+    expect(omittedFrom('G-COV')('lighthouse.performance')).toBeNull();
+    expect(omittedFrom(undefined)('mutation.chain')).toBeNull();
+  });
+
+  it("fails a cosmetic run when master's thresholds can't be read", () => {
+    const root = gitRepo({ 'a.txt': 'a' });
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'b'], {
+      cwd: root,
+    });
+    const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+    const event = join(root, '.event.json');
+    writeFileSync(event, JSON.stringify({ pull_request: { base: { sha } } }));
+    const code = ratchetGate(
+      {
+        root,
+        env: { GITHUB_EVENT_PATH: event },
+        resultFile: undefined,
+        write: () => {},
+        fetchBaseline: () => MASTER,
+        scoresBasis: () => 'floors',
+      },
+      'scores',
+    );
+    expect(code).toBe(1);
+  });
+
+  it('fails a cosmetic run whose G-COV ran but measured none, only some or only stale scores of its floors', () => {
+    const gates = { GAUNTLET_GATES: 'G-COV,G-RATCHET' };
+    const partial = { run: 'r1', metrics: { 'coverage.repo.lines': 99 } };
+    for (const reports of [{}, { 'G-COV': partial }, { 'G-COV': cov(99, 'r0') }]) {
+      const r = scores(reports, gates, 'floors');
+      expect(r.code, JSON.stringify(reports)).toBe(1);
+      expect(r.result.problems).toContain(
+        'coverage.lib.lines: G-COV is part of this run, but it measured no score for this floor.',
+      );
+    }
+  });
+
+  it('fails the no-baseline fallback the same way when G-COV measured nothing', () => {
+    const { code, result } = runGate(THRESHOLDS, null, {}, 'scores');
+    expect(code).toBe(1);
+    expect(result.problems).toContain(
+      'coverage.lib.lines: G-COV is part of this run, but it measured no score for this floor.',
+    );
+  });
+
+  it('keeps a legitimate omission: no coverage floor is required when G-COV is not part of the run', () => {
+    const r = scores({}, { GAUNTLET_GATES: 'G-RATCHET' }, 'floors');
+    expect(r.code).toBe(0);
+    expect(r.result.skipped).toContain('coverage.*: G-COV is not part of this run.');
+  });
+
+  it('still fails a cosmetic change below a floor', () => {
+    const r = scores({ 'G-COV': cov(97.9) }, { GAUNTLET_GATES: 'G-COV,G-RATCHET' }, 'floors');
+    expect(r.code).toBe(1);
+  });
+
+  it('fails the same drop on any other change: protected scores never fall below master', () => {
+    const r = scores(
+      { 'G-COV': cov(98.5), 'G-MUT': mut(93) },
+      { GAUNTLET_GATES: 'G-COV,G-MUT,G-RATCHET' },
+    );
+    expect(r.code).toBe(1);
+    expect(r.result.basis).toBe('master');
+    expect(r.result.problems[0]).toContain("98.5 is below master's 99");
   });
 });
 

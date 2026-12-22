@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   A11Y_SPEC,
   axeProblems,
+  type BrowserIo,
   browserCases,
   browserGate,
   type CaseResult,
@@ -14,6 +15,7 @@ import {
   newBaselines,
   screenshotName,
   VISUAL_SPEC,
+  VISUAL_VIEWS,
 } from '../scripts/browser-gate.ts';
 import {
   BROWSERS_DIR,
@@ -66,6 +68,27 @@ describe('browserCases', () => {
       ['/404.html dark 1280px', NOT_FOUND_ADDRESS, '404.html-dark-1280.png'],
     ]);
     expect(cases[0]).toMatchObject({ theme: 'light', width: 375 });
+  });
+});
+
+describe('browserCases with views (ADR-0116)', () => {
+  const site = {
+    ...DIST,
+    'dist/posts/index.html': '<html></html>',
+    'dist/posts/a-post/index.html': '<html></html>',
+    'dist/about/index.html': '<html></html>',
+  };
+  const urls = (views: string | null) => [
+    ...new Set(browserCases(join(gitRepo(site), 'dist'), views).map((c) => c.title.split(' ')[0])),
+  ];
+
+  it('keeps only the views a pattern names, by their baseline names, in every theme and width', () => {
+    expect(urls('^(?:index|posts|posts-.+)$')).toEqual(['/', '/posts/', '/posts/a-post/']);
+    expect(browserCases(join(gitRepo(site), 'dist'), '^about$')).toHaveLength(4);
+  });
+
+  it('keeps every view with no pattern', () => {
+    expect(urls(null)).toEqual(['/', '/404.html', '/about/', '/posts/', '/posts/a-post/']);
   });
 });
 
@@ -209,7 +232,7 @@ describe('browserGate, in process', () => {
     const mock = gitRepo({ ...files, 'dist/mock/index.html': '<html></html>' });
     const calls: Call[] = [];
     let output = '';
-    const io = {
+    const io: BrowserIo = {
       root,
       env: {},
       resultFile: join(root, 'result.json') as string | undefined,
@@ -263,6 +286,8 @@ describe('browserGate, in process', () => {
         env: {
           PLAYWRIGHT_BROWSERS_PATH: join(s.root, BROWSERS_DIR),
           PLAYWRIGHT_JSON_OUTPUT_FILE: join(s.root, 'reports', 'playwright', 'a11y.json'),
+          // G-A11Y checks every view, whatever G-VIS selects (ADR-0116).
+          [VISUAL_VIEWS]: '',
         },
       },
     ]);
@@ -313,6 +338,41 @@ describe('browserGate, in process', () => {
       metrics: { pages: 3, screenshots: 36, newBaselines: 0 },
       problems: [],
     });
+  });
+
+  it('G-VIS: compares only the views the decision names, gives the spec the same views, and records them', () => {
+    const site = { ...DIST, 'dist/posts/index.html': '<html></html>' };
+    const views = '^(?:index|posts|posts-.+)$';
+    const s = setup(site, {
+      rows: () =>
+        ENGINES.flatMap((engine) =>
+          browserCases(join(s.mock, 'dist'), views).map((c): [string, string] => [
+            c.title,
+            `e2e-${engine}`,
+          ]),
+        ),
+    });
+    s.io.visualViews = () => views;
+    expect(browserGate('visual', s.io)).toBe(0);
+    expect(s.calls[0]?.env[VISUAL_VIEWS]).toBe(views);
+    expect(s.result()).toMatchObject({
+      metrics: { pages: 2, screenshots: 24 },
+      selection: { views },
+      problems: [],
+    });
+    expect(s.result().value).toContain('2 of 4 page(s)');
+  });
+
+  it('G-VIS: fails when the spec runs other views than the decision names, or none match', () => {
+    const site = { ...DIST, 'dist/posts/index.html': '<html></html>' };
+    const s = setup(site, { rows: () => everywhere(s.mock, []) });
+    s.io.visualViews = () => '^(?:index|posts|posts-.+)$';
+    expect(browserGate('visual', s.io)).toBe(1);
+    expect(s.result().problems.join(' ')).toContain('expected');
+    const none = setup(site, { rows: () => [] });
+    none.io.visualViews = () => '^nothing$';
+    expect(browserGate('visual', none.io)).toBe(1);
+    expect(none.result().problems.join(' ')).toContain('select no page');
   });
 
   it('G-VIS: fails on missing baselines, counts them, and copies them into reports/ for committing', () => {

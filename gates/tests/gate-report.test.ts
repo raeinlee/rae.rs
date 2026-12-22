@@ -81,6 +81,23 @@ describe('renderReport', () => {
     expect(report).toContain('| G-LINK Links | fail (non-blocking) |');
   });
 
+  it("names the change's impact and what ran narrower, beside the deferred gates (ADR-0116)", () => {
+    const run = head();
+    const summary = run.summary && {
+      ...run.summary,
+      impact: {
+        class: 'cosmetic',
+        reasons: ['src/styles/posts.css: spacing only'],
+        notes: ['G-BDD runs in chromium; firefox and webkit run on the push to master'],
+      },
+    };
+    const report = renderReport(input({ head: { ...run, summary } }));
+    expect(report).toContain(
+      '**Impact:** cosmetic (src/styles/posts.css: spacing only). G-BDD runs in chromium; firefox and webkit run on the push to master.',
+    );
+    expect(renderReport(input())).not.toContain('**Impact:**');
+  });
+
   it('lists a skipped gate with its reason', () => {
     const report = renderReport(input());
     expect(report).toContain('**Skipped:** G-SELF Gate self-test: G-SELF runs nightly');

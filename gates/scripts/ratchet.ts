@@ -16,12 +16,19 @@
 //   gates/thresholds.json (ADR-0031: a new repository has no baseline yet).
 // A score only one side has, or with no floor, is listed as skipped, not failed: new areas have
 // no record on master, and areas with no code yet have no score.
+//
+// In a run of the runner (ADR-0116), only gate reports this run wrote count ($GAUNTLET_RUN), and
+// a score master has fails when the gate that measures it ran in this run and reported none:
+// missing data is never an omission. A score whose gate this run left out ($GAUNTLET_GATES) is
+// listed as not measured. A proven cosmetic change (impact.ts) holds its scores to the floors in
+// master's thresholds instead of master's scores; master's push compares with master again.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { decide } from './impact.ts';
 import { addToResult, baseCommit, type GateIo, git } from './labels.ts';
 import { readPullRequest } from './snapshots.ts';
 import { parseThresholds, readThresholds, THRESHOLDS_FILE, type Thresholds } from './thresholds.ts';
@@ -72,21 +79,57 @@ export function thresholdProblems(base: Thresholds, head: Thresholds): string[] 
   ];
 }
 
+/**
+ * Why a score master has was not measured, when that is intended; null when it is missing data.
+ * Without it, every unmeasured score is listed as not measured.
+ */
+export type Omitted = (id: string) => string | null;
+
+const NOT_MEASURED: Omitted = () => 'not measured on this run';
+
 /** Scores below master's, and scores only one side has. */
 export function scoreComparison(
   base: Record<string, number>,
   head: Record<string, number>,
+  omitted: Omitted = NOT_MEASURED,
 ): { problems: string[]; skipped: string[] } {
   const problems: string[] = [];
   const skipped: string[] = [];
   for (const id of [...new Set([...Object.keys(base), ...Object.keys(head)])].sort()) {
-    const was = base[id];
-    const now = head[id];
-    if (was === undefined) skipped.push(`${id}: master has no recorded score.`);
-    else if (now === undefined) skipped.push(`${id}: not measured on this run.`);
-    else if (now < was) problems.push(`${id}: ${now} is below master's ${was}.`);
+    const verdict = judgeScore(id, base[id], head[id], omitted);
+    if (verdict?.problem) problems.push(verdict.problem);
+    if (verdict?.skipped) skipped.push(verdict.skipped);
   }
   return { problems, skipped };
+}
+
+/** One score against master's: a problem, a visible skip, or null when it holds. */
+function judgeScore(
+  id: string,
+  was: number | undefined,
+  now: number | undefined,
+  omitted: Omitted,
+): { problem?: string; skipped?: string } | null {
+  if (was === undefined) return { skipped: `${id}: master has no recorded score.` };
+  if (now === undefined) {
+    const why = omitted(id);
+    return why === null
+      ? { problem: `${id}: master has a score, but this run measured none.` }
+      : { skipped: `${id}: ${why}.` };
+  }
+  return now < was ? { problem: `${id}: ${now} is below master's ${was}.` } : null;
+}
+
+const gateOf = (id: string) =>
+  Object.entries(SCORED).find(([, prefix]) => id.startsWith(prefix))?.[0] ?? null;
+
+/** Scores whose gate this run left out; with no list of the run's gates, none. */
+export function omittedFrom(selected: string | undefined): Omitted {
+  const gates = selected?.split(',');
+  return (id) => {
+    const gate = gateOf(id);
+    return gates && gate && !gates.includes(gate) ? `${gate} is not part of this run` : null;
+  };
 }
 
 /** Scores below their floor (a blocking `min` limit), and scores with no floor. */
@@ -107,18 +150,27 @@ export function floorComparison(
   return { problems, skipped };
 }
 
-/** The coverage and mutation scores in a reports directory's gate reports. */
-export function metricsFromReports(reportsDir: string): Record<string, number> {
+/**
+ * The coverage and mutation scores in a reports directory's gate reports; with `run`, only those
+ * of reports that run wrote, so an earlier run's report never counts.
+ */
+export function metricsFromReports(reportsDir: string, run?: string): Record<string, number> {
   const found: Record<string, number> = {};
   for (const [gate, prefix] of Object.entries(SCORED)) {
-    const file = join(reportsDir, 'gates', `${gate}.json`);
-    if (!existsSync(file)) continue;
-    const metrics = JSON.parse(readFileSync(file, 'utf8')).result?.metrics ?? {};
-    for (const [id, value] of Object.entries(metrics)) {
+    for (const [id, value] of Object.entries(metricsOf(reportsDir, gate, run))) {
       if (id.startsWith(prefix) && typeof value === 'number') found[id] = value;
     }
   }
   return found;
+}
+
+/** A gate report's metrics; none when it is missing or, given `run`, another run's. */
+function metricsOf(reportsDir: string, gate: string, run?: string): Record<string, unknown> {
+  const file = join(reportsDir, 'gates', `${gate}.json`);
+  if (!existsSync(file)) return {};
+  const report = JSON.parse(readFileSync(file, 'utf8'));
+  if (run !== undefined && report.run !== run) return {};
+  return report.result?.metrics ?? {};
 }
 
 /** Runs the gh CLI and returns what it printed. */
@@ -149,6 +201,8 @@ export function fetchMasterBaseline(root: string, gh: Gh = realGh(root)): Baseli
 
 export interface RatchetIo extends GateIo {
   fetchBaseline: () => Baseline | null;
+  /** What measured scores are held to: the impact decision's (impact.ts); master by default. */
+  scoresBasis?: () => 'floors' | 'master';
 }
 
 /**
@@ -202,21 +256,60 @@ interface PartResult {
  * Master has never had a successful run, so there are no scores to compare with: checks the
  * floors in master's thresholds instead (ADR-0031). A failed download never comes here.
  */
+/**
+ * The blocking coverage floors a run that includes G-COV measured no score for: missing evidence,
+ * not an omission (ADR-0116). A run without G-COV requires none.
+ */
+function unmeasured(base: Thresholds, head: Record<string, number>, selected?: string): string[] {
+  const prefix = SCORED['G-COV'];
+  if (omittedFrom(selected)(`${prefix}*`) !== null) return [];
+  return Object.entries(base.limits)
+    .filter(([id, l]) => id.startsWith(prefix) && l.direction === 'min' && l.blocking !== false)
+    .filter(([id]) => head[id] === undefined)
+    .map(([id]) => `${id}: G-COV is part of this run, but it measured no score for this floor.`);
+}
+
+/** This run's scores against the floors in master's thresholds, every coverage floor required. */
+function floorsOf(io: RatchetIo, head: Record<string, number>) {
+  const base = masterThresholds(io);
+  if (typeof base === 'string') return { problems: [base], skipped: [] };
+  const floors = floorComparison(base, head);
+  const missing = unmeasured(base, head, io.env.GAUNTLET_GATES);
+  return { problems: [...floors.problems, ...missing], skipped: floors.skipped };
+}
+
 function compareFloors(io: RatchetIo, head: Record<string, number>): PartResult {
   const value =
     'no baseline: master has no successful gauntlet run; ' +
     `checked ${Object.keys(head).length} scores against the ${THRESHOLDS_FILE} floors on master`;
-  const base = masterThresholds(io);
-  const floors =
-    typeof base === 'string' ? { problems: [base], skipped: [] } : floorComparison(base, head);
-  const extra = { skipped: floors.skipped, baseline: null, fallback: 'thresholds', metrics: head };
+  const floors = floorsOf(io, head);
+  const extra = {
+    skipped: floors.skipped,
+    baseline: null,
+    fallback: 'thresholds',
+    basis: 'master',
+    metrics: head,
+  };
   return { problems: floors.problems, value, skipped: floors.skipped, extra };
+}
+
+/** Scores of a proven cosmetic change, held to the floors in master's thresholds (ADR-0116). */
+function cosmeticFloors(io: RatchetIo, head: Record<string, number>): PartResult {
+  const floors = floorsOf(io, head);
+  const left = Object.keys(SCORED)
+    .filter((g) => !(io.env.GAUNTLET_GATES ?? g).split(',').includes(g))
+    .map((g) => `${SCORED[g as keyof typeof SCORED]}*: ${g} is not part of this run.`);
+  const skipped = [...floors.skipped, ...left];
+  const value = `${Object.keys(head).length} scores against the ${THRESHOLDS_FILE} floors on master (a proven cosmetic change)`;
+  const extra = { skipped, baseline: null, fallback: null, basis: 'floors', metrics: head };
+  return { problems: floors.problems, value, skipped, extra };
 }
 
 /** Compares this run's scores with master's latest successful gauntlet run. */
 function compareScores(io: RatchetIo): PartResult {
+  const head = metricsFromReports(join(io.root, 'reports'), io.env.GAUNTLET_RUN);
+  if ((io.scoresBasis?.() ?? 'master') === 'floors') return cosmeticFloors(io, head);
   const baseline = fetchSafely(io);
-  const head = metricsFromReports(join(io.root, 'reports'));
   if (baseline === null) return compareFloors(io, head);
   const from = typeof baseline === 'string' ? null : baseline.run;
   const value = `${Object.keys(head).length} scores against master${from ? ` ${from}` : ''}`;
@@ -225,11 +318,17 @@ function compareScores(io: RatchetIo): PartResult {
       problems: [baseline],
       value,
       skipped: [],
-      extra: { skipped: [], baseline: from, fallback: null, metrics: head },
+      extra: { skipped: [], baseline: from, fallback: null, basis: 'master', metrics: head },
     };
   }
-  const scores = scoreComparison(baseline.metrics, head);
-  const extra = { skipped: scores.skipped, baseline: from, fallback: null, metrics: head };
+  const scores = scoreComparison(baseline.metrics, head, omittedFrom(io.env.GAUNTLET_GATES));
+  const extra = {
+    skipped: scores.skipped,
+    baseline: from,
+    fallback: null,
+    basis: 'master',
+    metrics: head,
+  };
   return { problems: scores.problems, value, skipped: scores.skipped, extra };
 }
 
@@ -279,6 +378,7 @@ if (entry && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url)
         resultFile: process.env.GATE_RESULT,
         write: (text) => process.stdout.write(text),
         fetchBaseline: () => fetchMasterBaseline(root),
+        scoresBasis: () => decide(root, process.env).scores,
       },
       part,
     );
