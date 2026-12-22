@@ -35,7 +35,8 @@ right after M2 closes (ADR-0118); M6 and MX can run any time after S2.10.
 
 **Where M2 stands** (2026-12-22): the Status table below is the record. The owner's prerequisites
 ("Before S2.1") are done, and so is every M2a slice not dropped. M2b (S2.11 to S2.16) is
-merged. S2.19, M2's QA run, is in progress and must pass before M2 closes. Then
+merged. S2.19, M2's QA run, found three failures, fixed in S2.20 to
+S2.22. M2 closes once the verifier's recheck and a nightly run pass and the owner enforces it in G-TRACE. Then
 start M3. The reference verifier lands in M5 (step 4).
 
 ## M3 review order
@@ -164,6 +165,9 @@ ADR-0003).
 | S2.15 Verification | `m2/s2.15-verify` | G-UNIT, G-MUT | done (PR #119) |
 | S2.16 TEST key and TypeScript fixtures | `m2/s2.16-fixtures` | G-KAT, G-SECRETS | done (PR #120) |
 | S2.19 M2 QA run | `m2/s2.19-qa` | none | in progress |
+| S2.20 Protocol scenarios (QA F1) | `m2/s2.20-protocol-scenarios` | G-BDD, G-TRACE | done (PR #124) |
+| S2.21 Repeated link definitions (QA F2) | `m2/s2.21-repeated-definitions` | G-UNIT, G-MUT | done (PR #125, ADR-0120) |
+| S2.22 Publication boundary scenarios (QA F3) | `m2/s2.22-boundary-scenarios` | G-BDD | done (PR #126) |
 | S4.1 Fixture chain and published documents | `m4/s4.1-fixture-chain` | G-BDD, G-REPRO, G-HTML | todo |
 | S4.2 Production Worker configuration | `m4/s4.2-production-config` | G-HEADERS | todo |
 | S4.3a G-CHAIN with the TypeScript verifier (`gate-change`) | `gate-change/g-chain` | G-CHAIN (new), G-SELF | todo |
@@ -183,6 +187,7 @@ ADR-0003).
 | S5.5 Accept, deploy and live check | `m5/s5.5-accept-deploy` | G-BDD, G-UNIT | todo |
 | S5.6 Failure classes, voiding and resume | `m5/s5.6-failure-classes` | G-BDD | todo |
 | S5.7 Adoption and clean extracts | `m5/s5.7-adopt` | G-BDD, G-UNIT | todo |
+| S5.7a Private-preview warnings for text the page doesn't show | `m5/s5.7a-preview-warnings` | G-BDD, G-UNIT | todo (ADR-0121; before S5.13) |
 | S5.8 Publishing runbooks | `m5/s5.8-ops-docs` | none | todo |
 | S5.9 `signer/` and `ops/ledger-repo/` under the gauntlet (`gate-change`) | `gate-change/signer-gates` | G-UNIT, G-COV, G-MUT, G-SELF | todo |
 | S5.10 Signer: reading and showing the candidate | `m5/s5.10-signer-review` | G-UNIT, G-BDD | todo |
@@ -613,6 +618,13 @@ document stays in whitepaper §2.3, without a gate.
   `release.json`); publishing reports newer eligible commits only; private previews run from the
   clean extract.
 - **Feature:** `features/publication/adoption.feature`: code changes only through adoption.
+
+### S5.7a Private-preview warnings for text the page doesn't show
+
+- **R-IDs:** R-PUB-04. **Gates:** G-BDD, G-UNIT. Lands before S5.13 (ADR-0121).
+- **Adds:** the private preview names the file and line of text that would be published but not
+  shown: a footnote nothing refers to, words after a code block's language, a link with no text.
+  It warns and never refuses. Protocol v1 and the documents don't change.
 
 ### S5.8 Publishing runbooks
 
