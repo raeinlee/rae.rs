@@ -1,0 +1,6 @@
+{
+  "label": "TEST KEY. Public, for tests and engineering previews only. Never the owner's key, and never used in production.",
+  "derivation": "seed = SHA-256(UTF-8(\"vpw-test-seed-v1\")), whitepaper §4.4.11",
+  "seed": "52ac5c7bd81d4bb2cab35862118be2fd4c591a412f82746ba6752153282b1eb5",
+  "publicKey": "3fb130ce3e1d2807bcbe9aa3dd4e9108115bfef5089e0896d0f30bd7b4e26147"
+}
