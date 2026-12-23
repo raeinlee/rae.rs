@@ -60,10 +60,10 @@ Approved by the owner on 2026-12-23. Seven build PRs, then two to close. Two lab
 
 | PR | Slices | Branch | Waits for | Status |
 |---|---|---|---|---|
-| 1 | S3.1, S3.2, S3.3, S3.6 and the sizing half of S3.5: engine, torus, responsive still frame, caption, description | `m3/s3.1-still-torus` | nothing | in review |
-| 2 | The strict half of S3.8 and S3.9: the 𝔽₅₃ curve, the globe's math and bitmask | `m3/s3.8-curve-and-globe-math` | PR 1's frame format; built alongside PR 1 | draft |
-| 3 | S3.10: G-BENCH and its self-test patch (`gate-change`) | `gate-change/g-bench` | PR 1 merged; prepared alongside | in review |
-| 4 | Mock caption and new home baselines (`snapshot-update`). Review point 1 | `m3/s3.3-home-baselines` | PR 1 merged; prepared alongside | todo |
+| 1 | S3.1, S3.2, S3.3, S3.6 and the sizing half of S3.5: engine, torus, responsive still frame, caption, description | `m3/s3.1-still-torus` | nothing | done (PR #130) |
+| 2 | The strict half of S3.8 and S3.9: the 𝔽₅₃ curve, the globe's math and bitmask | `m3/s3.8-curve-and-globe-math` | PR 1's frame format; built alongside PR 1 | done (PR #131) |
+| 3 | S3.10: G-BENCH and its self-test patch (`gate-change`) | `gate-change/g-bench` | PR 1 merged; prepared alongside | done (PR #133) |
+| 4 | Mock caption and new home baselines (`snapshot-update`). Review point 1 | `m3/s3.3-home-baselines` | PR 1 merged; prepared alongside | in review |
 | 5 | S3.4, S3.5, S3.7: animation, pausing, reduced motion, resizing, drag and arrow keys; the G-JS and G-BDD self-test patches. Review point 2 | `m3/s3.4-torus-motion` | PR 1 | todo |
 | 6 | The light half of S3.8 and S3.9: the 404 field and the About globe | `m3/s3.9-globe-and-field` | PR 2; PR 5's controls | todo |
 | 7 | Mock captions and new baselines for both pages (`snapshot-update`). Review point 3 | `m3/s3.9-page-baselines` | PR 6 merged; prepared alongside | todo |

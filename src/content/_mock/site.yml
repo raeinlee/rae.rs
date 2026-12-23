@@ -14,6 +14,9 @@ home:
   title: "Mock ledger — a placeholder page for block zero"
   heading: "Hello, block zero: nothing has been mined here yet, and this sentence is long on purpose"
   intro: "Scaffolding text for testing the layout. 这里还没有真正的内容。 Σ placeholders = ∞, and every word on this page will be replaced."
+  torus:
+    caption: "Mock · y² = x³ + 7 over ℂ · 仮の図"
+    description: "Mock description of a tilted ring drawn in shaded characters, lit from one side, with a hole where a placeholder block would go."
 
 notFound:
   title: "Mock ledger — no block at this address"
