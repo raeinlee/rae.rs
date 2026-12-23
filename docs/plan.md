@@ -33,12 +33,11 @@ right after M2 closes (ADR-0118); M6 and MX can run any time after S2.10.
    (S5.12a to S5.12c) is part of M5b and lands before S5.13, the genesis rehearsal (R-CRY-18).
 5. M7 last.
 
-**Where M2 stands** (2026-12-23): the Status table below is the record. The owner's prerequisites
-("Before S2.1") are done, and so is every M2a slice not dropped. M2b (S2.11 to S2.16) is
-merged. S2.19, M2's QA run, found three failures, fixed in S2.20 to
-S2.22 and confirmed by its recheck. The nightly passed on the merged `master` (run 51093439802,
-G-SELF 37 of 37). One step is left: M2 closes when the owner enforces it in G-TRACE (PR #127). Then
-start M3. The reference verifier lands in M5 (step 4).
+**M2 closed (2026-12-23).** The Status table below is the record. The owner's prerequisites
+("Before S2.1") are done, and so is every M2 slice not dropped. S2.19, M2's QA run, found three
+failures, fixed in S2.20 to S2.22 and confirmed by its recheck (`docs/qa/M2.md`). The nightly passed on
+the merged `master` (run 51093439802, G-SELF 37 of 37), and G-TRACE enforces M2 (PR #127, green on
+`master` in run 51225757744). M3 is next. The reference verifier lands in M5 (step 4).
 
 ## M3 review order
 
@@ -52,6 +51,32 @@ gate, feature and baseline rules require separate changes. Keep the engine maths
 | 2 | Rotate with keyboard and touch, scroll past it, try reduced motion and resize. | S3.4, S3.5, S3.7 and the hero budget |
 | 3 | Drag the About globe and tap the 404 field. Reuse the accessible framing. | S3.9 and S3.8 |
 | 4 | Review all three pages against the performance limits and milestone QA. | S3.10 recheck and all §8 exit criteria |
+
+### M3 build order
+
+Approved by the owner on 2026-12-23. Seven build PRs, then two to close. Two label rules (whitepaper
+§6.3) force the splits: a PR that changes existing screenshots can't add feature files, and a
+`gate-change` PR can't hold site code.
+
+| PR | Slices | Branch | Waits for | Status |
+|---|---|---|---|---|
+| 1 | S3.1, S3.2, S3.3, S3.6 and the sizing half of S3.5: engine, torus, responsive still frame, caption, description | `m3/s3.1-still-torus` | nothing | todo |
+| 2 | The strict half of S3.8 and S3.9: the 𝔽₅₃ curve, the globe's math and bitmask | `m3/s3.8-curve-and-globe-math` | PR 1's frame format; built alongside PR 1 | todo |
+| 3 | S3.10: G-BENCH and its self-test patch (`gate-change`) | `gate-change/g-bench` | PR 1 merged; prepared alongside | todo |
+| 4 | Mock caption and new home baselines (`snapshot-update`). Review point 1 | `m3/s3.3-home-baselines` | PR 1 merged; prepared alongside | todo |
+| 5 | S3.4, S3.5, S3.7: animation, pausing, reduced motion, resizing, drag and arrow keys; the G-JS and G-BDD self-test patches. Review point 2 | `m3/s3.4-torus-motion` | PR 1 | todo |
+| 6 | The light half of S3.8 and S3.9: the 404 field and the About globe | `m3/s3.9-globe-and-field` | PR 2; PR 5's controls | todo |
+| 7 | Mock captions and new baselines for both pages (`snapshot-update`). Review point 3 | `m3/s3.9-page-baselines` | PR 6 merged; prepared alongside | todo |
+| 8 | M3 QA run, S3.10 recheck and plan. Review point 4 | `m3/qa` | PRs 1 to 7, and a nightly started once the last merges | todo |
+| 9 | Enforce M3 in G-TRACE (`gate-change`) | `gate-change/enforce-m3` | PR 8; prepared during QA | todo |
+
+- **A scene shows only when `site.yml` has its caption** (R-ASC-08, R-CNT-11). So PRs 1 and 6 change no
+  existing baseline, and their scenarios run on their own copy of the sample site.
+- **Each requirement's tagged scenario lands in the PR that builds it.** Missing scenarios caused two
+  of M2's three QA failures.
+- **G-VIS freezes the art at frame 0,** so PR 5 should change no baseline.
+- **Apply feedback on the torus before wiring up the globe and the field.**
+- **PRs waiting on the same merge are rebased together,** for one CI run each.
 
 For later work, start each slice with what the reader or owner can try. For example, follow
 one mock essay into verification in M4 and rehearse a fixture publication in M5. Preserve the
