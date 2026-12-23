@@ -3,15 +3,16 @@ Stand-in (docs/plan.md): the home content is rendered only by client JS. With Ja
 the page shows its heading and intro; with it off, main holds only the script.
 
 diff --git a/src/pages/index.astro b/src/pages/index.astro
-index a789f9a..9b15920 100644
+index c1006e7..a26ac5e 100644
 --- a/src/pages/index.astro
 +++ b/src/pages/index.astro
-@@ -17,26 +17,13 @@ const { latest, featured } = homeLists(await getCollection('posts'), await getCo
+@@ -18,27 +18,13 @@ const { latest, featured } = homeLists(await getCollection('posts'), await getCo
  ---
  
  <Page title={home.title} description={description} jsonLd={personLd(meta.personName)}>
 -  <h1>{home.heading}</h1>
 -  <p>{home.intro}</p>
+-  {home.torus && <StillTorus {...home.torus} />}
 -  <section aria-labelledby="latest">
 -    <h2 id="latest">{homeSections.postsHeading}</h2>
 -    <PostList posts={latest} />
