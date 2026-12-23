@@ -6,3 +6,7 @@ allowBuilds:
 # GHSA-37g9-w4hg-h9qr: miniflare (through wrangler) pins ws@8.21.0; the fix is in 8.23.0 (ADR-0030).
 overrides:
   ws@8.21.0: 8.23.1
+  # GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr: css-select@6 (through astro's svgo) and htmlparser2 (through
+  # linkinator) bring in domutils up to 4.0.2; the fixes are in 4.1.0 (ADR-0122).
+  domutils@3.2.2: 4.1.2
+  domutils@4.0.2: 4.1.2
