@@ -329,22 +329,19 @@ describe('the decision and its CI jobs', () => {
     );
   });
 
-  it('starts only Chromium G-BDD and leaves G-MUT and G-REPRO out of rest for a cosmetic change', () => {
+  it('starts only Chromium G-BDD and leaves G-REPRO out of rest for a cosmetic change', () => {
     const cosmetic: Decision = {
       ...base,
       class: 'cosmetic',
       selftest: false,
       bddEngines: ['chromium'],
       deferred: [
-        { gate: 'G-MUT', why: 'w', when: 'n' },
         { gate: 'G-REPRO', why: 'w', when: 'n' },
         { gate: 'G-SELF', why: 'w', when: 'n' },
       ],
     };
     expect(groups(cosmetic)).toEqual(['lighthouse', 'bdd-chromium', 'a11y', 'pages', 'rest']);
-    expect(rest(cosmetic)).toBe(
-      '--except G-LH,G-BDD,G-A11Y,G-VIS,G-NOJS,G-FIT,G-SELF,G-MUT,G-REPRO',
-    );
+    expect(rest(cosmetic)).toBe('--except G-LH,G-BDD,G-A11Y,G-VIS,G-NOJS,G-FIT,G-SELF,G-REPRO');
     expect(rest(base)).toBe('--except G-LH,G-BDD,G-A11Y,G-VIS,G-NOJS,G-FIT,G-SELF');
   });
 
@@ -411,7 +408,7 @@ describe('decide', () => {
       selftest: false,
       scores: 'floors',
     });
-    expect(d.deferred.map((x) => x.gate)).toEqual(['G-MUT', 'G-REPRO', 'G-SELF']);
+    expect(d.deferred.map((x) => x.gate)).toEqual(['G-REPRO', 'G-SELF']);
     for (const x of d.deferred) {
       expect(x.why.length).toBeGreaterThan(0);
       expect(x.when.length).toBeGreaterThan(0);
@@ -442,7 +439,7 @@ describe('decide', () => {
     const repo = mergedRepo(spacing);
     const d = decide(repo.root, repo.env(['gate-change']));
     expect(d).toMatchObject({ class: 'cosmetic', selftest: true });
-    expect(d.deferred.map((x) => x.gate)).toEqual(['G-MUT', 'G-REPRO']);
+    expect(d.deferred.map((x) => x.gate)).toEqual(['G-REPRO']);
     const bare = join(mkdtempSync(join(tmpdir(), 'event-')), 'event.json');
     writeFileSync(bare, JSON.stringify({ pull_request: {} }));
     const env = { GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: bare };
@@ -541,8 +538,8 @@ describe('impact.ts plan, run as the workflow runs it', () => {
 });
 
 describe('the gauntlet profiles', () => {
-  it('keeps G-MUT out of quick, and in pr and nightly', () => {
+  it('runs G-MUT on the nightly profile only (ADR-0126)', () => {
     const mut = loadManifests(join(ROOT, 'gates', 'gauntlet')).find((m) => m.id === 'G-MUT');
-    expect(mut?.profiles).toEqual(['pr', 'nightly']);
+    expect(mut?.profiles).toEqual(['nightly']);
   });
 });

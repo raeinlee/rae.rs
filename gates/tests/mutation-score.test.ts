@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  AREAS,
   type Area,
   type AreaScore,
   areaOf,
@@ -11,6 +12,7 @@ import {
   type MutationReport,
   mutationGate,
   mutationMetrics,
+  PRIVACY_FILES,
   parseEquivalentMutants,
   REPORT_FILE,
   reusedMutants,
@@ -55,21 +57,43 @@ describe('areaOf', () => {
   it.each([
     ['src/lib/crypto/hash.ts', 'crypto'],
     ['src/lib/snapshot/merkle.ts', 'snapshot'],
-    ['src/lib/snapshots/x.ts', 'other'],
     ['src/lib/chain/pow.ts', 'chain'],
     ['src/lib/ec/curve.ts', 'ec'],
-    ['src/lib/ascii/scenes/torus.ts', 'ascii'],
-    ['src/lib/bloom/filter.ts', 'bloom'],
-    ['src/lib/content/site.ts', 'other'],
-    ['src/lib/util.ts', 'other'],
-    ['src/lib/cryptography/x.ts', 'other'],
+    ['src/lib/content/redaction.ts', 'other'],
+    ['src/lib/content/prepare.ts', 'other'],
   ])('puts %s in %s', (file, area) => {
     expect(areaOf(file)).toBe(area);
   });
 
-  it('puts files outside src/lib/ in no area', () => {
-    expect(areaOf('src/pages/x.ts')).toBeNull();
-    expect(areaOf('src/library/crypto/x.ts')).toBeNull();
+  it.each([
+    'src/lib/ascii/scenes/torus.ts',
+    'src/lib/bloom/filter.ts',
+    'src/lib/content/site.ts',
+    'src/lib/content/redaction.ts.bak',
+    'src/lib/util.ts',
+    'src/lib/crypto.ts',
+    'src/lib/cryptography/x.ts',
+    'src/lib/snapshots/x.ts',
+    'src/pages/x.ts',
+    'src/library/crypto/x.ts',
+  ])('puts %s, which is not mutated, in no area', (file) => {
+    expect(areaOf(file)).toBeNull();
+  });
+});
+
+describe('what Stryker mutates (ADR-0126)', () => {
+  it('is exactly the four protocol folders and the two privacy files, all of which exist', () => {
+    const { mutate } = JSON.parse(readFileSync(join(ROOT, STRYKER_CONFIG), 'utf8'));
+    expect(mutate).toEqual([
+      ...AREAS.map((area) => `src/lib/${area}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}`),
+      ...PRIVACY_FILES,
+      '!src/lib/**/*.d.{ts,mts,cts}',
+    ]);
+    expect(AREAS).toEqual(['crypto', 'snapshot', 'chain', 'ec']);
+    expect(PRIVACY_FILES).toEqual(['src/lib/content/redaction.ts', 'src/lib/content/prepare.ts']);
+    // A renamed folder or file would silently leave mutation testing.
+    for (const path of [...AREAS.map((area) => `src/lib/${area}`), ...PRIVACY_FILES])
+      expect(existsSync(join(ROOT, path)), path).toBe(true);
   });
 });
 
@@ -130,7 +154,7 @@ describe('scoreAreas', () => {
   it('gives no score to an area whose mutants are all ignored or invalid', () => {
     const scores = scoreAreas(
       ROOT,
-      report({ 'src/lib/content/a.ts': [['Ignored'], ['CompileError']] }),
+      report({ 'src/lib/content/prepare.ts': [['Ignored'], ['CompileError']] }),
     );
     expect(scores).toMatchObject([{ area: 'other', score: null }]);
   });
@@ -140,8 +164,12 @@ describe('scoreAreas', () => {
     expect(score).toMatchObject({ files: 1, killed: 1, score: 100 });
   });
 
-  it('ignores mutated files outside src/lib/', () => {
-    expect(scoreAreas(ROOT, report({ 'src/pages/a.ts': [['Survived']] }))).toEqual([]);
+  it('ignores files outside the mutated scope', () => {
+    const outside = report({
+      'src/pages/a.ts': [['Survived']],
+      'src/lib/util.ts': [['Survived']],
+    });
+    expect(scoreAreas(ROOT, outside)).toEqual([]);
   });
 });
 
@@ -161,13 +189,13 @@ describe('scoreProblems', () => {
   it('passes areas at or above their limit, and areas with no score', () => {
     expect(
       scoreProblems(
-        [score('crypto', 90), score('chain', 100), score('ascii', 80), score('other', null)],
+        [score('crypto', 90), score('chain', 100), score('ec', null), score('other', 80)],
         thresholds,
       ),
     ).toEqual([]);
   });
 
-  it('fails crypto, snapshot, chain and ec below 90, and ascii, bloom and other below 80', () => {
+  it('fails crypto, snapshot, chain and ec below 90, and the privacy files below 80', () => {
     expect(
       scoreProblems(
         [
@@ -175,8 +203,6 @@ describe('scoreProblems', () => {
           score('snapshot', 89.5),
           score('chain', 50),
           score('ec', 89),
-          score('ascii', 79.9),
-          score('bloom', 0),
           score('other', 79),
         ],
         thresholds,
@@ -186,9 +212,7 @@ describe('scoreProblems', () => {
       'src/lib/snapshot/: mutation score 89.5 is below 90 (mutation.snapshot).',
       'src/lib/chain/: mutation score 50 is below 90 (mutation.chain).',
       'src/lib/ec/: mutation score 89 is below 90 (mutation.ec).',
-      'src/lib/ascii/: mutation score 79.9 is below 80 (mutation.ascii).',
-      'src/lib/bloom/: mutation score 0 is below 80 (mutation.bloom).',
-      'src/lib/ outside the six areas: mutation score 79 is below 80 (mutation.other).',
+      'src/lib/content/redaction.ts and src/lib/content/prepare.ts: mutation score 79 is below 80 (mutation.other).',
     ]);
   });
 
@@ -221,11 +245,11 @@ describe('fileProblems', () => {
   it('holds each file to the limit of its own area, and passes a file exactly at it', () => {
     const r = report({
       'src/lib/crypto/a.ts': file(9, 1),
-      'src/lib/ascii/a.ts': file(8, 2),
-      'src/lib/util.ts': file(79, 21),
+      'src/lib/content/prepare.ts': file(8, 2),
+      'src/lib/content/redaction.ts': file(79, 21),
     });
     expect(fileProblems(ROOT, r, thresholds)).toEqual([
-      'src/lib/util.ts: mutation score 79 is below 80 (mutation.other, per file).',
+      'src/lib/content/redaction.ts: mutation score 79 is below 80 (mutation.other, per file).',
     ]);
   });
 
@@ -237,7 +261,7 @@ describe('fileProblems', () => {
     ]);
   });
 
-  it('passes a file with no valid mutant, and ignores files outside src/lib/', () => {
+  it('passes a file with no valid mutant, and ignores files outside the scope', () => {
     const r = report({ 'src/lib/chain/types.ts': [['Ignored']], 'src/pages/a.ts': file(0, 1) });
     expect(fileProblems(ROOT, r, thresholds)).toEqual([]);
   });
@@ -406,7 +430,7 @@ describe('mutationMetrics', () => {
       ROOT,
       report({
         'src/lib/crypto/a.ts': [['Killed'], ['Killed'], ['Survived']],
-        'src/lib/content/a.ts': [['Ignored']],
+        'src/lib/content/prepare.ts': [['Ignored']],
       }),
     );
     expect(mutationMetrics(scores)).toEqual({ 'mutation.crypto': 66.66 });
@@ -455,7 +479,7 @@ describe('mutationGate', () => {
     return { root, io, calls, output: () => output, result };
   }
 
-  it('runs Stryker incrementally on pull requests and passes', () => {
+  it('runs Stryker incrementally outside the nightly profile and passes', () => {
     const s = setup({ log: '10 of 10 mutant result(s) are reused.' });
     expect(mutationGate(s.io)).toBe(0);
     expect(s.calls).toEqual([['run', STRYKER_CONFIG]]);
@@ -538,10 +562,10 @@ describe('mutationGate', () => {
     expect(crashed.output()).toContain('Stryker exited with code 2.');
   });
 
-  it('fails when Stryker found nothing to mutate in src/lib/', () => {
+  it('fails when Stryker found nothing to mutate', () => {
     const s = setup({ report: report({}) });
     expect(mutationGate(s.io)).toBe(1);
-    expect(s.output()).toContain('Stryker reported no mutants in src/lib/.');
+    expect(s.output()).toContain('Stryker reported no mutants in the files it should mutate.');
   });
 
   it('writes no result file when the runner asks for none', () => {
@@ -615,7 +639,7 @@ describe('mutationGate, edge cases', () => {
     const files = { 'gates/equivalent-mutants.md': EQUIVALENT };
     const data = report({
       'src/lib/chain/pow.ts': [['Killed']],
-      'src/lib/content/a.ts': [['Ignored']],
+      'src/lib/content/prepare.ts': [['Ignored']],
     });
     expect(run(files, data).output).toContain('chain 100, other n/a; 2 mutants, 0 reused');
   });
@@ -680,17 +704,40 @@ describe('mutationGate, undetected results re-run fresh (ADR-0052)', () => {
     return { root, status, calls, output, result };
   }
 
+  it('ignores results Stryker carried over from files that are no longer mutated', () => {
+    const carried: [string, [string][]][] = [
+      ['src/lib/ascii/frame.ts', [['Survived']]],
+      ['src/lib/util.ts', [['Killed']]],
+    ];
+    const s = setup([
+      { report: report({ 'src/lib/chain/pow.ts': KILLED(2), ...Object.fromEntries(carried) }) },
+    ]);
+    expect(s.status).toBe(0);
+    expect(s.calls).toEqual([['run', STRYKER_CONFIG]]);
+    expect(s.result()).toMatchObject({
+      value: 'chain 100; 2 mutants, 0 reused',
+      metrics: { 'mutation.chain': 100 },
+      survivors: [],
+    });
+    const only = setup([{ report: report(Object.fromEntries(carried)) }]);
+    expect(only.status).toBe(1);
+    expect(only.output).toContain('Stryker reported no mutants');
+  });
+
   it('re-runs the files with undetected mutants fresh and scores the merged result', () => {
     const s = setup([
       {
         report: report({
           'src/lib/chain/pow.ts': [['Killed'], ['Survived'], ['NoCoverage']],
-          'src/lib/util.ts': KILLED(4),
+          'src/lib/content/prepare.ts': KILLED(4),
         }),
         log: '7 of 7 mutant result(s) are reused.',
       },
       {
-        report: report({ 'src/lib/chain/pow.ts': KILLED(3), 'src/lib/util.ts': KILLED(4) }),
+        report: report({
+          'src/lib/chain/pow.ts': KILLED(3),
+          'src/lib/content/prepare.ts': KILLED(4),
+        }),
         log: '0 of 3 mutant result(s) are reused.',
       },
     ]);
@@ -709,16 +756,16 @@ describe('mutationGate, undetected results re-run fresh (ADR-0052)', () => {
     const s = setup([
       {
         report: report({
-          'src/lib/util.ts': [['Survived'], ['NoCoverage']],
+          'src/lib/crypto/hex.ts': [['Survived'], ['NoCoverage']],
           'src/lib/chain/pow.ts': [['Killed']],
-          'src/lib/ascii/frame.ts': [['Survived']],
+          'src/lib/content/redaction.ts': [['Survived']],
         }),
       },
       {
         report: report({
-          'src/lib/util.ts': KILLED(2),
+          'src/lib/crypto/hex.ts': KILLED(2),
           'src/lib/chain/pow.ts': [['Killed']],
-          'src/lib/ascii/frame.ts': [['Killed']],
+          'src/lib/content/redaction.ts': [['Killed']],
         }),
       },
     ]);
@@ -727,7 +774,7 @@ describe('mutationGate, undetected results re-run fresh (ADR-0052)', () => {
       STRYKER_CONFIG,
       '--force',
       '--mutate',
-      'src/lib/ascii/frame.ts,src/lib/util.ts',
+      'src/lib/content/redaction.ts,src/lib/crypto/hex.ts',
     ]);
     expect(s.result().rerun).toBe(3);
   });
@@ -783,7 +830,7 @@ describe('mutation-score.ts, run as its manifest runs it', () => {
     '',
   ].join('\n');
 
-  function cli(withResult: boolean) {
+  function cli(withResult: boolean, profile?: string) {
     const root = gitRepo({
       'gates/thresholds.json': THRESHOLDS,
       'gates/equivalent-mutants.md': EQUIVALENT,
@@ -794,7 +841,11 @@ describe('mutation-score.ts, run as its manifest runs it', () => {
     const result = join(root, 'result.json');
     // Without GAUNTLET_PROFILE, as in a run outside the gauntlet, the gate takes the pr profile.
     const { GAUNTLET_PROFILE: _, ...rest } = process.env;
-    const env = { ...rest, GATE_RESULT: withResult ? result : '' };
+    const env = {
+      ...rest,
+      GATE_RESULT: withResult ? result : '',
+      ...(profile === undefined ? {} : { GAUNTLET_PROFILE: profile }),
+    };
     const out = spawnSync(process.execPath, [join(ROOT, 'gates/scripts/mutation-score.ts')], {
       cwd: root,
       env,
@@ -814,6 +865,14 @@ describe('mutation-score.ts, run as its manifest runs it', () => {
     );
     expect(run.status).toBe(0);
     expect(JSON.parse(readFileSync(run.result, 'utf8'))).toMatchObject({ rerun: 1, problems: [] });
+  });
+
+  it('runs every mutant again, once, when the runner names the nightly profile (ADR-0126)', () => {
+    const run = cli(true, 'nightly');
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain(`run ${STRYKER_CONFIG} --force: 0 of 1`);
+    expect(run.stdout).toContain('mutation: PASS. chain 100; 1 mutants, 0 reused.');
+    expect(run.stdout).not.toContain('re-run fresh');
   });
 
   it('runs without a result file', () => {

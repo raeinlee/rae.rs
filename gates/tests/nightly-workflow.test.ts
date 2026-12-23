@@ -131,9 +131,15 @@ describe('the nightly workflow', () => {
     expect(takers.map((g) => g.group)).toEqual(['rest']);
   });
 
-  it('keeps the incremental state in rest, which runs G-MUT and its patch', () => {
-    expect(step('Restore incremental state')?.if).toBe("matrix.group == 'rest'");
-    expect(step('Save incremental state')?.if).toBe("always() && matrix.group == 'rest'");
+  it('starts G-MUT from no saved state, and saves its own for the G-MUT patch of gate-change PRs', () => {
+    expect(step('Restore incremental state')).toBeUndefined();
+    const save = step('Save incremental state');
+    expect(save?.if).toBe(
+      "always() && matrix.group == 'rest' && (steps.gates.outcome == 'success' || steps.gates.outcome == 'failure')",
+    );
+    expect(save?.with?.key).toBe(
+      `gauntlet-state-${expr('runner.os')}-${expr('github.ref')}-${expr('github.run_id')}-${expr('github.run_attempt')}`,
+    );
   });
 
   it('lets every job finish, and merges their reports into one nightly result', () => {

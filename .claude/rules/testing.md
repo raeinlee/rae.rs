@@ -16,8 +16,9 @@ stronger. This file summarizes the whitepaper and CLAUDE.md; where they differ, 
   the code: a unit or property test, a known-answer test, or a Gherkin scenario. Run it and see
   it fail before writing the code, and put the failing output in the PR's Evidence (P3). The
   pre-commit hook rejects a red commit; never bypass it.
-- `pnpm gauntlet:quick` leaves out mutation testing. When strict logic or its tests change, run
-  `node gates/run.mjs --only G-MUT` before the PR; CI runs it too (ADR-0116).
+- Mutation testing (G-MUT) runs nightly, on no PR (ADR-0126). When `src/lib/crypto/`, `snapshot/`,
+  `chain/` or `ec/`, or `redaction.ts` or `prepare.ts` in `src/lib/content/`, or their tests change,
+  run `node gates/run.mjs --only G-MUT` before the PR. Nothing else is mutated.
 - The light tier (`src/components/`, `src/layouts/`, `src/islands/`, `src/styles/`, `src/pages/`
   except `src/pages/verify/`; `gates/scripts/tiers.ts` names them) has no test-first rule. Its
   smoke scenarios (G-BDD) and G-VIS baselines accept it, and it isn't mutated. Islands stay thin

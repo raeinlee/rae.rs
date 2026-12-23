@@ -14,8 +14,8 @@
 // GitHub's merge commit, its second parent the PR's head, its first the base, and the tree is
 // clean. Pushes, scheduled runs and local runs run every gate. Three classes:
 // - cosmetic: spacing declarations in a style file named in STYLE_VIEWS, with existing baselines
-//   of the views that file styles and, optionally, docs/plan.md. G-MUT and G-REPRO wait for the
-//   push to master and the scheduled runs; G-BDD runs in Chromium; G-VIS compares those views in
+//   of the views that file styles and, optionally, docs/plan.md. G-REPRO waits for the push to
+//   master and the scheduled runs; G-BDD runs in Chromium; G-VIS compares those views in
 //   every engine, theme and width; coverage is held to its floors.
 // - behavior: other changes to light-tier code (whitepaper §6.1), its baselines and the plan.
 //   Every gate runs, G-VIS on every view: no import graph proves which views it reaches.
@@ -263,11 +263,7 @@ function cosmetic(event: string, c: Classified, selftest: boolean): Decision {
     event,
     class: 'cosmetic',
     reasons: c.reasons,
-    deferred: [
-      { gate: 'G-MUT', why, when: `${AFTER_MERGE}; the full run nightly` },
-      { gate: 'G-REPRO', why, when: AFTER_MERGE },
-      ...(selftest ? [] : [SELF]),
-    ],
+    deferred: [{ gate: 'G-REPRO', why, when: AFTER_MERGE }, ...(selftest ? [] : [SELF])],
     notes: [
       `G-BDD runs in chromium; firefox and webkit run ${AFTER_MERGE}`,
       `G-VIS compares the views matching ${c.views} in every engine, theme and width`,

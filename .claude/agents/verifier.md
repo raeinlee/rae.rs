@@ -115,8 +115,9 @@ Not applicable until the milestone has posts and a chain (M2 onwards): say so.
 
 ## Step 5: Surviving mutants
 
-Read the surviving mutants from the gate output (`reports/gates/G-MUT.json` and the gate report
-comment; run `node gates/run.mjs --only G-MUT` to produce them if they are missing). For each:
+Read the surviving mutants from the latest `nightly` run on `master` (`gates/G-MUT.json` in its
+`nightly-reports` artifact; PRs don't run G-MUT, ADR-0126), or run
+`node gates/run.mjs --only G-MUT` to produce them. For each:
 
 - a test that would kill it, proposed as a failing test in a new slice; or
 - a justification that it is equivalent, proposed as an entry for `gates/equivalent-mutants.md`.

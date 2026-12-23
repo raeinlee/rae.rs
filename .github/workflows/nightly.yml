@@ -108,7 +108,8 @@ jobs:
           cache: true
 
       # .cache/tools: keyed by the job as in the gauntlet, whose caches of the same job it shares.
-      # .cache/state: only `rest` runs G-MUT, and the G-MUT patch, so only it restores and saves it.
+      # .cache/state: Stryker's incremental state. `rest` starts without one, so results of files no
+      # longer mutated never carry over, and saves what its full run wrote (ADR-0126).
       - name: Create the cache directories
         run: mkdir -p .cache/tools .cache/state
 
@@ -121,17 +122,6 @@ jobs:
           restore-keys: |
             gauntlet-tools-${{ runner.os }}-${{ matrix.group }}-
             gauntlet-tools-${{ runner.os }}-
-
-      - name: Restore incremental state
-        id: state
-        if: matrix.group == 'rest'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache/state
-          key: gauntlet-state-${{ runner.os }}-${{ github.ref }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            gauntlet-state-${{ runner.os }}-${{ github.ref }}-
-            gauntlet-state-${{ runner.os }}-refs/heads/master-
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -166,13 +156,13 @@ jobs:
           path: .cache/tools
           key: ${{ steps.tools.outputs.cache-primary-key }}
 
-      # The full mutation run refreshes Stryker's incremental file for the PRs that follow.
+      # For the G-MUT patch G-SELF proves on gate-change PRs. Like the tools, only after the gates ran.
       - name: Save incremental state
-        if: always() && matrix.group == 'rest'
+        if: always() && matrix.group == 'rest' && (steps.gates.outcome == 'success' || steps.gates.outcome == 'failure')
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/state
-          key: ${{ steps.state.outputs.cache-primary-key }}
+          key: gauntlet-state-${{ runner.os }}-${{ github.ref }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload this job's reports
         if: always()

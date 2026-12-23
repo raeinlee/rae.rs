@@ -84,9 +84,10 @@ can qualify as appearance only. Preserve meaning, content, data flow, interactio
 privacy and verification. Use focused checks and narrow and wide screenshots or a recording.
 Check both themes for shared styles and reduced motion where relevant. Reuse smoke tests.
 For any other change or doubt, run `pnpm gauntlet:quick`. Add smoke coverage for new
-interactions. Never move code to qualify. Hooks and CI apply to both. Quick leaves out G-MUT:
-while writing strict logic, run `node gates/run.mjs --only G-MUT`. CI decides from the PR's
-diff which gates it needs (§6.1, ADR-0116); never shape a change, its text or its labels to
+interactions. Never move code to qualify. Hooks and CI apply to both. G-MUT runs
+nightly, never on a PR (ADR-0126): when you change `src/lib/crypto/`, `snapshot/`, `chain/` or
+`ec/`, or `redaction.ts` or `prepare.ts` in `src/lib/content/`, run
+`node gates/run.mjs --only G-MUT`. CI decides from the PR's diff which gates it needs (§6.1, ADR-0116); never shape a change, its text or its labels to
 earn a shortcut.
 
 ### How to structure the final output
@@ -163,8 +164,8 @@ pnpm typecheck        # tsc and astro check
 pnpm test             # unit + property + known-answer tests
 pnpm test:mut         # mutation testing (incremental)
 pnpm test:bdd         # Gherkin acceptance tests on the built site
-pnpm gauntlet         # every gate, in CI order
-pnpm gauntlet:quick   # before PRs except appearance-only work (§6.7); no G-MUT
+pnpm gauntlet         # every gate but G-MUT, in CI order
+pnpm gauntlet:quick   # before PRs except appearance-only work (§6.7)
 pnpm gauntlet:nightly  # full mutation run + G-SELF (what CI runs nightly)
 pnpm gauntlet:selftest # G-SELF alone; only when the owner asks
 ```
