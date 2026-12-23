@@ -136,6 +136,17 @@ describe('text rules', () => {
     fails('posts/a.md', post('One.\n\nA \u0007.\n'), /line 8/);
     fails('posts/a.md', post('Body.\n', `${POST_FIELDS}lang:\ten\n`), /U\+0009 on line 5/);
   });
+
+  it.each([
+    ['CRLF', (text: string) => text.replace(/\n/g, '\r\n')],
+    ['lone CR', (text: string) => text.replace(/\n/g, '\r')],
+    ['a byte order mark', (text: string) => `\uFEFF${text}`],
+    ['NFD', (text: string) => text.normalize('NFD')],
+  ])('gives the whole mock site.yml the same document with %s', (_kind, transform) => {
+    const text = decode(MOCK_SITE).normalize('NFC');
+    expect(transform(text)).not.toBe(text);
+    expect(project('site.yml', transform(text))).toEqual(project('site.yml', text));
+  });
 });
 
 describe('source format', () => {

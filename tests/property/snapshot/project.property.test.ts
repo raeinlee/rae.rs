@@ -4,9 +4,10 @@
 // body is kept; and projecting a document again gives the same bytes (idempotence). The number
 // of cases comes from gates/thresholds.json (unit.propertyRuns).
 
-import { readFileSync } from 'node:fs';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { stringify } from 'yaml';
+import { LINK_LISTS, REQUIRED } from '../../../src/lib/content/site.ts';
 import { ProjectionError, projectSource } from '../../../src/lib/snapshot/project.ts';
 
 const encode = (text: string) => new TextEncoder().encode(text);
@@ -109,10 +110,28 @@ const logSource = fc
       `date: 2026-01-15\nkind: oss\ntitle: ${q(title)}\n${note === undefined ? '' : `note: ${q(note)}\n`}`,
   );
 
-const MOCK_SITE = readFileSync('src/content/_mock/site.yml', 'utf8');
+/** Every string a site file needs, one letter each: mutation coverage slows every
+ * character, so 1,000 runs of the whole mock site.yml timed out (project.test.ts checks it once). */
+const SHORT_SITE = stringify(
+  REQUIRED.reduce<Record<string, unknown>>((site, path) => {
+    const keys = path.split('.');
+    const last = keys.pop() as string;
+    let node = site;
+    for (const key of keys) {
+      node[key] ??= {};
+      node = node[key] as Record<string, unknown>;
+    }
+    node[last] = LINK_LISTS.includes(path) ? [{ label: 'é', url: 'u' }] : 'é';
+    return site;
+  }, {}),
+);
+/** A comment, a blank line and a block of text, for the line endings to matter inside a value. */
 const siteSource = fc
   .array(fc.string({ maxLength: 20 }), { maxLength: 3 })
-  .map((extra) => `${MOCK_SITE}\nextra: [${extra.map(q).join(', ')}]\n`);
+  .map(
+    (extra) =>
+      `# 仮\nmock: true\n\n${SHORT_SITE}lines: |\n  é\n\n  한\nextra: [${extra.map(q).join(', ')}]\n`,
+  );
 
 const SOURCES = [
   { name: 'post', path: 'posts/p.md', source: postSource },
@@ -123,8 +142,7 @@ const SOURCES = [
 
 describe('projection v1 properties', () => {
   for (const { name, path, source } of SOURCES) {
-    // Each transformation gets the full property run. Combining all four projections
-    // in one test times out under mutation coverage on the full site.yml.
+    // Each transformation gets the full property run.
     for (const [kind, transform] of [
       ['CRLF', (text: string) => text.replace(/\n/g, '\r\n')],
       ['lone CR', (text: string) => text.replace(/\n/g, '\r')],
