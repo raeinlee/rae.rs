@@ -32,6 +32,7 @@ const rows = frame.map((row) => {
 
 <style>
   figure {
+    position: relative;
     margin: 0;
     text-align: center;
   }
@@ -55,9 +56,10 @@ const rows = frame.map((row) => {
     user-select: none;
   }
 
+  /* Hidden from view only. As wide as the figure, so its text wraps inside its box (G-FIT). */
   .description {
     position: absolute;
-    width: 1px;
+    inset-inline: 0;
     height: 1px;
     clip-path: inset(50%);
     overflow: hidden;
