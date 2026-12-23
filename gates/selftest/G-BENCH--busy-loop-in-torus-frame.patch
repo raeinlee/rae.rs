@@ -1,0 +1,17 @@
+Self-test patch (whitepaper §6.4, ADR-0125). Must be caught by: G-BENCH.
+The §6.4 patch: a busy loop holds every torus frame for 10 ms, so its median passes 8 ms on any
+machine, however fast.
+
+diff --git a/src/lib/ascii/torus.ts b/src/lib/ascii/torus.ts
+index 844802c..e77a654 100644
+--- a/src/lib/ascii/torus.ts
++++ b/src/lib/ascii/torus.ts
+@@ -21,6 +21,8 @@ function shade(x: number, y: number, z: number): Cell {
+ }
+ 
+ export const torus: Scene<Rotation> = ({ pitch, yaw }, { columns, rows, cellAspect }) => {
++  const until = performance.now() + 10;
++  while (performance.now() < until);
+   const frame = Array.from({ length: rows }, () => Array<Cell>(columns).fill(blank));
+   const depth = new Float64Array(columns * rows).fill(-Infinity);
+   // Fit the bounding sphere with a small margin.
