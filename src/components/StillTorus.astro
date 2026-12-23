@@ -1,0 +1,78 @@
+---
+// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter.
+import { renderFrame } from '../lib/ascii/engine.ts';
+import { torus } from '../lib/ascii/torus.ts';
+
+interface Props {
+  caption: string;
+  description: string;
+}
+
+const frame = renderFrame(
+  torus,
+  { pitch: 0.68, yaw: -0.44 },
+  { columns: 64, rows: 32, cellAspect: 0.6 },
+);
+const rows = frame.map((row) => {
+  const runs: { text: string; tone: string }[] = [];
+  for (const { ch, tone } of row) {
+    const last = runs.at(-1);
+    if (last?.tone === tone) last.text += ch;
+    else runs.push({ text: ch, tone });
+  }
+  return runs;
+});
+---
+
+<figure>
+  <div class="frame"><pre aria-hidden="true">{rows.map((runs,i) => <>{i > 0 ? '\n' : ''}{runs.map(run => <span class={run.tone}>{run.text}</span>)}</>)}</pre></div>
+  <span class="description">{Astro.props.description}</span>
+  <figcaption>{Astro.props.caption}</figcaption>
+</figure>
+
+<style>
+  figure {
+    margin: 0;
+    text-align: center;
+  }
+
+  .frame {
+    container-type: inline-size;
+    margin: 0 auto;
+    max-width: 20rem;
+  }
+
+  pre {
+    margin: 0;
+    aspect-ratio: 6 / 5;
+    font-size: 2.55cqi;
+    /* Allow for rounding of glyph advances at small sizes across platforms. */
+    text-rendering: geometricPrecision;
+    line-height: 1;
+    font-variant-ligatures: none;
+    white-space: pre;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .description {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+
+  figcaption {
+    font: var(--size-small) / var(--leading) var(--font-mono);
+    margin-top: 0.5rem;
+  }
+
+  .muted, figcaption {
+    color: var(--muted);
+  }
+
+  @media (max-width: 40rem) {
+    .frame { max-width: 12rem; }
+  }
+</style>

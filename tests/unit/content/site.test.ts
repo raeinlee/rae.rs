@@ -275,3 +275,25 @@ describe('loadSite', () => {
     expect(siteDocuments({}, project())).toEqual([]);
   });
 });
+
+describe('optional home torus', () => {
+  const read = (torus: unknown) =>
+    chooseCopy(
+      { name: SITE_FILE, data: { ...copy('sample'), home: { ...copy('sample').home, torus } } },
+      true,
+    );
+  it('preserves the caption and description as written', () => {
+    const torus = { caption: ' x ', description: ' y ' };
+    expect(read(torus).home.torus).toEqual(torus);
+  });
+  it.each([
+    null,
+    {},
+    { caption: 'x' },
+    { description: 'y' },
+    { caption: ' ', description: 'y' },
+    { caption: 'x', description: 1 },
+  ])('rejects incomplete scene copy %j', (torus) => {
+    expect(() => read(torus)).toThrow(/home\.torus/);
+  });
+});
