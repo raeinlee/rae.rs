@@ -21,7 +21,12 @@ export interface Copy {
   description: string;
   /** The site's name, in the header of every page. */
   name: string;
-  home: { title: string; heading: string; intro: string };
+  home: {
+    title: string;
+    heading: string;
+    intro: string;
+    torus?: { caption: string; description: string };
+  };
   notFound: { title: string; heading: string; body: string };
   footer: { mockMarker: string };
   /** The about page: its title and heading, the bio, the log's heading, and each log kind's word. */
@@ -202,6 +207,9 @@ export const missingSite = (name: string) =>
 export function chooseCopy(file: SiteFile, production: boolean): Copy {
   if (file.data === undefined) throw missingSite(file.name);
   requireStrings(file, REQUIRED);
+  if (valueAt(file.data, 'home.torus') !== undefined) {
+    requireStrings(file, ['home.torus.caption', 'home.torus.description']);
+  }
   if (mockFlag(file) && production) {
     throw new Error(
       `${file.name} is marked "mock: true", and ${PRODUCTION} must not contain mock content`,
