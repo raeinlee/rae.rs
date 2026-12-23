@@ -123,16 +123,21 @@ const SOURCES = [
 
 describe('projection v1 properties', () => {
   for (const { name, path, source } of SOURCES) {
-    it(`gives a ${name} the same bytes with CRLF, lone CR or a byte order mark`, () => {
-      fc.assert(
-        fc.property(source, (text) => {
-          const expected = outcome(path, text);
-          expect(outcome(path, text.replace(/\n/g, '\r\n'))).toBe(expected);
-          expect(outcome(path, text.replace(/\n/g, '\r'))).toBe(expected);
-          expect(outcome(path, `\uFEFF${text}`)).toBe(expected);
-        }),
-      );
-    });
+    // Each transformation gets the full property run. Combining all four projections
+    // in one test times out under mutation coverage on the full site.yml.
+    for (const [kind, transform] of [
+      ['CRLF', (text: string) => text.replace(/\n/g, '\r\n')],
+      ['lone CR', (text: string) => text.replace(/\n/g, '\r')],
+      ['a byte order mark', (text: string) => `\uFEFF${text}`],
+    ] as const) {
+      it(`gives a ${name} the same bytes with ${kind}`, () => {
+        fc.assert(
+          fc.property(source, (text) => {
+            expect(outcome(path, transform(text))).toBe(outcome(path, text));
+          }),
+        );
+      });
+    }
 
     it(`gives a ${name} the same bytes in NFD as in NFC, and writes NFC`, () => {
       fc.assert(
@@ -147,10 +152,17 @@ describe('projection v1 properties', () => {
     it(`projects a ${name}'s document to the same bytes again`, () => {
       fc.assert(
         fc.property(source, (text) => {
-          const once = outcome(path, text);
-          fc.pre(once !== 'fails');
-          const document = projectSource(path, encode(text));
-          expect(outcome(sourcePathOf(document.path), once)).toBe(once);
+          // Keep the path and bytes together so we only project the original once.
+          let document: ReturnType<typeof projectSource>;
+          try {
+            document = projectSource(path, encode(text));
+          } catch (error) {
+            if (error instanceof ProjectionError) fc.pre(false);
+            throw error;
+          }
+          const again = projectSource(sourcePathOf(document.path), document.bytes);
+          expect(again.path).toBe(document.path);
+          expect(again.bytes).toEqual(document.bytes);
         }),
       );
     });
