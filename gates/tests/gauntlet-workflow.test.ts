@@ -207,12 +207,12 @@ describe('the gauntlet workflow', () => {
     expect(workflowText).not.toContain(STOP_AT_FIRST_FAILURE);
   });
 
-  it('has a quick local profile: the rest job but G-MUT, so no exclusive mutation run before a PR', () => {
+  it('has a quick local profile, the same gates as the rest job, and G-MUT in neither (ADR-0126)', () => {
     const quick = manifests.filter((m) => m.profiles.includes('quick')).map((m) => m.id);
     const rest = groups.find((g) => g.group === 'rest');
     const restGates = gatesOf(rest?.select ?? '');
-    expect(restGates).toContain('G-MUT');
-    expect(quick.sort()).toEqual(restGates.filter((id) => id !== 'G-MUT').sort());
+    expect(quick.sort()).toEqual(restGates.sort());
+    expect(quick).not.toContain('G-MUT');
     expect(quick).not.toContain('G-SELF');
     const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
     expect(pkg.scripts['gauntlet:quick']).toBe('node gates/run.mjs --profile quick');
@@ -225,12 +225,19 @@ describe('the gauntlet workflow', () => {
     expect(gates.steps.map((s) => s.run)).toContain(`node gates/run.mjs ${expr('matrix.select')}`);
   });
 
-  it('gives the selftest catch-all the incremental state its G-MUT patch needs, which only the rest job saves', () => {
+  it('runs G-MUT in no job of a pull request, a push or the daily run (ADR-0126)', () => {
+    expect(prGates).not.toContain('G-MUT');
+    expect(groups.flatMap((g) => gatesOf(g.select))).not.toContain('G-MUT');
+  });
+
+  it('gives only the selftest catch-all the incremental state its G-MUT patch needs, from master, and saves none', () => {
     const steps = (workflow.jobs.gates as Job).steps;
     const restore = steps.find((s) => s.name === 'Restore incremental state');
-    const save = steps.find((s) => s.name === 'Save incremental state');
-    expect(restore?.if).toBe("matrix.group == 'rest' || matrix.group == 'selftest-rest'");
-    expect(save?.if).toBe("always() && matrix.group == 'rest'");
+    expect(restore?.if).toBe("matrix.group == 'selftest-rest'");
+    expect(restore?.with?.['restore-keys']).toBe(
+      `gauntlet-state-${expr('runner.os')}-refs/heads/master-`,
+    );
+    expect(steps.some((s) => s.name === 'Save incremental state')).toBe(false);
   });
 
   it('has one required check, gauntlet, that waits for the plan and every job and fails unless all succeeded', () => {
@@ -305,10 +312,10 @@ describe('the plan job (ADR-0116)', () => {
       ...cosmetic,
       class: 'cosmetic',
       bddEngines: ['chromium'],
-      deferred: ['G-MUT', 'G-REPRO', 'G-SELF'].map((gate) => ({ gate, why: 'w', when: 'n' })),
+      deferred: ['G-REPRO', 'G-SELF'].map((gate) => ({ gate, why: 'w', when: 'n' })),
     };
     const ran = new Set(jobsFor(d).flatMap((j) => gatesOf(j.select)));
     const left = prGates.filter((id) => !ran.has(id));
-    expect(left.sort()).toEqual(['G-MUT', 'G-REPRO', 'G-SELF']);
+    expect(left.sort()).toEqual(['G-REPRO', 'G-SELF']);
   });
 });

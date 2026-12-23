@@ -27,7 +27,8 @@ or guess a format here or in code comments: read §4.4.
 - Hex is lowercase. Hashes are SHA-256.
 - Write the failing test first. Known-answer vectors go in `tests/kat/`, property tests in
   `tests/property/`, golden outputs in `tests/golden/`. Code here is tested like cryptography:
-  mutation score at least 90 (G-MUT).
+  mutation score at least 90 in `src/lib/crypto/`, `snapshot/` and `chain/` (G-MUT, nightly: run
+  `node gates/run.mjs --only G-MUT` before the PR).
 
 ## Keys, records and the ledger
 

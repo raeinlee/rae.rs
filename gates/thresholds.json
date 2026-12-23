@@ -88,20 +88,20 @@
     "mutation.ascii": {
       "value": 80,
       "direction": "min",
-      "unit": "mutation score in src/lib/ascii/",
+      "unit": "mutation score in src/lib/ascii/; no longer measured (ADR-0126)",
       "source": "§6.1 G-MUT"
     },
     "mutation.bloom": {
       "value": 80,
       "direction": "min",
-      "unit": "mutation score in src/lib/bloom/",
+      "unit": "mutation score in src/lib/bloom/; no longer measured (ADR-0126)",
       "source": "§6.1 G-MUT"
     },
     "mutation.other": {
       "value": 80,
       "direction": "min",
-      "unit": "mutation score in src/lib/ outside crypto, snapshot, chain, ec, ascii and bloom",
-      "source": "§6.1 G-MUT (the lower score); docs/plan.md Assumptions"
+      "unit": "mutation score in src/lib/content/redaction.ts and src/lib/content/prepare.ts; the rest of src/lib/ is no longer measured (ADR-0126)",
+      "source": "§6.1 G-MUT (the lower score)"
     },
     "visual.pixelDiff": {
       "value": 0.1,

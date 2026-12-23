@@ -6,7 +6,15 @@
     "configFile": "gates/vitest.config.ts",
     "related": true
   },
-  "mutate": ["src/lib/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}", "!src/lib/**/*.d.{ts,mts,cts}"],
+  "mutate": [
+    "src/lib/crypto/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+    "src/lib/snapshot/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+    "src/lib/chain/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+    "src/lib/ec/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+    "src/lib/content/redaction.ts",
+    "src/lib/content/prepare.ts",
+    "!src/lib/**/*.d.{ts,mts,cts}"
+  ],
   "coverageAnalysis": "perTest",
   "incremental": true,
   "incrementalFile": ".cache/state/stryker-incremental.json",
