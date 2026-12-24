@@ -1,0 +1,25 @@
+Self-test patch (whitepaper §6.4, ADR-0127). Must be caught by: G-JS.
+The §6.4 patch: the hero island imports a large dependency, bls12-381 from @noble/curves (about
+72 kB, 26 kB gzipped). The island's budget is 12 kB gzipped (R-ASC-09, R-NFR-02).
+
+diff --git a/src/islands/torus.ts b/src/islands/torus.ts
+index d359cb4..10c60f4 100644
+--- a/src/islands/torus.ts
++++ b/src/islands/torus.ts
+@@ -2,6 +2,7 @@
+ // wiring: what to draw, when, and how far to turn is decided in src/lib/ascii/. The page is
+ // complete without this script, and nothing moves until the drawing is on screen.
+ 
++import { bls12_381 } from '@noble/curves/bls12-381.js';
+ import { type Drag, moveDrag, startDrag } from '../lib/ascii/drag.ts';
+ import { renderFrame } from '../lib/ascii/engine.ts';
+ import type { Frame, Rotation } from '../lib/ascii/frame.ts';
+@@ -40,6 +41,8 @@ export function startTorus(figure: HTMLElement): void {
+   stage.setAttribute('role', 'application');
+   stage.setAttribute('aria-label', figure.querySelector('.description')?.textContent ?? '');
+   stage.tabIndex = 0;
++  // Self-test (gates/selftest): a large dependency in the hero island. G-JS must fail.
++  stage.dataset.selftest = bls12_381.G1.Point.BASE.toHex().slice(0, 8);
+   listenToKeys(stage, move, spinner.toggle);
+   listenToPointer(stage, move, spinner);
+   new ResizeObserver(fit).observe(pre);

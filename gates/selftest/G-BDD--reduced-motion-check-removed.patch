@@ -1,0 +1,17 @@
+Self-test patch (whitepaper §6.4, ADR-0127). Must be caught by: G-BDD.
+The §6.4 patch: the island no longer checks reduced motion before it starts its animation loop, so
+the torus turns for a visitor who asked for less motion (R-ASC-04).
+
+diff --git a/src/islands/torus.ts b/src/islands/torus.ts
+index d359cb4..4c97890 100644
+--- a/src/islands/torus.ts
++++ b/src/islands/torus.ts
+@@ -72,7 +72,7 @@ function createSpinner(step: (ms: number) => void): Spinner {
+     if (ms > 0) step(ms);
+   };
+   const update = () => {
+-    const turning = onScreen && !held && !paused && !document.hidden && !still.matches;
++    const turning = onScreen && !held && !paused && !document.hidden;
+     if (turning === (request !== 0)) return;
+     cancelAnimationFrame(request);
+     last = undefined;
