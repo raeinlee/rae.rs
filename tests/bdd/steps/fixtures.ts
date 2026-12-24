@@ -49,6 +49,8 @@ export class Visitor {
   width: number | undefined;
   /** The color scheme the visitor's device prefers; the browser's default when unset. */
   colorScheme: 'light' | 'dark' | undefined;
+  /** Whether the visitor's device asks for less motion; the browser's default when unset. */
+  reducedMotion: 'reduce' | 'no-preference' | undefined;
   /** A scenario's own build (its dist/ folder) to answer requests from, instead of the server. */
   servedFrom: string | undefined;
   #context: OpenContext | undefined;
@@ -76,6 +78,7 @@ export class Visitor {
       this.javaScript,
       this.width,
       this.colorScheme,
+      this.reducedMotion,
       this.servedFrom,
     ]);
     const last = this.#context;
@@ -112,6 +115,7 @@ export class Visitor {
       baseURL: this.#baseURL,
       javaScriptEnabled: this.javaScript,
       ...(this.colorScheme ? { colorScheme: this.colorScheme } : {}),
+      ...(this.reducedMotion ? { reducedMotion: this.reducedMotion } : {}),
       ...(this.width ? { viewport: { width: this.width, height: 720 } } : {}),
     });
     context.on('response', (response) => this.#loaded.push(response));

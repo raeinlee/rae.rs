@@ -132,6 +132,15 @@ Then('every text block that changed height did so by whole lines', () =>
 
 // --- No script without an island (R-NFR-02) ---
 
+/**
+ * The pages R-CNT-02 gives an island. The not-found page is every address the site doesn't serve.
+ * A page anywhere else has none, whatever its markup says, so any script on it fails (ADR-0127).
+ */
+const ISLAND_PAGES = ['/', '/about/', '/404.html', UNKNOWN_ADDRESS, '/verify/', '/search/'];
+
+/** Astro renders a framework island as <astro-island>; the site's own say so with data-island. */
+const ISLAND = 'astro-island, [data-island]';
+
 /** The script each page holds or loaded, by address, and whether it has an island. */
 const scripts = new Map<string, { island: boolean; scripts: string[] }>();
 
@@ -142,8 +151,7 @@ When(
     for (const url of everyPage()) {
       const page = await visitor.open(url);
       scripts.set(url, {
-        // Astro renders every island as an <astro-island> element (whitepaper §4.5).
-        island: (await page.locator('astro-island').count()) > 0,
+        island: ISLAND_PAGES.includes(url) && (await page.locator(ISLAND).count()) > 0,
         scripts: await visitor.scripts(),
       });
     }

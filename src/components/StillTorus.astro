@@ -1,6 +1,10 @@
 ---
 // biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter.
+// The built frame is the whole scene without JavaScript. The script turns it (ADR-0127).
 import { renderFrame } from '../lib/ascii/engine.ts';
+import { FULL_GRID } from '../lib/ascii/grid.ts';
+import { FIRST_ROTATION } from '../lib/ascii/motion.ts';
+import { toneRuns } from '../lib/ascii/runs.ts';
 import { torus } from '../lib/ascii/torus.ts';
 
 interface Props {
@@ -8,25 +12,19 @@ interface Props {
   description: string;
 }
 
-const frame = renderFrame(
-  torus,
-  { pitch: 0.68, yaw: -0.44 },
-  { columns: 64, rows: 32, cellAspect: 0.6 },
-);
-const rows = frame.map((row) => {
-  const runs: { text: string; tone: string }[] = [];
-  for (const { ch, tone } of row) {
-    const last = runs.at(-1);
-    if (last?.tone === tone) last.text += ch;
-    else runs.push({ text: ch, tone });
-  }
-  return runs;
-});
+const rows = toneRuns(renderFrame(torus, FIRST_ROTATION, FULL_GRID));
 ---
 
-<figure>
+<figure data-island="torus">
   <div class="frame"><pre aria-hidden="true">{rows.map((runs,i) => <>{i > 0 ? '\n' : ''}{runs.map(run => <span class={run.tone}>{run.text}</span>)}</>)}</pre></div>
   <span class="description">{Astro.props.description}</span>
+  <script>
+    import { startTorus } from '../islands/torus.ts';
+
+    for (const figure of document.querySelectorAll<HTMLElement>('[data-island="torus"]')) {
+      startTorus(figure);
+    }
+  </script>
   <figcaption>{Astro.props.caption}</figcaption>
 </figure>
 
@@ -43,6 +41,20 @@ const rows = frame.map((row) => {
     max-width: 20rem;
   }
 
+  /* Once the script has made it a control. A vertical swipe or a pinch stays the browser's. */
+  .frame[tabindex] {
+    cursor: grab;
+    touch-action: pan-y pinch-zoom;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .frame[tabindex]:active {
+    cursor: grabbing;
+  }
+
   pre {
     margin: 0;
     aspect-ratio: 6 / 5;
@@ -54,6 +66,8 @@ const rows = frame.map((row) => {
     white-space: pre;
     overflow: hidden;
     user-select: none;
+    /* Each frame replaces the characters, so a press has to land on something that stays. */
+    pointer-events: none;
   }
 
   /* Hidden from view only. As wide as the figure, so its text wraps inside its box (G-FIT). */
@@ -70,7 +84,8 @@ const rows = frame.map((row) => {
     margin-top: 0.5rem;
   }
 
-  .muted, figcaption {
+  /* The script writes characters without this component's scope. */
+  pre :global(.muted), figcaption {
     color: var(--muted);
   }
 
