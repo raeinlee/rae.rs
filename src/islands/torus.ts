@@ -10,31 +10,45 @@ import { FIRST_ROTATION, frameStep, keyTurn, spin, type Turn, turn } from '../li
 import { toneRuns } from '../lib/ascii/runs.ts';
 import { torus } from '../lib/ascii/torus.ts';
 
+/** A scene the visitor turns: its first view, how it moves, and what it draws once it can. */
+interface TurningScene {
+  first: Rotation;
+  turn: (rotation: Rotation, by: Turn) => Rotation;
+  spin: (rotation: Rotation, ms: number) => Rotation;
+  view: (rotation: Rotation, grid: typeof FULL_GRID) => Frame | undefined;
+}
+
+export function startTorus(figure: HTMLElement): void {
+  const view: TurningScene['view'] = (rotation, grid) => renderFrame(torus, rotation, grid);
+  startTurning(figure, { first: FIRST_ROTATION, turn, spin, view });
+}
+
 /**
  * Makes the drawing a control at once, so the Tab key's order never changes under a visitor. The
- * motion waits until some of the drawing is on screen.
+ * motion waits until some of the drawing is on screen. Returns what redraws the scene.
  */
-export function startTorus(figure: HTMLElement): void {
+export function startTurning(figure: HTMLElement, scene: TurningScene): () => void {
   const stage = figure.querySelector('.frame') as HTMLElement;
   const pre = stage.querySelector('pre') as HTMLElement;
-  let rotation: Rotation = FIRST_ROTATION;
+  let rotation = scene.first;
   let grid = FULL_GRID;
-  const draw = () => write(pre, renderFrame(torus, rotation, grid));
+  const draw = () => {
+    const frame = scene.view(rotation, grid);
+    if (frame) write(pre, frame);
+  };
 
   const spinner = createSpinner((ms) => {
-    rotation = spin(rotation, ms);
+    rotation = scene.spin(rotation, ms);
     draw();
   });
   const move = (by: Turn) => {
-    rotation = turn(rotation, by);
+    rotation = scene.turn(rotation, by);
     draw();
   };
-  const fit = () => {
-    const fitted = fitGrid(pre.getBoundingClientRect(), characterSize(pre));
-    if (sameGrid(fitted, grid)) return;
+  const fit = fitter(pre, (fitted) => {
     grid = fitted;
     draw();
-  };
+  });
 
   // The scene's own description names the control, so no words are added (whitepaper §2.3).
   stage.setAttribute('role', 'application');
@@ -44,9 +58,26 @@ export function startTorus(figure: HTMLElement): void {
   listenToPointer(stage, move, spinner);
   new ResizeObserver(fit).observe(pre);
   document.fonts.ready.then(fit);
+  showOnScreen(stage, spinner);
+  return draw;
+}
+
+/** Tells the loop whether some of the drawing is on screen. */
+export function showOnScreen(stage: HTMLElement, spinner: Spinner): void {
   new IntersectionObserver((entries) => {
     spinner.show(entries.at(-1)?.isIntersecting === true);
   }).observe(stage);
+}
+
+/** Measures the drawing's place, and hands over the grid that fits when it is a different one. */
+export function fitter(pre: HTMLElement, use: (grid: typeof FULL_GRID) => void): () => void {
+  let grid = FULL_GRID;
+  return () => {
+    const fitted = fitGrid(pre.getBoundingClientRect(), characterSize(pre));
+    if (sameGrid(fitted, grid)) return;
+    grid = fitted;
+    use(grid);
+  };
 }
 
 interface Spinner {
@@ -55,8 +86,8 @@ interface Spinner {
   toggle: () => void;
 }
 
-/** The animation loop. It exists only while the ring is turning by itself. */
-function createSpinner(step: (ms: number) => void): Spinner {
+/** The animation loop. It exists only while the scene is moving by itself. */
+export function createSpinner(step: (ms: number) => void): Spinner {
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   let onScreen = false;
   let held = false;
@@ -157,7 +188,7 @@ function characterSize(pre: HTMLElement): { width: number; height: number } {
 }
 
 /** Replaces the drawing with a frame, in the same elements the page was built with. */
-function write(pre: HTMLElement, frame: Frame): void {
+export function write(pre: HTMLElement, frame: Frame): void {
   const nodes = toneRuns(frame).flatMap((runs, i) => [
     ...(i > 0 ? ['\n'] : []),
     ...runs.map(({ text, tone }) => {

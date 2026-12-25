@@ -1,6 +1,9 @@
 // Build-only input, pinned in ADR-0124. Every feature in this release is a Polygon.
 import { readFileSync } from 'node:fs';
 
+// From the repository root, where every build runs: Astro moves this code when it bundles a page.
+const SOURCE = 'scripts/ne_110m_land.geojson';
+
 type Ring = [number, number][];
 type Polygon = { geometry: { coordinates: Ring[] }; bbox: [number, number, number, number] };
 
@@ -19,8 +22,7 @@ function inside(rings: Ring[], x: number, y: number): boolean {
 }
 
 export function landBitmask(): Uint8Array {
-  const source = new URL('./ne_110m_land.geojson', import.meta.url);
-  const { features }: { features: Polygon[] } = JSON.parse(readFileSync(source, 'utf8'));
+  const { features }: { features: Polygon[] } = JSON.parse(readFileSync(SOURCE, 'utf8'));
   const bytes = new Uint8Array(900);
   for (const polygon of features) paint(bytes, polygon);
   return bytes;
