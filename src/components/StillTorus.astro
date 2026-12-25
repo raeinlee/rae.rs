@@ -1,23 +1,22 @@
 ---
+// biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter.
 // biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter.
-// The built frame is the whole scene without JavaScript. The script turns it (ADR-0127).
+// The home page's torus. The script turns it (ADR-0127).
 import { renderFrame } from '../lib/ascii/engine.ts';
 import { FULL_GRID } from '../lib/ascii/grid.ts';
 import { FIRST_ROTATION } from '../lib/ascii/motion.ts';
-import { toneRuns } from '../lib/ascii/runs.ts';
 import { torus } from '../lib/ascii/torus.ts';
+import SceneFigure from './SceneFigure.astro';
 
 interface Props {
   caption: string;
   description: string;
 }
 
-const rows = toneRuns(renderFrame(torus, FIRST_ROTATION, FULL_GRID));
+const frame = renderFrame(torus, FIRST_ROTATION, FULL_GRID);
 ---
 
-<figure data-island="torus">
-  <div class="frame"><pre aria-hidden="true">{rows.map((runs,i) => <>{i > 0 ? '\n' : ''}{runs.map(run => <span class={run.tone}>{run.text}</span>)}</>)}</pre></div>
-  <span class="description">{Astro.props.description}</span>
+<SceneFigure island="torus" frame={frame} {...Astro.props}>
   <script>
     import { startTorus } from '../islands/torus.ts';
 
@@ -25,71 +24,4 @@ const rows = toneRuns(renderFrame(torus, FIRST_ROTATION, FULL_GRID));
       startTorus(figure);
     }
   </script>
-  <figcaption>{Astro.props.caption}</figcaption>
-</figure>
-
-<style>
-  figure {
-    position: relative;
-    margin: 0;
-    text-align: center;
-  }
-
-  .frame {
-    container-type: inline-size;
-    margin: 0 auto;
-    max-width: 20rem;
-  }
-
-  /* Once the script has made it a control. A vertical swipe or a pinch stays the browser's. */
-  .frame[tabindex] {
-    cursor: grab;
-    touch-action: pan-y pinch-zoom;
-    -webkit-tap-highlight-color: transparent;
-    -webkit-touch-callout: none;
-    -webkit-user-select: none;
-    user-select: none;
-  }
-
-  .frame[tabindex]:active {
-    cursor: grabbing;
-  }
-
-  pre {
-    margin: 0;
-    aspect-ratio: 6 / 5;
-    font-size: 2.55cqi;
-    /* Allow for rounding of glyph advances at small sizes across platforms. */
-    text-rendering: geometricPrecision;
-    line-height: 1;
-    font-variant-ligatures: none;
-    white-space: pre;
-    overflow: hidden;
-    user-select: none;
-    /* Each frame replaces the characters, so a press has to land on something that stays. */
-    pointer-events: none;
-  }
-
-  /* Hidden from view only. As wide as the figure, so its text wraps inside its box (G-FIT). */
-  .description {
-    position: absolute;
-    inset-inline: 0;
-    height: 1px;
-    clip-path: inset(50%);
-    overflow: hidden;
-  }
-
-  figcaption {
-    font: var(--size-small) / var(--leading) var(--font-mono);
-    margin-top: 0.5rem;
-  }
-
-  /* The script writes characters without this component's scope. */
-  pre :global(.muted), figcaption {
-    color: var(--muted);
-  }
-
-  @media (max-width: 40rem) {
-    .frame { max-width: 12rem; }
-  }
-</style>
+</SceneFigure>

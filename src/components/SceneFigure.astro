@@ -1,0 +1,105 @@
+---
+// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter.
+// The figure every ASCII scene shares: the built frame, its caption, and its description for
+// readers who can't see it (ADR-0123). The built frame is the whole scene without JavaScript. The
+// slot takes the scene's script, which makes the frame a control (ADR-0127).
+import type { Frame } from '../lib/ascii/frame.ts';
+import { toneRuns } from '../lib/ascii/runs.ts';
+
+interface Props {
+  island: string;
+  frame: Frame;
+  caption: string;
+  description: string;
+}
+
+const rows = toneRuns(Astro.props.frame);
+---
+
+<figure data-island={Astro.props.island}>
+  <div class="frame"><pre aria-hidden="true">{rows.map((runs,i) => <>{i > 0 ? '\n' : ''}{runs.map(run => <span class={run.tone}>{run.text}</span>)}</>)}</pre></div>
+  <span class="description">{Astro.props.description}</span>
+  <slot />
+  <figcaption>{Astro.props.caption}</figcaption>
+</figure>
+
+<style>
+  figure {
+    position: relative;
+    margin: 0;
+    text-align: center;
+  }
+
+  .frame {
+    container-type: inline-size;
+    margin: 0 auto;
+    max-width: 20rem;
+  }
+
+  /* Once the script has made it a control. A vertical swipe or a pinch stays the browser's. */
+  .frame[tabindex] {
+    cursor: grab;
+    touch-action: pan-y pinch-zoom;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .frame[tabindex]:active {
+    cursor: grabbing;
+  }
+
+  /* A tap steps the field and nothing drags it, so a finger scrolls any way. */
+  [data-island='field'] .frame[tabindex] {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  pre {
+    margin: 0;
+    aspect-ratio: 6 / 5;
+    font-size: 2.55cqi;
+    /* Allow for rounding of glyph advances at small sizes across platforms. */
+    text-rendering: geometricPrecision;
+    line-height: 1;
+    font-variant-ligatures: none;
+    white-space: pre;
+    overflow: hidden;
+    user-select: none;
+    /* Each frame replaces the characters, so a press has to land on something that stays. */
+    pointer-events: none;
+  }
+
+  /* Hidden from view only. As wide as the figure, so its text wraps inside its box (G-FIT). */
+  .description {
+    position: absolute;
+    inset-inline: 0;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+
+  figcaption {
+    font: var(--size-small) / var(--leading) var(--font-mono);
+    margin-top: 0.5rem;
+  }
+
+  /* The script writes characters without this component's scope. */
+  pre :global(.muted), figcaption {
+    color: var(--muted);
+  }
+
+  pre :global(.accent) {
+    color: var(--accent);
+  }
+
+  @media (max-width: 40rem) {
+    .frame { max-width: 12rem; }
+  }
+
+  /* Single dots are hard to see small, and nothing on the 404 page comes after them. */
+  [data-island='field'] .frame {
+    max-width: 26rem;
+  }
+</style>

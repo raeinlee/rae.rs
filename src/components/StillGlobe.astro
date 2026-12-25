@@ -1,0 +1,30 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter.
+// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter.
+// The about page's globe. The script turns it (ADR-0128). The link tells the script where the
+// coastlines are, in an attribute the private preview can move under its base path (ADR-0113).
+import { landBitmask } from '../../scripts/globe-bitmask.ts';
+import { renderFrame } from '../lib/ascii/engine.ts';
+import { FIRST_VIEW } from '../lib/ascii/globe-motion.ts';
+import { FULL_GRID } from '../lib/ascii/grid.ts';
+import { globe } from '../lib/ascii/scenes/globe.ts';
+import SceneFigure from './SceneFigure.astro';
+
+interface Props {
+  caption: string;
+  description: string;
+}
+
+const frame = renderFrame(globe(landBitmask()), FIRST_VIEW, FULL_GRID);
+---
+
+<SceneFigure island="globe" frame={frame} {...Astro.props}>
+  <link rel="preload" href="/globe-bitmask.bin" as="fetch" crossorigin />
+  <script>
+    import { startGlobe } from '../islands/globe.ts';
+
+    for (const figure of document.querySelectorAll<HTMLElement>('[data-island="globe"]')) {
+      startGlobe(figure);
+    }
+  </script>
+</SceneFigure>

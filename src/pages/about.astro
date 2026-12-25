@@ -2,10 +2,11 @@
 // biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter, not the template.
 // biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
 // The about page (R-CNT-02): the bio, then the log, newest first, each kind worded from site.yml
-// (ADR-0046). With no log entries the log section is left out (R-CNT-11). The globe arrives in
-// M3 (S3.9). In a private build, a draft entry carries the draft marker (R-PUB-04).
+// (ADR-0046). With no log entries the log section is left out (R-CNT-11). The globe needs scene
+// copy (ADR-0123). In a private build, a draft entry carries the draft marker (R-PUB-04).
 import { getCollection } from 'astro:content';
 import Page from '../components/Page.astro';
+import StillGlobe from '../components/StillGlobe.astro';
 import { loadDrafts } from '../lib/content/drafts.ts';
 import { timeline } from '../lib/content/log.ts';
 import { loadSite } from '../lib/content/site.ts';
@@ -25,6 +26,7 @@ const log = timeline(
 <Page title={about.title} description={meta.aboutDescription} jsonLd={personLd(meta.personName)}>
   <h1>{about.heading}</h1>
   <p>{about.bio}</p>
+  {about.globe && <StillGlobe {...about.globe} />}
   {log.length > 0 && (
     <section aria-labelledby="log">
       <h2 id="log">{about.logHeading}</h2>

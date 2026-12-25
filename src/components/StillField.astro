@@ -1,0 +1,27 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter.
+// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter.
+// The 404 page's curve over F53, at G. The script walks on from there (ADR-0128).
+import { renderFrame } from '../lib/ascii/engine.ts';
+import { FULL_GRID } from '../lib/ascii/grid.ts';
+import { field } from '../lib/ascii/scenes/field.ts';
+import { FIRST_STEP } from '../lib/ascii/walk.ts';
+import SceneFigure from './SceneFigure.astro';
+
+interface Props {
+  caption: string;
+  description: string;
+}
+
+const frame = renderFrame(field, FIRST_STEP.k, FULL_GRID);
+---
+
+<SceneFigure island="field" frame={frame} {...Astro.props}>
+  <script>
+    import { startField } from '../islands/field.ts';
+
+    for (const figure of document.querySelectorAll<HTMLElement>('[data-island="field"]')) {
+      startField(figure);
+    }
+  </script>
+</SceneFigure>
