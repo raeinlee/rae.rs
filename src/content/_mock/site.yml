@@ -22,6 +22,9 @@ notFound:
   title: "Mock ledger — no block at this address"
   heading: "This block was never mined"
   body: "Nothing lives at this address. ノードが見つかりません — try the first block instead."
+  field:
+    caption: "Mock · y² = x³ + 7 over 𝔽₅₃, walking from G to 𝒪 · 仮の散歩道"
+    description: "Mock description of a square field of scattered dots, where one marked dot hops from point to point until it runs out of placeholder blocks to look for."
 
 footer:
   mockMarker: "Mock content: these words are placeholders, not the owner's."
@@ -30,6 +33,9 @@ about:
   title: "Mock ledger — about a placeholder who has never existed"
   heading: "About nobody in particular: a stand-in heading for a page that will one day be real"
   bio: "This is a mock biography, written so the layout has something to wrap. The placeholder person it describes has mined zero blocks, given zero talks, and owns a teapot shaped like a Merkle tree. 这个人并不存在。 Their favourite equation is e^{iπ} + 1 = 0, and their longest word is Donaudampfschifffahrtsgesellschaftskapitänsmütze. None of it is true, and all of it will be replaced."
+  globe:
+    caption: "Mock · a planet with no placeholder people on it, 120 × 60 bits · 仮の地球"
+    description: "Mock description of a slowly turning globe drawn in characters, with land in heavier marks than sea, and no pin anywhere because nobody lives here."
   logHeading: "Mock log — events that never happened"
   kinds:
     talk: "mock talk"
