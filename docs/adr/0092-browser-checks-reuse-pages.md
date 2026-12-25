@@ -3,6 +3,7 @@
 - Status: Proposed in the `gate-change/fit-page-reuse` PR (owner-directed `gate-change`).
   Accepted when the owner merges it.
 - Date: 2026-12-10
+- Amended by: ADR-0129 (G-VIS is removed; the rest stands)
 - Related: PR #63 (G-BDD's visitor reuses its page), PR #67 (G-A11Y and G-NOJS), ADR-0066
   (G-FIT), ADR-0090 (the `a11y` and `pages` jobs).
 

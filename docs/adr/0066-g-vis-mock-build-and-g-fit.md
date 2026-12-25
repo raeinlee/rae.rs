@@ -2,6 +2,7 @@
 
 - Status: Proposed in this PR. Accepted when the owner merges it.
 - Date: 2026-12-06
+- Amended by: ADR-0129 (G-VIS, its mock-only build and the one-time refresh are removed; G-FIT stays)
 - Change: owner-authorised `gate-change` (`gate/g-vis-mock-build`)
 - Follows: ADR-0007 (snapshot rule), ADR-0008 (browser gates judge results), ADR-0009 (G-A11Y and
   G-VIS), ADR-0033 (mock fallback), ADR-0054 (tall pages in slices). Amends ADR-0009 and

@@ -2,6 +2,7 @@
 
 - Status: Proposed in this PR. Accepted when the owner merges it.
 - Date: 2026-12-03
+- Amended by: ADR-0129 (restyles have no baselines, so nothing splits them from their scenarios)
 - Slice: S1.2a (`m1/s1.2a-design-system`)
 - Records: `docs/plan.md` Q1, default accepted by the owner on 2026-12-02.
 
