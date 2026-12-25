@@ -77,7 +77,7 @@ hold site code or `tests/e2e/`.
 | 6a | Remove G-VIS and CI's cosmetic shortcut (`gate-change`, ADR-0129) | `gate-change/remove-g-vis` | PR 6 merged | done (PR #138) |
 | 7 | Mock captions for the globe and the 404 walk; delete G-VIS's screenshots and their spec (scope below). Review point 3 | `m3/s3.9-mock-captions` | PR 6a merged | done (PR #139) |
 | 8 | M3 QA run, S3.10 recheck and plan. Review point 4 | `m3/qa` | PRs 1 to 7 (6a included), and a nightly started once the last merges | done (PR #140) |
-| 9 | Enforce M3 in G-TRACE; remove G-VIS's last helpers; `/about/` in G-LH (`gate-change`, below) | `gate-change/enforce-m3` | PR 8 | in review (PR #141) |
+| 9 | Enforce M3 in G-TRACE; remove G-VIS's last helpers; `/about/` in G-LH (`gate-change`, below) | `gate-change/enforce-m3` | PR 8 | done (PR #141) |
 
 - **A scene shows only when `site.yml` has its caption** (R-ASC-08, R-CNT-11). So PRs 1 and 6 leave
   the mock pages as they were, and their scenarios run on their own copy of the sample site.
@@ -119,7 +119,8 @@ The agent building PR 8 added two checks after the report. The verifier didn't c
   TBT 27 ms, CLS 0, SEO 100 (medians of 3 runs).
 
 PR 9 closed G1: G-LH now measures `/about/` on every PR, with the same settings and limits (ADR-0131). It also
-corrected the whitepaper's half of O5.
+corrected the whitepaper's half of O5. The `spec-change` that followed it corrected the other half, R-ASC-04's
+summary in `docs/requirements.yml`, so O5 is resolved.
 
 Open after M3, none of it blocking:
 
@@ -127,7 +128,6 @@ Open after M3, none of it blocking:
 |---|---|---|
 | G2 | G-BENCH times only the torus; the globe and the field are faster today | nothing now |
 | O2 | No scenario checks flashing for the torus or the globe; measured far below WCAG's threshold | a scenario with the next change to a scene |
-| O5 | R-ASC-04's summary in `docs/requirements.yml` still says `client:visible` | a `spec-change` ("Spec conflicts") |
 | O1, O3, O4 | Polish: a drawing cut off with enlarged characters and no JavaScript, a console error when the coastlines fail to load, a description a screen reader can meet twice | the owner's feedback |
 
 For later work, start each slice with what the reader or owner can try. For example, follow
@@ -136,8 +136,8 @@ existing dependencies and QA. Keep real copy and articles for S7.1.
 
 ## Requirements
 
-24 R-IDs are due by the close of M2, M4 and M5 (`docs/requirements.yml`: 7, 8 and 9 entries;
-the file's header comment says M2 8); none is due in M7. A
+24 R-IDs are due by the close of M2, M4 and M5 (`docs/requirements.yml`: 7, 8 and 9 entries);
+none is due in M7. A
 requirement's milestone is when its first tagged scenario is due (ADR-0003); later slices add
 scenarios for its later parts.
 
@@ -210,7 +210,6 @@ ADR-0003).
    the Owner account (ADR-0100) but never touch the store, the Signer account, the ledger
    repository or Cloudflare; only the owner does.
 8. **`requirements.yml` cites the whitepaper version only when §3 changes** (owner, 2026-12-14).
-   The next change to the file also corrects its header's M2 count, 8 to 7 (found by M2's QA).
    The file's header and `source:` line keep the version in which §3 last changed, so a whitepaper bump
    that leaves §3 alone doesn't touch the file. When §3 does change, a `gate-change` PR stacked
    on the `spec-change` regenerates `gates/selftest/G-TRACE--requirement-without-scenario.patch`,
@@ -880,17 +879,15 @@ S4.5), and a post shows its hash and proof in its verification section (S4.6, S4
 
 ## Spec conflicts
 
-Two open; resolved entries follow.
+One open; resolved entries follow.
 
-- **`client:visible`** (found in S3.4, ADR-0127; the whitepaper's part resolved by 0.21.1). R-ASC-04 and §4.5
-  named an Astro directive that G-DEPS rejects. Both now say what ADR-0127 decided: plain script files whose
-  motion waits until the drawing is on screen. **Still open:** R-ASC-04's one-line summary in
-  `docs/requirements.yml`. A `gate-change` PR can't change that file (§6.3), so it needs a `spec-change`, with
-  the version, M2 count and self-test patch steps of design rule 8. The whitepaper's text is authoritative
-  until then.
 - **`client:load`** (open, found in M3's PR 9). §4.5 says `/verify/` and `/search/` load with `client:load`,
   which G-DEPS rejects too (ADR-0012 §5). Decide it with S4.9, the first of the two.
 
+- **`client:visible`** (found in S3.4, ADR-0127; resolved by whitepaper 0.21.1 and the `spec-change` that
+  followed it). R-ASC-04, §4.5 and R-ASC-04's summary in `docs/requirements.yml` named an Astro directive
+  that G-DEPS rejects. All three now say what ADR-0127 decided: plain script files whose motion waits until
+  some of the drawing is on screen.
 - **M4's baseline criterion and Q9** (resolved by whitepaper 0.21.0, ADR-0129). §8 (M4) and Q9
   disagreed about which screenshots a new mock post may change. The criterion is gone with G-VIS.
 - **Test first without a tier** in `CLAUDE.md` and `.claude/rules/testing.md` (resolved by S2.0b,
