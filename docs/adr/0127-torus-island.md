@@ -33,9 +33,8 @@ ships (ADR-0012 §5). §4.5 makes islands plain TypeScript.
 5. **Reduced motion** stops the ring turning by itself. Dragging and the arrow keys still turn it,
    one drawing for each movement the visitor makes, without a loop.
 6. **Pausing (WCAG 2.2.2).** A click, a tap, Space or Enter pauses the ring, and the same again
-   starts it. It works by mouse, touch and keyboard and needs no new words. **Its weakness:** nothing on
-   the page says so. The whitepaper asks for no pause button, and words for one would be the owner's
-   to write, so the choice is raised in the PR.
+   starts it. It works by mouse, touch and keyboard and needs no new words. Nothing on the page says
+   so, and there is no visible button. The owner decided this on 2026-12-25, for the globe too.
 7. **Touch.** `touch-action: pan-y pinch-zoom` leaves vertical swipes and pinches to the browser. A
    finger turns the ring once it has moved 10 px, more sideways than up or down. A swipe that starts
    vertically never turns it. A mouse drags in any direction after 4 px.
