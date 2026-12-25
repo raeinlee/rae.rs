@@ -9,9 +9,7 @@ import {
   browserGate,
   type CaseResult,
   caseResults,
-  maxDiffRatio,
   NOT_FOUND_ADDRESS,
-  screenshotName,
 } from '../scripts/browser-gate.ts';
 import {
   BROWSERS_DIR,
@@ -53,40 +51,17 @@ describe('browserCases', () => {
   it('checks every page in both themes at both widths, the not-found page at an unknown address', () => {
     const root = gitRepo(DIST);
     const cases = browserCases(join(root, 'dist'));
-    expect(cases.map((c) => [c.title, c.address, c.screenshot])).toEqual([
-      ['/ light 375px', '/', 'index-light-375.png'],
-      ['/ light 1280px', '/', 'index-light-1280.png'],
-      ['/ dark 375px', '/', 'index-dark-375.png'],
-      ['/ dark 1280px', '/', 'index-dark-1280.png'],
-      ['/404.html light 375px', NOT_FOUND_ADDRESS, '404.html-light-375.png'],
-      ['/404.html light 1280px', NOT_FOUND_ADDRESS, '404.html-light-1280.png'],
-      ['/404.html dark 375px', NOT_FOUND_ADDRESS, '404.html-dark-375.png'],
-      ['/404.html dark 1280px', NOT_FOUND_ADDRESS, '404.html-dark-1280.png'],
+    expect(cases.map((c) => [c.title, c.address])).toEqual([
+      ['/ light 375px', '/'],
+      ['/ light 1280px', '/'],
+      ['/ dark 375px', '/'],
+      ['/ dark 1280px', '/'],
+      ['/404.html light 375px', NOT_FOUND_ADDRESS],
+      ['/404.html light 1280px', NOT_FOUND_ADDRESS],
+      ['/404.html dark 375px', NOT_FOUND_ADDRESS],
+      ['/404.html dark 1280px', NOT_FOUND_ADDRESS],
     ]);
     expect(cases[0]).toMatchObject({ theme: 'light', width: 375 });
-  });
-});
-
-describe('screenshotName', () => {
-  it.each([
-    ['/', 'index-dark-375.png'],
-    ['/posts/merkle-trees/', 'posts_merkle-trees-dark-375.png'],
-    ['/about', 'about-dark-375.png'],
-    ['/posts/h%C3%A9llo/', 'posts_h_C3_A9llo-dark-375.png'],
-  ])('names %s as %s', (url, name) => {
-    expect(screenshotName(url, 'dark', 375)).toBe(name);
-  });
-});
-
-describe('maxDiffRatio', () => {
-  it('turns visual.pixelDiff, a percentage, into the fraction Playwright reads', () => {
-    expect(maxDiffRatio(gitRepo({ 'gates/thresholds.json': THRESHOLDS }))).toBe(0.001);
-  });
-
-  it('reads the limit from thresholds.json', () => {
-    const data = JSON.parse(THRESHOLDS);
-    data.limits['visual.pixelDiff'].value = 0.05;
-    expect(maxDiffRatio(gitRepo({ 'gates/thresholds.json': JSON.stringify(data) }))).toBe(0.0005);
   });
 });
 

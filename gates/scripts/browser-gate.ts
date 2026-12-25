@@ -8,10 +8,6 @@
 // which tests must have run and passed. tests/e2e/a11y.spec.ts runs axe and attaches its results.
 // The gate reads them: no violation, and no rule left out. G-FIT (fit.ts) shares runSpec() and
 // the result checks.
-//
-// Left over from G-VIS (removed, ADR-0129), because tests/e2e/visual.spec.ts still uses them:
-// maxDiffRatio(), screenshotName() and BrowserCase.screenshot. No gate uses them. They go once that
-// spec is deleted (docs/plan.md, M3 build order).
 
 import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,7 +24,6 @@ import {
   testRuns,
 } from './playwright-gate.ts';
 import { pageRoutes } from './routes.ts';
-import { limit, readThresholds } from './thresholds.ts';
 
 export const A11Y_SPEC = 'tests/e2e/a11y.spec.ts';
 /** No page has this address, so the host answers it with the not-found page. */
@@ -45,15 +40,6 @@ export interface BrowserCase {
   address: string;
   theme: Theme;
   width: number;
-  /** The screenshot's file name in visual.spec.ts, without Playwright's suffix; a leftover. */
-  screenshot: string;
-}
-
-/** A file name for a page's screenshot: its address with anything but letters, digits, "." and "-" as "_". */
-export function screenshotName(url: string, theme: Theme, width: number): string {
-  const path = url.replace(/^\/|\/$/g, '');
-  const base = path === '' ? 'index' : path.replace(/[^a-zA-Z0-9.-]+/g, '_');
-  return `${base}-${theme}-${width}.png`;
 }
 
 /** Every page in dist/, in each theme, at each width. */
@@ -65,15 +51,9 @@ export function browserCases(dist: string): BrowserCase[] {
         address: route.kind === 'not-found' ? NOT_FOUND_ADDRESS : route.url,
         theme,
         width,
-        screenshot: screenshotName(route.url, theme, width),
       })),
     ),
   );
-}
-
-/** visual.pixelDiff, a percentage of pixels, as the fraction Playwright's maxDiffPixelRatio reads. */
-export function maxDiffRatio(root: string): number {
-  return limit(readThresholds(root), 'visual.pixelDiff').value / 100;
 }
 
 export interface Attachment {
