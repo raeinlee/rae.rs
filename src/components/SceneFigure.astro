@@ -2,7 +2,8 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter.
 // The figure every ASCII scene shares: the built frame, its caption, and its description for
 // readers who can't see it (ADR-0123). The built frame is the whole scene without JavaScript. The
-// slot takes the scene's script, which makes the frame a control (ADR-0127).
+// slot takes the scene's script, which makes the frame a control (ADR-0127). The empty svg lets
+// Safari show the page while its fonts are on their way (ADR-0130).
 import type { Frame } from '../lib/ascii/frame.ts';
 import { toneRuns } from '../lib/ascii/runs.ts';
 
@@ -17,6 +18,7 @@ const rows = toneRuns(Astro.props.frame);
 ---
 
 <figure data-island={Astro.props.island}>
+  <svg class="shown-early" aria-hidden="true"></svg>
   <div class="frame"><pre aria-hidden="true">{rows.map((runs,i) => <>{i > 0 ? '\n' : ''}{runs.map(run => <span class={run.tone}>{run.text}</span>)}</>)}</pre></div>
   <span class="description">{Astro.props.description}</span>
   <slot />
@@ -28,6 +30,16 @@ const rows = toneRuns(Astro.props.frame);
     position: relative;
     margin: 0;
     text-align: center;
+  }
+
+  /* Draws nothing and takes no room. WebKit counts it as content if it is over 32 px square. */
+  .shown-early {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 3rem;
+    height: 3rem;
+    pointer-events: none;
   }
 
   .frame {
