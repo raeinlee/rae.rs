@@ -1,6 +1,6 @@
 # M2–M7 plan: the snapshot ledger
 
-Source: `docs/whitepaper.md` v0.21.0 (§2.3, §2.5, §3, §4.4, §4.6, §4.8, §6.1, §8, §9). This file
+Source: `docs/whitepaper.md` v0.21.1 (§2.3, §2.5, §3, §4.4, §4.6, §4.8, §6.1, §8, §9). This file
 records current state and has the lowest authority (§0.8): feature files and gates win, then the
 whitepaper. M1's plan and the M0 plan follow below. Their "How each slice is built", Owner actions,
 Backlog and Assumptions still apply subject to current whitepaper §§0.4 and 6.7.
@@ -42,8 +42,10 @@ failures, fixed in S2.20 to S2.22 and confirmed by its recheck (`docs/qa/M2.md`)
 the merged `master` (run 51093439802, G-SELF 37 of 37), and G-TRACE enforces M2 (PR #127, green on
 `master` in run 51225757744). The reference verifier lands in M5 (step 4).
 
-**M3's QA run passed (2026-12-25).** No requirement failed, so there is no fix slice (`docs/qa/M3.md`; "M3 QA
-result", below). M3 closes when PR 9 enforces it in G-TRACE.
+**M3 is closed.** Every PR of the M3 build order below is merged. The QA run found no failed requirement, so
+there was no fix slice (`docs/qa/M3.md`; "M3 QA result", below). The nightly passed on the commit it checked (run
+51769087964, G-SELF 41 of 41), and G-TRACE enforces M3 since PR 9, the last of them. What stays open blocks
+nothing and is listed under "M3 QA result".
 
 ## M3 review order
 
@@ -74,8 +76,8 @@ hold site code or `tests/e2e/`.
 | 6 | The light half of S3.8 and S3.9: the 404 field and the About globe | `m3/s3.9-globe-and-field` | PR 2; PR 5's controls | done (PR #137) |
 | 6a | Remove G-VIS and CI's cosmetic shortcut (`gate-change`, ADR-0129) | `gate-change/remove-g-vis` | PR 6 merged | done (PR #138) |
 | 7 | Mock captions for the globe and the 404 walk; delete G-VIS's screenshots and their spec (scope below). Review point 3 | `m3/s3.9-mock-captions` | PR 6a merged | done (PR #139) |
-| 8 | M3 QA run, S3.10 recheck and plan. Review point 4 | `m3/qa` | PRs 1 to 7 (6a included), and a nightly started once the last merges | in review |
-| 9 | Enforce M3 in G-TRACE; remove G-VIS's last helpers (`gate-change`, below) | `gate-change/enforce-m3` | PR 8; prepared during QA | todo |
+| 8 | M3 QA run, S3.10 recheck and plan. Review point 4 | `m3/qa` | PRs 1 to 7 (6a included), and a nightly started once the last merges | done (PR #140) |
+| 9 | Enforce M3 in G-TRACE; remove G-VIS's last helpers; `/about/` in G-LH (`gate-change`, below) | `gate-change/enforce-m3` | PR 8 | in review (PR #141) |
 
 - **A scene shows only when `site.yml` has its caption** (R-ASC-08, R-CNT-11). So PRs 1 and 6 leave
   the mock pages as they were, and their scenarios run on their own copy of the sample site.
@@ -95,7 +97,8 @@ hold site code or `tests/e2e/`.
     only. The scripts were not the cause; the scenes' shared figure now prevents it (ADR-0130).
 - **PR 9 also removes what PR 6a had to leave** because the spec uses it: `maxDiffRatio()`,
   `screenshotName()`, `BrowserCase.screenshot`, their tests and the note at the top of
-  `gates/scripts/browser-gate.ts`. The `visual.pixelDiff` limit stays (ADR-0129).
+  `gates/scripts/browser-gate.ts`. The `visual.pixelDiff` limit stays (ADR-0129). It also adds `/about/` to
+  G-LH (ADR-0131) and corrects how the whitepaper says the scenes load (0.21.1).
 - **Apply feedback on the torus before wiring up the globe and the field.**
 - **PRs waiting on the same merge are rebased together,** for one CI run each.
 
@@ -115,14 +118,16 @@ The agent building PR 8 added two checks after the report. The verifier didn't c
 - **Lighthouse on `/about/`,** with G-LH's settings and limits, on this branch's local build: performance 100, LCP 754 ms,
   TBT 27 ms, CLS 0, SEO 100 (medians of 3 runs).
 
+PR 9 closed G1: G-LH now measures `/about/` on every PR, with the same settings and limits (ADR-0131). It also
+corrected the whitepaper's half of O5.
+
 Open after M3, none of it blocking:
 
 | From the report | What | Needs |
 |---|---|---|
-| G1 | G-LH doesn't measure `/about/`, so a slowdown there would pass CI | the owner's decision; a `gate-change` that also updates §6.1 |
 | G2 | G-BENCH times only the torus; the globe and the field are faster today | nothing now |
 | O2 | No scenario checks flashing for the torus or the globe; measured far below WCAG's threshold | a scenario with the next change to a scene |
-| O5 | R-ASC-04 and §4.5 still say `client:visible` (ADR-0127) | the owner's next `spec-change` |
+| O5 | R-ASC-04's summary in `docs/requirements.yml` still says `client:visible` | a `spec-change` ("Spec conflicts") |
 | O1, O3, O4 | Polish: a drawing cut off with enlarged characters and no JavaScript, a console error when the coastlines fail to load, a description a screen reader can meet twice | the owner's feedback |
 
 For later work, start each slice with what the reader or owner can try. For example, follow
@@ -325,7 +330,7 @@ report is in `docs/qa/M<n>.md`.
 | M2 | Mutation score of the protocol libraries ≥ 90 | S2.5, S2.11 to S2.15 (G-MUT, `snapshot` and `chain`) |
 | M3 | G-BENCH passes, and the home, about and 404 pages meet their R-NFR-02 budgets | S3.10. **Met:** 0.409 ms median (limit 8); 2.35, 3.35 and 3.16 kB (limits 12, 14 and 10), run 51766062037 |
 | M3 | The strict-tier code meets every strict rule, with G-MUT at its limit for `ec` | S3.1, S3.2, S3.8, S3.9. **Met:** `ec` 100 (limit 90), nightly run 51769087964 |
-| M3 | The light-tier code is accepted by its smoke scenarios and preview evidence, and meets G-LH, G-JS and G-A11Y | S3.3 to S3.9. **Met:** run 51766062037, `docs/preview/m3/` and `docs/qa/M3.md`. G-LH leaves out `/about/`, which was measured by hand ("M3 QA result") |
+| M3 | The light-tier code is accepted by its smoke scenarios and preview evidence, and meets G-LH, G-JS and G-A11Y | S3.3 to S3.9. **Met:** run 51766062037, `docs/preview/m3/` and `docs/qa/M3.md`. G-LH left out `/about/`, which was measured by hand ("M3 QA result"); the gate covers it since PR 9 (ADR-0131) |
 | M4 | `curl -s <preview>/posts/<slug>.md \| sha256sum` equals the hash the post page shows | S4.7 (scenario), S4.11 (on the preview) |
 | M4 | The hash of each `/chain/<h>.json` header starts with `0000` | S4.5 |
 | M4 | G-CHAIN is green, and red on its patches | S4.3a |
@@ -875,11 +880,16 @@ S4.5), and a post shows its hash and proof in its verification section (S4.6, S4
 
 ## Spec conflicts
 
-One open; resolved entries follow.
+Two open; resolved entries follow.
 
-- **`client:visible`** (open, found in S3.4, ADR-0127). R-ASC-04 and §4.5 name an Astro directive that G-DEPS
-  rejects. The gate wins (§0.8): the scripts are plain files whose motion waits until the drawing is on
-  screen. The text needs a `spec-change`.
+- **`client:visible`** (found in S3.4, ADR-0127; the whitepaper's part resolved by 0.21.1). R-ASC-04 and §4.5
+  named an Astro directive that G-DEPS rejects. Both now say what ADR-0127 decided: plain script files whose
+  motion waits until the drawing is on screen. **Still open:** R-ASC-04's one-line summary in
+  `docs/requirements.yml`. A `gate-change` PR can't change that file (§6.3), so it needs a `spec-change`, with
+  the version, M2 count and self-test patch steps of design rule 8. The whitepaper's text is authoritative
+  until then.
+- **`client:load`** (open, found in M3's PR 9). §4.5 says `/verify/` and `/search/` load with `client:load`,
+  which G-DEPS rejects too (ADR-0012 §5). Decide it with S4.9, the first of the two.
 
 - **M4's baseline criterion and Q9** (resolved by whitepaper 0.21.0, ADR-0129). §8 (M4) and Q9
   disagreed about which screenshots a new mock post may change. The criterion is gone with G-VIS.
