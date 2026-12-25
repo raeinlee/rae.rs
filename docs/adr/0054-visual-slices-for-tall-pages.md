@@ -2,6 +2,7 @@
 
 - Status: Proposed in this PR. Accepted when the owner merges it.
 - Date: 2026-12-04
+- Amended by: ADR-0129 (superseded: G-VIS and its slices are removed)
 - Slice: S1.3a (`m1/s1.3a-posts`)
 
 ## Context

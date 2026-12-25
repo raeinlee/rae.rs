@@ -26,8 +26,10 @@ behavior and evidence, not implementation.
 - Test first in the strict tier: write the failing unit, property or Gherkin test before the
   implementation. Light-tier code (`src/components/`, `src/layouts/`, `src/islands/`,
   `src/styles/`, `src/pages/` except `src/pages/verify/`) may get its tests after; it is
-  accepted by smoke scenarios and G-VIS (whitepaper §6.1). Keep it thin: logic that can be tested
-  without a browser goes in `src/lib/`, which is strict. Strict code never imports light code.
+  accepted by smoke scenarios and preview evidence (whitepaper §6.1). Keep it thin: logic that can be
+  tested without a browser goes in `src/lib/`, which is strict. Strict code never imports light code.
+- Anything about trust (verification states, warnings, draft markers) needs an explicit behavior test
+  that it is there and visible, in either tier. A look at the preview never replaces it.
 - Every PR references its R-IDs and uses the PR template (whitepaper Appendix C).
 - Spec silent or ambiguous: choose the simplest option consistent with whitepaper §1 and §5,
   write an ADR in `docs/adr/`, list it under "Assumptions", and keep going. Reversible choices
@@ -59,7 +61,8 @@ behavior and evidence, not implementation.
 ## Visual work
 
 - Start with the affected page in a running mock preview. Iterate there. Judge the result at
-  phone and desktop widths. Batch related refinements before committing or updating baselines.
+  phone and desktop widths. Batch related refinements before committing. No gate compares
+  pixels (ADR-0129), so look at every view the change can reach.
 - Preserve reading, focus, contrast, scrolling and reduced motion. Keep privacy, publication
   decisions, verification and testable logic strict even when the change looks visual.
 - Show the owner what changed. Ship a coherent improvement once the requirements hold.
@@ -79,16 +82,15 @@ Two hooks guard your work (whitepaper §6.7):
 If either hook blocks you, fix the cause. Never weaken a rule, add a suppression without an ADR,
 or work around the hook. Only say a task is done after a commit has passed the pre-commit hook
 and you have run the tests relevant to your change. Before opening a PR, follow whitepaper §6.7.
-Judge the whole diff. Only light presentation, matching visual baselines and plan status
-can qualify as appearance only. Preserve meaning, content, data flow, interaction, accessibility,
-privacy and verification. Use focused checks and narrow and wide screenshots or a recording.
+Judge the whole diff. Only light presentation and plan status can qualify as appearance only.
+Preserve meaning, content, data flow, interaction, accessibility, privacy and verification. Use focused checks and narrow and wide screenshots or a recording.
 Check both themes for shared styles and reduced motion where relevant. Reuse smoke tests.
 For any other change or doubt, run `pnpm gauntlet:quick`. Add smoke coverage for new
 interactions. Never move code to qualify. Hooks and CI apply to both. G-MUT runs
 nightly, never on a PR (ADR-0126): when you change `src/lib/crypto/`, `snapshot/`, `chain/` or
 `ec/`, or `redaction.ts` or `prepare.ts` in `src/lib/content/`, run
-`node gates/run.mjs --only G-MUT`. CI decides from the PR's diff which gates it needs (§6.1, ADR-0116); never shape a change, its text or its labels to
-earn a shortcut.
+`node gates/run.mjs --only G-MUT`. CI runs every other gate on every PR,
+whatever it changes; only G-SELF waits for its label or the nightly (§6.1, ADR-0129).
 
 ### How to structure the final output
 
@@ -139,7 +141,7 @@ content and drafts live only in the owner's editorial store, outside this reposi
 
 - Lower a threshold, or widen a coverage or mutation exclude.
 - Add `.skip`, `.only` or `.todo`, or delete or weaken a test or scenario.
-- Update snapshots without the `snapshot-update` label and a one-line reason each.
+- Update golden snapshots without the `snapshot-update` label and a one-line reason each.
 - Suppress a type or lint error without an `ADR-NNNN` reference on the same line.
 - Create a production ledger record, a genesis, the pin (`chain.pin.json`) or an adoption, or
   publish anything. Only the owner does these (whitepaper §4.6).

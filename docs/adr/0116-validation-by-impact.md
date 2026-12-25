@@ -4,6 +4,9 @@ Owner-authorized `gate-change`, the one coordinated workflow change ADR-0115 all
 ADR-0059 (the quick profile), ADR-0013 and ADR-0031 (score comparisons) and the CI layout of
 ADR-0060, ADR-0061, ADR-0089 and ADR-0091 (which jobs start). Closes ADR-0115's exception.
 
+Amended by: ADR-0129 (the cosmetic, behavior and full classes are removed: every PR runs every gate
+but G-SELF, and scores are always compared with `master`).
+
 ## Context
 
 Every PR ran every gate, and every local quick run ran an exclusive mutation run first: 61.63 s

@@ -2,6 +2,7 @@
 
 - Status: Proposed in the S0.4b PR. Accepted when the owner merges it.
 - Date: 2026-11-29
+- Amended by: ADR-0129 (G-VIS is removed; G-A11Y stays)
 - Slice: S0.4b (`m0/s0.4b-a11y-visual`)
 
 ## Context

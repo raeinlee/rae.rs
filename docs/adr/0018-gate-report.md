@@ -2,6 +2,7 @@
 
 - Status: Proposed in the S0.7 PR. Accepted when the owner merges it.
 - Date: 2026-12-01
+- Amended by: ADR-0129 (the report has no visual diffs)
 - Slice: S0.7 (`m0/s0.7-gate-report`)
 
 ## Context

@@ -2,6 +2,7 @@
 
 - Status: Proposed in the S0.3b PR. Accepted when the owner merges it.
 - Date: 2026-11-29
+- Amended by: ADR-0129 (the snapshot rule covers golden snapshots only)
 - Slice: S0.3b (`m0/s0.3b-mutation-golden`)
 
 ## Context

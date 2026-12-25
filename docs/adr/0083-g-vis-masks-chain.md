@@ -2,6 +2,7 @@
 
 - Status: Proposed in this PR. Accepted when the owner merges it.
 - Date: 2026-12-08
+- Amended by: ADR-0129 (superseded: G-VIS and its mask are removed)
 - Change: spec-change, protocol v1 freeze (`spec-change/snapshot-ledger-protocol`)
 - Whitepaper: 0.11.0, §4.3, §6.1
 - Supersedes: nothing; it extends ADR-0066.

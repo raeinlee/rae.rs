@@ -21,11 +21,13 @@ stronger. This file summarizes the whitepaper and CLAUDE.md; where they differ, 
   run `node gates/run.mjs --only G-MUT` before the PR. Nothing else is mutated.
 - The light tier (`src/components/`, `src/layouts/`, `src/islands/`, `src/styles/`, `src/pages/`
   except `src/pages/verify/`; `gates/scripts/tiers.ts` names them) has no test-first rule. Its
-  smoke scenarios (G-BDD) and G-VIS baselines accept it, and it isn't mutated. Islands stay thin
-  wiring: logic that can be tested without a browser goes in `src/lib/`, in the strict tier.
+  smoke scenarios (G-BDD) and preview evidence (§6.7) accept it, and it isn't mutated. Islands stay
+  thin wiring: logic that can be tested without a browser goes in `src/lib/`, in the strict tier.
+- A trust signal (a verification state, a warning, a draft marker) needs an explicit behavior test
+  that it is there and visible, in either tier. A look at the preview never replaces it (ADR-0129).
 - Use the preview to choose a design. Reuse existing smoke scenarios for appearance-only
   refinements (§6.7). A new interaction or a changed behavior needs scenario coverage.
-  Keep the existing snapshot rules. Stabilize the chosen result once per coherent change.
+  Stabilize the chosen result once per coherent change.
 - New behavior a visitor can see gets a scenario in `features/`, tagged with its `@R-…` IDs from
   `docs/requirements.yml`. Harness behavior is tagged `@harness`. Any other `@R-…` tag fails
   G-TRACE.
@@ -42,13 +44,12 @@ stronger. This file summarizes the whitepaper and CLAUDE.md; where they differ, 
   without `$GATE_RESULT`. A new gate script reaches 100% statements, branches and functions:
   G-RATCHET compares repo coverage with `master` on Linux only, so a drop shows up only in CI.
 
-## Snapshots and baselines
+## Golden snapshots
 
-- Adding a new golden snapshot or visual baseline is fine.
+- Adding a new golden snapshot is fine.
 - Changing or deleting an existing one needs the `snapshot-update` label and a one-line reason
-  per file in the PR description (G-GOLD, G-VIS). Never update them just to make a test pass.
-- Visual baselines are generated in CI's pinned Linux image (ADR-0086), not on a developer's
-  machine.
+  per file in the PR description (G-GOLD). Never update them just to make a test pass.
+- No gate compares screenshots (ADR-0129). Don't add visual snapshots.
 
 ## Copy comes from site.yml
 
@@ -69,7 +70,7 @@ stronger. This file summarizes the whitepaper and CLAUDE.md; where they differ, 
 | Known-answer vectors | `tests/kat/` | G-KAT |
 | Golden outputs | `tests/golden/` | G-GOLD |
 | Gherkin scenarios | `features/`, steps in `tests/bdd/steps/` | G-BDD, in Chromium, Firefox and WebKit; scenarios that open no browser in Chromium only (ADR-0059) |
-| Browser checks | `tests/e2e/`; G-FIT's spec and config in `gates/e2e/` (owner-controlled, ADR-0066) | G-NOJS, G-A11Y, G-VIS, G-FIT |
+| Browser checks | `tests/e2e/`; G-FIT's spec and config in `gates/e2e/` (owner-controlled, ADR-0066) | G-NOJS, G-A11Y, G-FIT |
 | Gate script tests | `gates/tests/` | G-UNIT, G-COV |
 
 - Property tests take their run count from `gates/thresholds.json`; every property runs at least
