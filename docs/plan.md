@@ -69,8 +69,8 @@ hold site code or `tests/e2e/`.
 | 4 | Mock caption and new home baselines (`snapshot-update`). Review point 1 | `m3/s3.3-home-baselines` | PR 1 merged; prepared alongside | done (PR #132) |
 | 5 | S3.4, S3.5, S3.7: animation, pausing, reduced motion, resizing, drag and arrow keys; the G-JS and G-BDD self-test patches. Review point 2 | `m3/s3.4-torus-motion` | PR 1 | done (PR #136) |
 | 6 | The light half of S3.8 and S3.9: the 404 field and the About globe | `m3/s3.9-globe-and-field` | PR 2; PR 5's controls | done (PR #137) |
-| 6a | Remove G-VIS and CI's cosmetic shortcut (`gate-change`, ADR-0129) | `gate-change/remove-g-vis` | PR 6 merged | in review |
-| 7 | Mock captions for the globe and the 404 walk; delete G-VIS's screenshots and their spec (scope below). Review point 3 | `m3/s3.9-mock-captions` | PR 6a merged | todo |
+| 6a | Remove G-VIS and CI's cosmetic shortcut (`gate-change`, ADR-0129) | `gate-change/remove-g-vis` | PR 6 merged | done (PR #138) |
+| 7 | Mock captions for the globe and the 404 walk; delete G-VIS's screenshots and their spec (scope below). Review point 3 | `m3/s3.9-mock-captions` | PR 6a merged | in review |
 | 8 | M3 QA run, S3.10 recheck and plan. Review point 4 | `m3/qa` | PRs 1 to 7 (6a included), and a nightly started once the last merges | todo |
 | 9 | Enforce M3 in G-TRACE; remove G-VIS's last helpers (`gate-change`, below) | `gate-change/enforce-m3` | PR 8; prepared during QA | todo |
 
@@ -87,10 +87,9 @@ hold site code or `tests/e2e/`.
     the label's description on GitHub to match;
   - the mock-content marker is a trust signal, but its scenario reads the text in a page without its
     styles. Check on a served page that the marker is visible (whitepaper §6.1);
-  - known before it starts: with captions on, G-BDD's "When fonts arrive late, only prose re-wraps"
-    times out in WebKit on `/about/` and the not-found page (rehearsed on macOS, 3 runs of 3). While
-    fonts are held back, WebKit paints no frame there as long as the globe's or the field's script is
-    on the page. The torus's page is fine. Fix the scripts, not the scenario.
+  - G-BDD's "When fonts arrive late, only prose re-wraps" timed out in WebKit with captions on: any page
+    with a scene could stay blank until its fonts arrived, the home page too when its text is Latin
+    only. The scripts were not the cause; the scenes' shared figure now prevents it (ADR-0130).
 - **PR 9 also removes what PR 6a had to leave** because the spec uses it: `maxDiffRatio()`,
   `screenshotName()`, `BrowserCase.screenshot`, their tests and the note at the top of
   `gates/scripts/browser-gate.ts`. The `visual.pixelDiff` limit stays (ADR-0129).
