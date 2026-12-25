@@ -1,10 +1,10 @@
 // G-LH: Lighthouse on the built site. Owner-controlled (whitepaper §2.4, §6.1, R-NFR-01, R-NFR-05;
-// ADR-0010).
+// ADR-0010, ADR-0131).
 //
 //   node gates/scripts/lighthouse.ts      writes $GATE_RESULT
 //
-// Measures /, the first post, /work/, /chain/ and the not-found page, as far as they exist in
-// dist/; the report names the ones it skipped. Lighthouse CI collects 3 runs per page with the
+// Measures /, the first post, /work/, /about/, /chain/ and the not-found page, as far as they exist
+// in dist/; the report names the ones it skipped. Lighthouse CI collects 3 runs per page with the
 // settings in gates/lighthouserc.json, using Playwright's Chromium. The gate then reads the saved
 // Lighthouse reports itself: each page must have run exactly 3 times on the mobile profile with
 // simulated throttling, and the median of each measurement must meet its limit in
@@ -50,6 +50,7 @@ const TARGETS: { name: string; absent: string; find: (routes: Route[]) => Route 
         .sort((a, b) => (a.url < b.url ? -1 : 1))[0],
   },
   { name: 'work', absent: '/work/', find: (rs) => rs.find((r) => r.url === '/work/') },
+  { name: 'about', absent: '/about/', find: (rs) => rs.find((r) => r.url === '/about/') },
   { name: 'chain', absent: '/chain/', find: (rs) => rs.find((r) => r.url === '/chain/') },
   { name: '404', absent: '/404.html', find: (rs) => rs.find((r) => r.kind === 'not-found') },
 ];
