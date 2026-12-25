@@ -12,9 +12,6 @@
 // - The document: every check navigates, so DOM, scripts, focus and scroll start over. The site
 //   sets no cookie and keeps no storage.
 // A test that fails ends its worker (Playwright), and the worker's contexts with it.
-//
-// Not for G-VIS: a reused Chromium page sometimes draws fallback CJK glyphs a few pixels
-// differently from a new one, so its screenshots would not stay identical to the baselines.
 
 import { type Browser, test as base, type Page } from '@playwright/test';
 
