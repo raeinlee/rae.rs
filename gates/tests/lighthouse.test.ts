@@ -70,7 +70,7 @@ describe('the settings in gates/lighthouserc.json', () => {
 });
 
 describe('lighthouseTargets', () => {
-  it('measures /, the first post, /work/, /chain/ and the not-found page (§6.1)', () => {
+  it('measures /, the first post, /work/, /about/, /chain/ and the not-found page (§6.1)', () => {
     const routes = [
       page('/'),
       page('/about/'),
@@ -86,6 +86,7 @@ describe('lighthouseTargets', () => {
         { name: 'home', url: '/' },
         { name: 'post', url: '/posts/a-post/' },
         { name: 'work', url: '/work/' },
+        { name: 'about', url: '/about/' },
         { name: 'chain', url: '/chain/' },
         { name: '404', url: '/404.html' },
       ],
@@ -96,7 +97,7 @@ describe('lighthouseTargets', () => {
   it('names the pages it skips because they are not built yet', () => {
     expect(lighthouseTargets([page('/'), NOT_FOUND])).toEqual({
       targets: [HOME, { name: '404', url: '/404.html' }],
-      skipped: ['post (/posts/<slug>/)', 'work (/work/)', 'chain (/chain/)'],
+      skipped: ['post (/posts/<slug>/)', 'work (/work/)', 'about (/about/)', 'chain (/chain/)'],
     });
   });
 });
@@ -258,6 +259,7 @@ describe('lighthouseGate', () => {
           '--staticDistDir=dist',
           '--chromePath=/fake/chrome',
           '--url=/',
+          '--url=/about/',
           '--url=/404.html',
         ],
         env: { PATH: '/bin' },
@@ -271,9 +273,14 @@ describe('lighthouseGate', () => {
       'chain (/chain/)',
     ]);
     expect(result).not.toHaveProperty('skipped');
-    expect(result.metrics).toMatchObject({ pages: 2, 'home.performance': 100, '404.lcp': 600 });
+    expect(result.metrics).toMatchObject({
+      pages: 3,
+      'home.performance': 100,
+      'about.tbt': 10,
+      '404.lcp': 600,
+    });
     expect(result.value).toBe(
-      'home: performance 100, LCP 600 ms, TBT 10 ms, CLS 0, SEO 100; 404: performance 100, LCP 600 ms, TBT 10 ms, CLS 0, SEO 100; skipped: post, work, chain',
+      'home: performance 100, LCP 600 ms, TBT 10 ms, CLS 0, SEO 100; about: performance 100, LCP 600 ms, TBT 10 ms, CLS 0, SEO 100; 404: performance 100, LCP 600 ms, TBT 10 ms, CLS 0, SEO 100; skipped: post, work, chain',
     );
     expect(existsSync(join(root, 'reports', 'lighthouse', 'lhr-0.json'))).toBe(true);
   });
@@ -285,6 +292,15 @@ describe('lighthouseGate', () => {
     );
     expect(code).toBe(1);
     expect(result.problems).toEqual(['home (/): LCP 2900 ms, over lighthouse.lcp (1500 ms).']);
+  });
+
+  it('fails /about/ over its limits, as it does every page it measures', async () => {
+    const root = project(['index.html', '404.html', 'about/index.html']);
+    const { code, result } = await run(root, (urls) =>
+      urls.flatMap((u) => three(u, u === '/about/' ? { tbt: 51 } : {})),
+    );
+    expect(code).toBe(1);
+    expect(result.problems).toEqual(['about (/about/): TBT 51 ms, over lighthouse.tbt (50 ms).']);
   });
 
   it('ignores results left over from an earlier run', async () => {
