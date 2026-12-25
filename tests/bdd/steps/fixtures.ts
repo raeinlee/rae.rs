@@ -51,6 +51,8 @@ export class Visitor {
   colorScheme: 'light' | 'dark' | undefined;
   /** Whether the visitor's device asks for less motion; the browser's default when unset. */
   reducedMotion: 'reduce' | 'no-preference' | undefined;
+  /** Whether the visitor's device has a touch screen. */
+  touch = false;
   /** A scenario's own build (its dist/ folder) to answer requests from, instead of the server. */
   servedFrom: string | undefined;
   #context: OpenContext | undefined;
@@ -79,6 +81,7 @@ export class Visitor {
       this.width,
       this.colorScheme,
       this.reducedMotion,
+      this.touch,
       this.servedFrom,
     ]);
     const last = this.#context;
@@ -116,6 +119,7 @@ export class Visitor {
       javaScriptEnabled: this.javaScript,
       ...(this.colorScheme ? { colorScheme: this.colorScheme } : {}),
       ...(this.reducedMotion ? { reducedMotion: this.reducedMotion } : {}),
+      ...(this.touch ? { hasTouch: true } : {}),
       ...(this.width ? { viewport: { width: this.width, height: 720 } } : {}),
     });
     context.on('response', (response) => this.#loaded.push(response));
