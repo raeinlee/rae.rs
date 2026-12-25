@@ -105,14 +105,14 @@ and your own pushes to `master` go through with a note that rules were bypassed.
 |---|---|
 | `gate-change` | Changes the gauntlet or harness: gates/, .github/, CODEOWNERS, CLAUDE.md, .claude/, ADRs, package.json, lockfile |
 | `spec-change` | Changes the spec: features/, whitepaper, requirements, plan, ADRs |
-| `snapshot-update` | Updates golden or visual snapshots, each with a one-line reason |
+| `snapshot-update` | Updates golden snapshots, each with a one-line reason |
 
 Or, from a terminal signed in to GitHub:
 
 ```sh
 gh label create gate-change --description "Changes the gauntlet or harness (§6.3)"
 gh label create spec-change --description "Changes the spec (§6.3)"
-gh label create snapshot-update --description "Updates golden or visual snapshots (§6.3)"
+gh label create snapshot-update --description "Updates golden snapshots (§6.3)"
 ```
 
 ## 5. Check it worked
