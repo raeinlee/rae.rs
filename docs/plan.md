@@ -1,6 +1,6 @@
 # M2–M7 plan: the snapshot ledger
 
-Source: `docs/whitepaper.md` v0.20.0 (§2.3, §2.5, §3, §4.4, §4.6, §4.8, §6.1, §8, §9). This file
+Source: `docs/whitepaper.md` v0.21.0 (§2.3, §2.5, §3, §4.4, §4.6, §4.8, §6.1, §8, §9). This file
 records current state and has the lowest authority (§0.8): feature files and gates win, then the
 whitepaper. M1's plan and the M0 plan follow below. Their "How each slice is built", Owner actions,
 Backlog and Assumptions still apply subject to current whitepaper §§0.4 and 6.7.
@@ -12,7 +12,9 @@ for light wiring. New interactions need smoke coverage and the local quick run.
 Strict logic stays test-first. Preserve all hook, label, CI and milestone requirements.
 G-MUT runs nightly only, on the protocol core and two privacy files (whitepaper §6.1, ADR-0126);
 run `node gates/run.mjs --only G-MUT` when you change them.
-CI runs what the impact decision selects (whitepaper §6.1, ADR-0116), not every gate on every PR.
+CI runs every other gate on every PR; only G-SELF waits for its label or the nightly (whitepaper §6.1,
+ADR-0129). No gate compares screenshots: show visual work on the preview, and give every trust signal
+(verification state, warning, draft marker) an explicit behavior test.
 
 These milestones turn M1's site into a chain of authorized states of the whole website (§4.4):
 the editorial boundary and the protocol core (M2), the verifiable site and `/verify/` (M4), the
@@ -44,7 +46,7 @@ the merged `master` (run 51093439802, G-SELF 37 of 37), and G-TRACE enforces M2 
 
 Show each result with fictional content. The ten S3 references in whitepaper §8 track scope.
 Batch compatible work in one reviewable slice per branch. A review point can span PRs when
-gate, feature and baseline rules require separate changes. Keep the engine maths strict.
+gate and feature rules require separate changes. Keep the engine maths strict.
 
 | Order | What the owner can review | Scope |
 |---|---|---|
@@ -55,9 +57,9 @@ gate, feature and baseline rules require separate changes. Keep the engine maths
 
 ### M3 build order
 
-Approved by the owner on 2026-12-23. Seven build PRs, then two to close. Two label rules (whitepaper
-§6.3) force the splits: a PR that changes existing screenshots can't add feature files, and a
-`gate-change` PR can't hold site code.
+Approved by the owner on 2026-12-23; PR 6a added and PR 7 changed on 2026-12-25 (ADR-0129). Eight build
+PRs, then two to close. One label rule (whitepaper §6.3) still forces a split: a `gate-change` PR can't
+hold site code or `tests/e2e/`.
 
 | PR | Slices | Branch | Waits for | Status |
 |---|---|---|---|---|
@@ -66,16 +68,32 @@ Approved by the owner on 2026-12-23. Seven build PRs, then two to close. Two lab
 | 3 | S3.10: G-BENCH and its self-test patch (`gate-change`) | `gate-change/g-bench` | PR 1 merged; prepared alongside | done (PR #133) |
 | 4 | Mock caption and new home baselines (`snapshot-update`). Review point 1 | `m3/s3.3-home-baselines` | PR 1 merged; prepared alongside | done (PR #132) |
 | 5 | S3.4, S3.5, S3.7: animation, pausing, reduced motion, resizing, drag and arrow keys; the G-JS and G-BDD self-test patches. Review point 2 | `m3/s3.4-torus-motion` | PR 1 | done (PR #136) |
-| 6 | The light half of S3.8 and S3.9: the 404 field and the About globe | `m3/s3.9-globe-and-field` | PR 2; PR 5's controls | in review |
-| 7 | Mock captions and new baselines for both pages (`snapshot-update`). Review point 3 | `m3/s3.9-page-baselines` | PR 6 merged; prepared alongside | todo |
-| 8 | M3 QA run, S3.10 recheck and plan. Review point 4 | `m3/qa` | PRs 1 to 7, and a nightly started once the last merges | todo |
-| 9 | Enforce M3 in G-TRACE (`gate-change`) | `gate-change/enforce-m3` | PR 8; prepared during QA | todo |
+| 6 | The light half of S3.8 and S3.9: the 404 field and the About globe | `m3/s3.9-globe-and-field` | PR 2; PR 5's controls | done (PR #137) |
+| 6a | Remove G-VIS and CI's cosmetic shortcut (`gate-change`, ADR-0129) | `gate-change/remove-g-vis` | PR 6 merged | in review |
+| 7 | Mock captions for the globe and the 404 walk; delete G-VIS's screenshots and their spec (scope below). Review point 3 | `m3/s3.9-mock-captions` | PR 6a merged | todo |
+| 8 | M3 QA run, S3.10 recheck and plan. Review point 4 | `m3/qa` | PRs 1 to 7 (6a included), and a nightly started once the last merges | todo |
+| 9 | Enforce M3 in G-TRACE; remove G-VIS's last helpers (`gate-change`, below) | `gate-change/enforce-m3` | PR 8; prepared during QA | todo |
 
-- **A scene shows only when `site.yml` has its caption** (R-ASC-08, R-CNT-11). So PRs 1 and 6 change no
-  existing baseline, and their scenarios run on their own copy of the sample site.
+- **A scene shows only when `site.yml` has its caption** (R-ASC-08, R-CNT-11). So PRs 1 and 6 leave
+  the mock pages as they were, and their scenarios run on their own copy of the sample site.
 - **Each requirement's tagged scenario lands in the PR that builds it.** Missing scenarios caused two
   of M2's three QA failures.
-- **G-VIS freezes the art at frame 0,** so PR 5 should change no baseline.
+- **PR 7's scope.** An ordinary PR with no label, since it changes no golden snapshot:
+  - mock captions for the globe and the 404 walk in `src/content/_mock/site.yml`, judged on the preview
+    in both themes, at phone and desktop widths, with reduced motion and without JS;
+  - delete `tests/e2e/visual.spec.ts` and `tests/e2e/visual.spec.ts-snapshots/` (228 files, 74 MB), and
+    the comment about G-VIS in `tests/e2e/page-reuse.ts`;
+  - `docs/ops/branch-protection.md`: the `snapshot-update` label covers golden snapshots only. Change
+    the label's description on GitHub to match;
+  - the mock-content marker is a trust signal, but its scenario reads the text in a page without its
+    styles. Check on a served page that the marker is visible (whitepaper §6.1);
+  - known before it starts: with captions on, G-BDD's "When fonts arrive late, only prose re-wraps"
+    times out in WebKit on `/about/` and the not-found page (rehearsed on macOS, 3 runs of 3). While
+    fonts are held back, WebKit paints no frame there as long as the globe's or the field's script is
+    on the page. The torus's page is fine. Fix the scripts, not the scenario.
+- **PR 9 also removes what PR 6a had to leave** because the spec uses it: `maxDiffRatio()`,
+  `screenshotName()`, `BrowserCase.screenshot`, their tests and the note at the top of
+  `gates/scripts/browser-gate.ts`. The `visual.pixelDiff` limit stays (ADR-0129).
 - **Apply feedback on the torus before wiring up the globe and the field.**
 - **PRs waiting on the same merge are rebased together,** for one CI run each.
 
@@ -129,7 +147,8 @@ ADR-0003).
 
 1. **M0's and M1's rules still hold:** slices only add to owner-controlled files, one manifest per
    gate, gate logic in `gates/`, a self-test patch for every new or changed gate, no owner words,
-   and changed baselines never share a PR with feature files (M1 design rule 2).
+   and a PR that changes golden snapshots adds no feature file (§6.3). M1's design rules 2 and 3 were
+   about screenshot baselines and no longer apply (ADR-0129): a restyle ships with its scenarios.
 2. **Gates land before or with what they guard** (§6.1). Each new or changed gate ships in a
    `gate-change` PR of its own, merged by the owner, with its self-test patch proven once with
    `node gates/run.mjs --only <gate>` ("How each slice is built"). G-SELF runs on that PR in CI.
@@ -201,11 +220,11 @@ ADR-0003).
 | S4.1 Fixture chain and published documents | `m4/s4.1-fixture-chain` | G-BDD, G-REPRO, G-HTML | todo |
 | S4.2 Production Worker configuration | `m4/s4.2-production-config` | G-HEADERS | todo |
 | S4.3a G-CHAIN with the TypeScript verifier (`gate-change`) | `gate-change/g-chain` | G-CHAIN (new), G-SELF | todo |
-| S4.3b G-VIS mask, G-HEADERS, G-MOCK, G-REPRO (`gate-change`) | `gate-change/verifiable-site-gates` | G-VIS, G-HEADERS, G-MOCK, G-REPRO, G-SELF | todo |
+| S4.3b G-HEADERS, G-MOCK, G-REPRO (`gate-change`) | `gate-change/verifiable-site-gates` | G-HEADERS, G-MOCK, G-REPRO, G-SELF | todo |
 | S4.4 Fingerprint | `m4/s4.4-fingerprint` | G-GOLD, G-UNIT, G-MUT | todo |
-| S4.5 `/chain/`, its records and `/key/` | `m4/s4.5-chain-pages` | G-BDD, G-LH, G-A11Y, G-VIS | todo |
-| S4.6 Post verification section (`snapshot-update`) | `m4/s4.6-verification-section` | G-VIS, G-UNIT | todo |
-| S4.7 Verification-section scenarios | `m4/s4.7-verification-scenarios` | G-BDD | todo |
+| S4.5 `/chain/`, its records and `/key/` | `m4/s4.5-chain-pages` | G-BDD, G-LH, G-A11Y | todo |
+| S4.6 Post verification section | `m4/s4.6-verification-section` | G-BDD, G-UNIT | todo |
+| S4.7 Verification-section scenarios | in S4.6's PR | G-BDD | todo |
 | S4.8 OG images | `m4/s4.8-og-images` | G-BDD, G-DEPS, G-REDACT | todo |
 | S4.9 `/verify/`: document mode, no-JS procedure | `m4/s4.9-verify-document` | G-BDD, G-JS, G-NOJS, G-A11Y | todo |
 | S4.10 `/verify/`: website and checkpoint modes | `m4/s4.10-verify-site` | G-BDD, G-JS | todo |
@@ -279,7 +298,6 @@ report is in `docs/qa/M<n>.md`.
 | M4 | `curl -s <preview>/posts/<slug>.md \| sha256sum` equals the hash the post page shows | S4.7 (scenario), S4.11 (on the preview) |
 | M4 | The hash of each `/chain/<h>.json` header starts with `0000` | S4.5 |
 | M4 | G-CHAIN is green, and red on its patches | S4.3a |
-| M4 | Adding a mock post changes no G-VIS baseline outside `/chain*` | S4.7 (Q9) |
 | M4 | `/verify/` accepts a document and the whole site, and rejects a one-byte change, a re-mined header and a forged record, within its JS budget; with JS off it shows the command-line procedure | S4.9, S4.10 |
 | M5 | Both implementations' fixtures are byte-identical; each accepts the other's and rejects every adversarial case (moved from M2, ADR-0099) | S2.16, S5.12a to S5.12c |
 | M5 | Every failure class in §4.6.3 has a passing scenario: retry, void before acceptance, refusal after acceptance, fixing forward | S5.6 |
@@ -330,13 +348,14 @@ protocol v1. A later owner decision may change them without a minor version of t
 ## Open questions for the owner
 
 **Decided 2026-12-08:** the owner accepted the defaults of Q8 to Q10; Q9's is narrowed to the
-expected changes only. Each still gets its ADR in the named slice. Q11 was closed on 2026-12-14 (ADR-0104). Q12 is open; it is
+expected changes only. Each still gets its ADR in the named slice, except Q9: G-VIS's removal closed it on 2026-12-25
+(ADR-0129). Q11 was closed on 2026-12-14 (ADR-0104). Q12 is open; it is
 decided in the PR of its slice.
 
 | # | Question | Decision | Slice |
 |---|---|---|---|
 | Q8 | §6.1 sets no mutation score for `signer/`, and G-UNIT, G-COV and G-MUT don't reach `signer/` or `ops/ledger-repo/`. | **Accepted:** S5.9 brings both folders into G-UNIT and G-COV, and `signer/` into G-MUT at 90, like `chain` | S5.9 |
-| Q9 | "Adding a mock post changes no G-VIS baseline outside `/chain*`" (§8 M4): the pages that list posts (`/`, `/posts/`) show the new post by design. | **Accepted, narrowly:** besides `/chain*`, only the baselines of `/` and `/posts/` may change, and only where the new post's entry appears (on `/`, also the entry it moves out of the latest 5). The new post's own page adds a baseline (ADR-0007). Every other baseline, each existing post page included, is unchanged: their proofs and roots change, but sit in a closed `<details>`. Any other difference fails the check | S4.7 |
+| Q9 | "Adding a mock post changes no baseline outside `/chain*`" (§8 M4): the pages that list posts (`/`, `/posts/`) show the new post by design. | **Closed as moot** (owner, 2026-12-25, ADR-0129): the criterion left §8 with G-VIS, so there is nothing to except | none |
 | Q10 | S2.7 changes three locked feature files with the code that makes them pass, and may exceed 400 lines. Splitting it means two unlocked sessions. | **Accepted:** a P7 exception, as with Q7, stated under "Decisions you're locking in". Moot since P7's removal (ADR-0102) | S2.7 |
 | Q11 | Two pieces of punctuation are written by code, not by `site.yml`: the `", "` between role and org (`src/lib/page/meta.ts`) and the ellipsis on shortened titles (`src/lib/page/title.ts`). G-COPY scans words, so it doesn't require moving them (E9). | **Closed** (owner, 2026-12-14, ADR-0104): they stay in code; G-COPY is dropped | none |
 | Q12 | G-A11Y dominates the rehearsal and grows with the site: about 0.4 s per page, so about 6 to 7 minutes at 200 posts, past the 5-minute budget (E5). Not needed at launch. | **Open.** Options: (a) in the `publish` profile, run G-A11Y on the changed pages plus every listing page, home and 404, since engineering CI already covers the templates; (b) keep every page and raise the budget. Decided in S5.4's PR | S5.4 |
@@ -534,10 +553,10 @@ document stays in whitepaper §2.3, without a gate.
   `G-CHAIN--re-mined-header.patch`.
 - **Exit criteria:** G-CHAIN green on `master` and red on both patches.
 
-### S4.3b G-VIS mask, G-HEADERS, G-MOCK, G-REPRO (`gate-change`)
+### S4.3b G-HEADERS, G-MOCK, G-REPRO (`gate-change`)
 
-- **R-IDs:** R-NFR-06, R-NFR-08, R-CNT-10. **Gates:** G-VIS, G-HEADERS, G-MOCK, G-REPRO, G-SELF.
-- **Adds:** G-VIS masks `/chain*` (ADR-0083); G-HEADERS checks both Worker configurations; G-MOCK
+- **R-IDs:** R-NFR-06, R-NFR-08, R-CNT-10. **Gates:** G-HEADERS, G-MOCK, G-REPRO, G-SELF.
+- **Adds:** G-HEADERS checks both Worker configurations; G-MOCK
   fails a production build that carries the TEST key; G-REPRO builds once without network on Linux,
   and stops pnpm relinking `node_modules/.bin` in its copies. A patch for each change.
 - **Exit criteria:** each red on its patch. Lands before S4.5.
@@ -550,27 +569,27 @@ document stays in whitepaper §2.3, without a gate.
 
 ### S4.5 `/chain/`, its records and `/key/`
 
-- **R-IDs:** R-CRY-03, R-CRY-04, R-CRY-10, R-CNT-02. **Gates:** G-BDD, G-LH, G-A11Y, G-VIS.
+- **R-IDs:** R-CRY-03, R-CRY-04, R-CRY-10, R-CNT-02. **Gates:** G-BDD, G-LH, G-A11Y.
 - **Adds:** `/chain/` newest first (fingerprint, hash, time, code), genesis as identity with its
   message, the TEST-chain label; `/chain.json` and `/chain/<h>.json`; `/key/`.
 - **Feature:** `features/verification/chain.feature` (§7 seed "Block fingerprint": each header
-  hash starts with `0000`, and its fingerprint's first row is empty).
+  hash starts with `0000`, and its fingerprint's first row is empty). Its scenarios also check that
+  the TEST-chain label is visible: it is a trust signal (whitepaper §6.1).
 
-### S4.6 Post verification section (`snapshot-update`)
+### S4.6 Post verification section
 
-- **R-IDs:** R-CNT-03, R-CRY-11 (scenarios in S4.7). **Gates:** G-VIS, G-UNIT.
+- **R-IDs:** R-CNT-03, R-CRY-11 (scenarios in S4.7, same PR). **Gates:** G-BDD, G-UNIT.
 - **Adds:** the section (§3.1): content hash, document link, root and proof in a closed
   `<details>`, "block h" linking to `/chain/#h`, the command labelled from `site.yml`. Red commit:
   unit tests.
-- **Changes:** every post page's baselines, each with a one-line reason.
+- **One PR with S4.7.** They were split only because changed screenshots couldn't share a PR with
+  feature files (ADR-0129).
 
 ### S4.7 Verification-section scenarios
 
 - **R-IDs:** R-CNT-03, R-CRY-09, R-CRY-11, R-CRY-02. **Gates:** G-BDD.
 - **Feature:** `features/verification/post-section.feature`: the section's parts; the downloaded
   document hashes to the shown hash; its proof rebuilds the shown root.
-- **Exit criteria:** a mock post added on a throwaway branch changes no baseline outside
-  `/chain*`, except as Q9 allows; the run is in the PR.
 
 ### S4.8 OG images
 
@@ -798,7 +817,7 @@ document stays in whitepaper §2.3, without a gate.
 | G-KAT and G-CHAIN running the reference verifier | S5.12c |
 | G-MOCK, G-REDACT, G-FIT on the single root | S2.8 |
 | G-CHAIN and its patches | S4.3a |
-| G-VIS mask, G-HEADERS both configurations, G-MOCK TEST key, G-REPRO without network | S4.3b |
+| G-HEADERS both configurations, G-MOCK TEST key, G-REPRO without network | S4.3b |
 | G-GOLD, G-REPRO: `Math.random()` in fingerprint rendering (§6.4) | S4.4 |
 | The `publish` profile | S5.4 |
 | `signer/` and `ops/ledger-repo/` in G-UNIT, G-COV, G-MUT | S5.9 |
@@ -825,13 +844,10 @@ S4.5), and a post shows its hash and proof in its verification section (S4.6, S4
 
 ## Spec conflicts
 
-One open; resolved entries follow it.
+None open; resolved entries follow.
 
-- **M4's G-VIS criterion and Q9** (open, found 2026-12-20). §8 (M4) says adding a mock post
-  changes no G-VIS baseline outside `/chain*`, with no exception. Q9 (owner, 2026-12-08) also lets
-  `/` and `/posts/` change where the new post's entry appears, and that rule is stated only in
-  this plan. The plan grants no exception (§0.8): until a `spec-change` restates §8 to match Q9,
-  §8's wording governs S4.7 and M4's close.
+- **M4's baseline criterion and Q9** (resolved by whitepaper 0.21.0, ADR-0129). §8 (M4) and Q9
+  disagreed about which screenshots a new mock post may change. The criterion is gone with G-VIS.
 - **Test first without a tier** in `CLAUDE.md` and `.claude/rules/testing.md` (resolved by S2.0b,
   ADR-0101).
 
@@ -909,19 +925,19 @@ At M1's close the owner appends `"M1"` to `trace.enforcedMilestones` (Owner acti
 
 1. **M0's rules still hold:** slices only add to owner-controlled files, one manifest per gate,
    gate logic in `gates/`, a self-test patch for every new gate, no owner words.
-2. **Changed baselines and feature files never share a PR.** §6.3 limits a `snapshot-update` PR
+2. *(No longer applies: G-VIS is removed, ADR-0129.)* **Changed baselines and feature files never share a PR.** §6.3 limits a `snapshot-update` PR
    to code, snapshots and baselines, with no owner-controlled file, and `features/` is
    owner-controlled. So a slice that changes how an existing page looks ships its code and
    baselines first (`snapshot-update`), and its scenarios in the next slice. Its failing-first test is a
    unit test. New pages add baselines, which needs no label (ADR-0007), so they ship with their
    scenarios as usual. See "Open questions for the owner", Q1.
-3. **Batch look changes.** Each existing page's look changes in as few slices as possible. That
+3. *(No longer applies, ADR-0129.)* **Batch look changes.** Each existing page's look changes in as few slices as possible. That
    is why the design system (S1.2a) lands before any new page, and why the navigation, which
    appears on every page, lands with the home page in one `snapshot-update` slice (S1.3d).
 4. **Mock content is the test bed.** Every layout case the verifier tries (§6.6 step 2: a
    one-character post, a 10,000-word post, NFD and RTL titles, CJK, emoji, a long unbroken word,
    tags differing only in case, math, code) exists as a mock item under `src/content/_mock/`,
-   marked `mock: true`, so G-VIS, G-A11Y and G-BDD see it on every PR.
+   marked `mock: true`, so G-A11Y, G-FIT and G-BDD see it on every PR.
 5. **Build-level scenarios use a sample content root.** Scenarios that need content the repo
    must not have (a schema violation, real but empty collections, a production build) build a
    copy of a sample site under `tests/fixtures/` into a temporary folder. The content root is
@@ -1480,7 +1496,7 @@ Decisions and work deferred by the owner. Each names what reopens it.
 | Item | Context | Revisit when |
 |---|---|---|
 | Tidy up after going public | OD-7. The repository is public (checked 2026-12-05); branch protection moved to Owner actions (OD-11). Listed before going public and not confirmed since: check the tracked file under `.human/`; reword CLAUDE.md's "The owner does not read code" for job-market readers (unchanged on `master`); a README explaining the method (`README.md` exists; whether it explains the method is the owner's call). | The owner decides, at the latest before launch (M7) |
-| A lasting footer tagline ("Verifiable by design.") | `footer.mockMarker` shows only while a build uses mock content, so it disappears at launch (S7.3, `SITE_ENV=production`). The owner keeps it as the marker's wording until then (decided 2026-12-03). A tagline on every page after launch needs its own string in `site.yml`, written by the owner, and a slice that adds it to the page shell. That changes the look of every page, so it ships as a `snapshot-update` slice, like S1.3d. | The owner decides, at the latest before launch (S7.3) |
+| A lasting footer tagline ("Verifiable by design.") | `footer.mockMarker` shows only while a build uses mock content, so it disappears at launch (S7.3, `SITE_ENV=production`). The owner keeps it as the marker's wording until then (decided 2026-12-03). A tagline on every page after launch needs its own string in `site.yml`, written by the owner, and a slice that adds it to the page shell. That changes the look of every page, so the owner reviews it on the preview, on every kind of page. | The owner decides, at the latest before launch (S7.3) |
 
 ## Design rules for M0
 
@@ -2335,8 +2351,8 @@ Each assumption has its ADR, or the slice where its ADR will be written.
   It is fixed in S0.3a, because excludes may never widen later.
 - **Mutation score outside the five areas.** Code under `src/lib/` outside `crypto`, `chain`,
   `ec`, `ascii` and `bloom` uses the lower §6.1 score, 80 (ADR-0007).
-- **The snapshot rule covers changes, not additions.** Changing or deleting a snapshot or
-  baseline needs the `snapshot-update` label; adding one doesn't. Otherwise a PR that adds a page
+- **The snapshot rule covers changes, not additions.** Changing or deleting a golden snapshot
+  needs the `snapshot-update` label; adding one doesn't. Otherwise a PR that adds a page
   with its feature file would need the label, and §6.3 bars owner-controlled files, feature
   files included, from `snapshot-update` PRs (ADR-0007).
 - **G-RATCHET enforces the §6.3 label scopes** (ADR in S0.6a). §6.1 names no gate for them, and
@@ -2345,8 +2361,6 @@ Each assumption has its ADR, or the slice where its ADR will be written.
   change `gates/`, and locally only when the owner asks (`pnpm gauntlet:selftest`).
 - **G-LH and G-JS measure the routes that exist in `dist/`.** Their reports list the routes they
   skipped, so missing routes are visible (S0.5a).
-- **Visual baselines are generated in CI's Linux container**, not on a developer's machine
-  (S0.4b).
 - **Acceptance tests serve `dist/` the way Cloudflare does.** From S0.4a, a static server with a
   404 page (ADR-0008); from S0.9a, `wrangler dev` with the deploy config (ADR in S0.9a).
 - **The ratchet's measured baselines come from `master`'s CI artifacts** (ADR in S0.6a).
