@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.21.0 |
+| Version | 0.21.1 |
 | Date | 2026-12-25 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.21.1: G-LH also measures `/about/`, with the settings and limits it already has (§6.1, ADR-0131). R-ASC-04 and §4.5 describe how the three scenes load as ADR-0127 decided: plain script files loaded with the page, whose motion waits until the drawing is on screen. They no longer name an Astro directive that G-DEPS rejects. The scenes' required behavior and every limit are unchanged.
 - 0.21.0: The owner's decision of 2026-12-25 (ADR-0129). G-VIS, the pixel comparison of every page with a stored screenshot, is removed: visual changes are judged on the preview, and behavior by tests. Trust signals (verification states, warnings, draft markers) need an explicit behavior test, never only a look at the preview. The cosmetic shortcut that relied on G-VIS is removed too, so every pull request runs every gate of the PR set; only G-SELF still waits for its label or the nightly run. `visual.pixelDiff` stays in `gates/thresholds.json`, marked as no longer measured. §2.1 (P3, P5), §2.3, §2.4, §6.1 to §6.3, §6.5, §6.7, §8 (M3, M4, M6), §10 and Appendices B and C follow. M4's criterion about baselines goes with them. Every other gate, every other limit, the `snapshot-update` label for golden snapshots and the requirements in §3 are unchanged.
 - 0.20.0: The owner's decision of 2026-12-23 (ADR-0126). Mutation testing covers only what can't be fixed after publication: `src/lib/crypto/`, `src/lib/snapshot/`, `src/lib/chain/` and `src/lib/ec/` at 90, and `src/lib/content/redaction.ts` and `src/lib/content/prepare.ts` at 80. `ascii`, `bloom` and the rest of `src/lib/` are no longer mutated. G-MUT runs nightly only, never on a PR, a push or the daily run; `--only G-MUT` still runs it locally. A green nightly run is required before the first real publication (§6.1, §8 M7). P4, P5, §6.1, §6.2, §6.5 to §6.7, §8 and §10 follow. Every other gate, every limit and the requirements in §3 are unchanged.
 - 0.19.1: G-MUT's floor applies to each file as well as each area (§6.1, ADR-0119), so a well-tested area can't hide a weakly tested file. The limits, the ratchet and the requirements in §3 are unchanged.
@@ -408,7 +409,7 @@ The k indices come from double hashing (Kirsch–Mitzenmacher) over the SHA-256 
 
 **R-ASC-03 Server-rendered first frame.** The first frame is rendered at build time into a `<pre>`. The container's height is reserved with CSS `aspect-ratio`, so hydration causes no layout shift. The scene works, as a still frame, with JS off.
 
-**R-ASC-04 Island behavior.** The island loads with `client:visible` and animates via `requestAnimationFrame` at 20 fps or less. It pauses when off screen (IntersectionObserver) or when the tab is hidden. Under `prefers-reduced-motion: reduce`, it shows a still frame and never starts an animation loop.
+**R-ASC-04 Island behavior.** The island is a plain script file, loaded with the page (ADR-0127). Its motion starts only once some of the drawing is on screen, and it animates via `requestAnimationFrame` at 20 fps or less. It pauses when off screen (IntersectionObserver) or when the tab is hidden. Under `prefers-reduced-motion: reduce`, it shows a still frame and never starts an animation loop.
 
 **R-ASC-05 Responsive grid.** The grid adapts to the container width. Monospace character width and height are measured at runtime, falling back to a 0.6 width-to-height ratio. Circles MUST look circular, which is checked by an aspect test.
 
@@ -1067,7 +1068,7 @@ Hashes are shortened here; the real manifest holds them in full.
 
 ### 4.5 Client JS policy
 
-Islands exist only where R-CNT-02 lists them. Hero, globe and 404 load with `client:visible`. Verify and search load with `client:load`. Everything else is static HTML and CSS.
+Islands exist only where R-CNT-02 lists them. Hero, globe and 404 are plain script files loaded with the page, and their motion waits until some of the drawing is on screen (R-ASC-04, ADR-0127). Verify and search load with `client:load`. Everything else is static HTML and CSS.
 
 "Client JS" and "script" in requirements and scenarios mean script a browser runs: classic or module scripts, inline or loaded. A JSON-LD data block, `<script type="application/ld+json">`, is structured data, not client JS. Browsers never run it and the CSP doesn't apply to it. It is allowed on any page, G-JS doesn't count it, and it MUST NOT contain a `<` that could close the element (ADR-0064).
 
@@ -1235,7 +1236,7 @@ All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate
 | G-TRACE | Traceability | script | Every R-ID whose milestone is in `trace.enforcedMilestones` has at least one scenario tag. No `@R-*` tag outside `requirements.yml`. Other tags, such as `@harness`, are allowed. | PR |
 | G-A11Y | Accessibility | `@axe-core/playwright` | 0 violations on every route, in light and dark, at 375 and 1280 px | PR |
 | G-FIT | Content fits its layout | Playwright | On every route of `dist/`, at 375 and 1280 px, in Chromium, WebKit and Firefox: the page never scrolls sideways, and no text spills out of its box, except inside a box that scrolls sideways on purpose (ADR-0066). | PR |
-| G-LH | Lighthouse | `@lhci/cli` | R-NFR-01 on `/`, one post, `/work/`, `/chain/` and 404 | PR |
+| G-LH | Lighthouse | `@lhci/cli` | R-NFR-01 on `/`, one post, `/work/`, `/about/`, `/chain/` and 404 | PR |
 | G-JS | JS budgets | `size-limit` | R-NFR-02 | PR |
 | G-HTML | HTML validity | `html-validate` | 0 errors in `dist/**/*.html` | PR |
 | G-LINK | Links | `linkinator` | 0 broken internal links. External links are checked weekly, as a non-blocking report. | PR |
