@@ -11,7 +11,7 @@ export const FRAME_MS = 50;
 /** The most a single frame turns for, so a stalled page doesn't jump when it goes on. */
 const LONGEST_MS = 100;
 /** Radians a second: one full turn in about 25 seconds. */
-const SPEED = 0.25;
+export const SPEED = 0.25;
 const KEY_STEP = 0.1;
 
 /** The time a frame due now turns for, or undefined when it is too soon for another. */
