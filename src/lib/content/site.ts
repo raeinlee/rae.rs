@@ -15,6 +15,12 @@ import type { LogKind } from './log.ts';
 
 export const SITE_FILE = 'site.yml';
 
+/** A drawing's visible caption, and its description for readers who can't see it (ADR-0123). */
+interface SceneCopy {
+  caption: string;
+  description: string;
+}
+
 export interface Copy {
   lang: string;
   /** The site's summary for search engines, on every page that sets none of its own (R-CNT-05). */
@@ -25,9 +31,9 @@ export interface Copy {
     title: string;
     heading: string;
     intro: string;
-    torus?: { caption: string; description: string };
+    torus?: SceneCopy;
   };
-  notFound: { title: string; heading: string; body: string };
+  notFound: { title: string; heading: string; body: string; field?: SceneCopy };
   footer: { mockMarker: string };
   /** The about page: its title and heading, the bio, the log's heading, and each log kind's word. */
   about: {
@@ -36,6 +42,7 @@ export interface Copy {
     bio: string;
     logHeading: string;
     kinds: Record<LogKind, string>;
+    globe?: SceneCopy;
   };
   /** The posts list and each post page (R-CNT-02). */
   posts: {
@@ -141,6 +148,9 @@ export const REQUIRED = [
 /** The paths in REQUIRED that hold a list of links, each with a label and an address. */
 export const LINK_LISTS = ['homeSections.contactLinks'];
 
+/** The scenes a site may leave out. One it shows needs both its strings (ADR-0123). */
+const SCENES = ['home.torus', 'about.globe', 'notFound.field'];
+
 /** The groups of strings, by the first part of their path. */
 export const GROUPS = [...new Set(REQUIRED.map((path) => path.split('.')[0] as string))];
 
@@ -207,9 +217,11 @@ export const missingSite = (name: string) =>
 export function chooseCopy(file: SiteFile, production: boolean): Copy {
   if (file.data === undefined) throw missingSite(file.name);
   requireStrings(file, REQUIRED);
-  if (valueAt(file.data, 'home.torus') !== undefined) {
-    requireStrings(file, ['home.torus.caption', 'home.torus.description']);
-  }
+  const shown = SCENES.filter((scene) => valueAt(file.data, scene) !== undefined);
+  requireStrings(
+    file,
+    shown.flatMap((scene) => [`${scene}.caption`, `${scene}.description`]),
+  );
   if (mockFlag(file) && production) {
     throw new Error(
       `${file.name} is marked "mock: true", and ${PRODUCTION} must not contain mock content`,

@@ -276,15 +276,19 @@ describe('loadSite', () => {
   });
 });
 
-describe('optional home torus', () => {
-  const read = (torus: unknown) =>
-    chooseCopy(
-      { name: SITE_FILE, data: { ...copy('sample'), home: { ...copy('sample').home, torus } } },
-      true,
-    );
+describe.each([
+  ['home', 'torus'],
+  ['about', 'globe'],
+  ['notFound', 'field'],
+] as const)('optional scene copy: %s.%s', (group, scene) => {
+  const read = (value: unknown) => {
+    const site = copy('sample');
+    const data = { ...site, [group]: { ...site[group], [scene]: value } };
+    return chooseCopy({ name: SITE_FILE, data }, true)[group];
+  };
   it('preserves the caption and description as written', () => {
-    const torus = { caption: ' x ', description: ' y ' };
-    expect(read(torus).home.torus).toEqual(torus);
+    const words = { caption: ' x ', description: ' y ' };
+    expect(read(words)).toHaveProperty(scene, words);
   });
   it.each([
     null,
@@ -293,7 +297,7 @@ describe('optional home torus', () => {
     { description: 'y' },
     { caption: ' ', description: 'y' },
     { caption: 'x', description: 1 },
-  ])('rejects incomplete scene copy %j', (torus) => {
-    expect(() => read(torus)).toThrow(/home\.torus/);
+  ])('rejects incomplete scene copy %j', (value) => {
+    expect(() => read(value)).toThrow(new RegExp(`${group}\\.${scene}`));
   });
 });
