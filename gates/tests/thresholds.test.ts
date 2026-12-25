@@ -217,7 +217,7 @@ const SPEC: Record<string, SpecLimit> = {
   'mutation.ascii': { value: 80, direction: 'min' },
   'mutation.bloom': { value: 80, direction: 'min' },
   'mutation.other': { value: 80, direction: 'min' },
-  // §6.1 G-VIS
+  // G-VIS, removed: no longer measured, kept because G-RATCHET rejects a removed limit (ADR-0129)
   'visual.pixelDiff': { value: 0.1, direction: 'max' },
   // R-NFR-01, R-NFR-05 (G-LH)
   'lighthouse.performance': { value: 95, direction: 'min' },

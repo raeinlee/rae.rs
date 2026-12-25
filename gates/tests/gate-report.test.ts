@@ -68,7 +68,7 @@ describe('renderReport', () => {
       reason: 'step "vitest" exited with 1',
     });
     const report = renderReport(input({ head: failing }));
-    expect(report).toContain('## Gauntlet: FAIL (22/24 passed, 1 skipped)');
+    expect(report).toContain('## Gauntlet: FAIL (21/23 passed, 1 skipped)');
     expect(report).toContain('**Failed:** G-UNIT Unit and property tests');
     expect(report).toMatch(/\| G-UNIT Unit and property tests \| \*\*FAIL\*\* \|/);
     expect(report).toContain(`Run: ${RUN_URL}`);
@@ -79,23 +79,6 @@ describe('renderReport', () => {
     const report = renderReport(input({ head: run }));
     expect(report).toContain('## Gauntlet: PASS');
     expect(report).toContain('| G-LINK Links | fail (non-blocking) |');
-  });
-
-  it("names the change's impact and what ran narrower, beside the deferred gates (ADR-0116)", () => {
-    const run = head();
-    const summary = run.summary && {
-      ...run.summary,
-      impact: {
-        class: 'cosmetic',
-        reasons: ['src/styles/posts.css: spacing only'],
-        notes: ['G-BDD runs in chromium; firefox and webkit run on the push to master'],
-      },
-    };
-    const report = renderReport(input({ head: { ...run, summary } }));
-    expect(report).toContain(
-      '**Impact:** cosmetic (src/styles/posts.css: spacing only). G-BDD runs in chromium; firefox and webkit run on the push to master.',
-    );
-    expect(renderReport(input())).not.toContain('**Impact:**');
   });
 
   it('lists a skipped gate with its reason', () => {
@@ -142,32 +125,6 @@ describe('renderReport', () => {
     const report = renderReport(input({ head: run }));
     expect(report).toContain('**Surviving mutants (top 10):** not measured');
     expect(report).toContain('**Traceability:** not measured');
-  });
-
-  it('reports visual diffs: not checked when G-VIS was skipped', () => {
-    const run = withGate(head(), 'G-VIS', {
-      status: 'skip',
-      reason: 'runs on linux only; this is darwin.',
-    });
-    expect(renderReport(input({ head: run }))).toContain(
-      '**Visual diffs:** not checked (runs on linux only; this is darwin.)',
-    );
-  });
-
-  it('reports visual diffs: each mismatch and changed baseline', () => {
-    const result: GateResult = {
-      value: 'v',
-      metrics: {},
-      problems: ['home light 375 px in webkit: 1.3% of pixels differ'],
-      snapshots: { changed: ['tests/e2e/visual.spec.ts-snapshots/home-light-375.png'] },
-    };
-    const run = withGate(head(), 'G-VIS', { status: 'fail' }, result);
-    const report = renderReport(input({ head: run }));
-    expect(report).toContain('- home light 375 px in webkit: 1.3% of pixels differ');
-    expect(report).toContain(
-      '- baseline changed: `tests/e2e/visual.spec.ts-snapshots/home-light-375.png`',
-    );
-    expect(report).toContain("The diff images are in the run's `gauntlet-reports` artifact.");
   });
 
   it.each<[Preview, string]>([
@@ -266,7 +223,7 @@ describe('the scripts, run directly', () => {
       { encoding: 'utf8' },
     );
     expect(out.status).toBe(0);
-    expect(out.stdout).toContain('## Gauntlet: PASS (23/24 passed, 1 skipped)');
+    expect(out.stdout).toContain('## Gauntlet: PASS (22/23 passed, 1 skipped)');
     expect(out.stdout).toContain('| mutation.crypto +1.29 |');
   });
 
@@ -318,25 +275,13 @@ describe('the scripts, run directly', () => {
 describe('renderReport, edge cases', () => {
   it('leaves out the skipped count when nothing was skipped', () => {
     const run = withGate(head(), 'G-SELF', { status: 'pass', reason: null });
-    expect(renderReport(input({ head: run }))).toContain('## Gauntlet: PASS (24/24 passed)\n');
+    expect(renderReport(input({ head: run }))).toContain('## Gauntlet: PASS (23/23 passed)\n');
   });
 
   it('shows a drop against master with a minus sign', () => {
     const h = withGate(head(), 'G-HTML', {}, { value: 'v', metrics: { pages: 1 } });
     const b = withGate(base(), 'G-HTML', {}, { value: 'v', metrics: { pages: 3 } });
     expect(renderReport(input({ head: h, base: b }))).toContain('| v | pages -2 |');
-  });
-
-  it('says visual diffs were not checked when G-VIS wrote no result or gave no reason', () => {
-    const noResult = withGate(head(), 'G-VIS', {}, null);
-    expect(renderReport(input({ head: noResult }))).toContain('**Visual diffs:** not checked\n');
-    const noReason = withGate(head(), 'G-VIS', { status: 'skip', reason: null });
-    expect(renderReport(input({ head: noReason }))).toContain('**Visual diffs:** not checked ()');
-  });
-
-  it('says none when G-VIS lists neither problems nor changed baselines', () => {
-    const run = withGate(head(), 'G-VIS', {}, { value: 'v' });
-    expect(renderReport(input({ head: run }))).toContain('**Visual diffs:** none');
   });
 
   it('says the run is unknown when there is no link to it', () => {

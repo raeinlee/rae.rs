@@ -147,6 +147,11 @@ describe('parseLicensePolicy', () => {
     expect(() => parseLicensePolicy('{"shipped":[],"fonts":{},"data":{}}')).toThrow(
       /"shipped" must be a non-empty list/,
     );
+    const group = { licenses: ['MIT'], packages: ['a'] };
+    const extra = { shipped: ['MIT'], fonts: { ...group, more: 1 }, data: group };
+    expect(() => parseLicensePolicy(JSON.stringify(extra))).toThrow(
+      /"fonts" has an unknown key "more"/,
+    );
   });
 });
 

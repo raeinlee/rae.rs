@@ -100,8 +100,8 @@ describe('readSelection', () => {
   });
 
   it('reads the gates whose patches to run, or not to run, like --only and --except', () => {
-    expect(readSelection({ SELFTEST_ONLY: 'G-VIS, G-NOJS' }).selection).toEqual({
-      only: ['G-VIS', 'G-NOJS'],
+    expect(readSelection({ SELFTEST_ONLY: 'G-FIT, G-NOJS' }).selection).toEqual({
+      only: ['G-FIT', 'G-NOJS'],
     });
     expect(readSelection({ SELFTEST_EXCEPT: 'G-BDD,G-LH' }).selection).toEqual({
       except: ['G-BDD', 'G-LH'],

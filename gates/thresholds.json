@@ -106,8 +106,8 @@
     "visual.pixelDiff": {
       "value": 0.1,
       "direction": "max",
-      "unit": "% of pixels that differ from the baseline",
-      "source": "§6.1 G-VIS"
+      "unit": "% of pixels that differ from the baseline; no longer measured (ADR-0129)",
+      "source": "G-VIS, removed (ADR-0129)"
     },
     "lighthouse.performance": {
       "value": 95,

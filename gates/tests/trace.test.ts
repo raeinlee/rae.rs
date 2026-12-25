@@ -199,6 +199,11 @@ describe('checkTrace tags (Gherkin rules)', () => {
     ]);
   });
 
+  it('counts nothing in a feature file that holds only a comment', () => {
+    const root = project({ features: { 'empty.feature': '# nothing yet\n' } });
+    expect(checkTrace(root).problems).toEqual([]);
+  });
+
   it('fails on a feature file that does not parse, naming the file', () => {
     const root = project({ features: { 'broken.feature': 'Scenario: no feature line\n' } });
     expect(checkTrace(root).problems).toEqual([expect.stringContaining('features/broken.feature')]);
@@ -227,6 +232,13 @@ describe('checkTrace requirements.yml', () => {
     expect(problems).toEqual([
       expect.stringContaining('title'),
       expect.stringContaining('summary'),
+    ]);
+  });
+
+  it('fails on an entry that is not a mapping, naming its place in the list', () => {
+    const text = requirementsYml([req('R-CNT-01', 'M1'), 'R-CNT-02' as unknown as Requirement]);
+    expect(problemsFor(text)).toEqual([
+      expect.stringMatching(/requirement 2 must be a mapping with id, /),
     ]);
   });
 

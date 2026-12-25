@@ -20,21 +20,25 @@
 // In a run of the runner (ADR-0116), only gate reports this run wrote count ($GAUNTLET_RUN), and
 // a score master has fails when the gate that measures it ran in this run and reported none:
 // missing data is never an omission. A score whose gate this run left out ($GAUNTLET_GATES) is
-// listed as not measured. A proven cosmetic change (impact.ts) holds its scores to the floors in
-// master's thresholds instead of master's scores; master's push compares with master again.
+// listed as not measured.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { decide } from './impact.ts';
 import { addToResult, baseCommit, type GateIo, git } from './labels.ts';
 import { readPullRequest } from './snapshots.ts';
 import { parseThresholds, readThresholds, THRESHOLDS_FILE, type Thresholds } from './thresholds.ts';
 
 /** Gates whose `result.metrics` hold the measured scores, and the score names they own. */
 const SCORED = { 'G-COV': 'coverage.', 'G-MUT': 'mutation.' };
+
+/**
+ * What scores are held to, recorded with the comparison: merge-reports.ts fails a run whose report
+ * lacks it, so a scores step that never ran can't pass (ADR-0129).
+ */
+const BASIS = 'master';
 
 export interface Baseline {
   /** Which master run the scores come from, for the report. */
@@ -201,8 +205,6 @@ export function fetchMasterBaseline(root: string, gh: Gh = realGh(root)): Baseli
 
 export interface RatchetIo extends GateIo {
   fetchBaseline: () => Baseline | null;
-  /** What measured scores are held to: the impact decision's (impact.ts); master by default. */
-  scoresBasis?: () => 'floors' | 'master';
 }
 
 /**
@@ -287,28 +289,15 @@ function compareFloors(io: RatchetIo, head: Record<string, number>): PartResult 
     skipped: floors.skipped,
     baseline: null,
     fallback: 'thresholds',
-    basis: 'master',
+    basis: BASIS,
     metrics: head,
   };
   return { problems: floors.problems, value, skipped: floors.skipped, extra };
 }
 
-/** Scores of a proven cosmetic change, held to the floors in master's thresholds (ADR-0116). */
-function cosmeticFloors(io: RatchetIo, head: Record<string, number>): PartResult {
-  const floors = floorsOf(io, head);
-  const left = Object.keys(SCORED)
-    .filter((g) => !(io.env.GAUNTLET_GATES ?? g).split(',').includes(g))
-    .map((g) => `${SCORED[g as keyof typeof SCORED]}*: ${g} is not part of this run.`);
-  const skipped = [...floors.skipped, ...left];
-  const value = `${Object.keys(head).length} scores against the ${THRESHOLDS_FILE} floors on master (a proven cosmetic change)`;
-  const extra = { skipped, baseline: null, fallback: null, basis: 'floors', metrics: head };
-  return { problems: floors.problems, value, skipped, extra };
-}
-
 /** Compares this run's scores with master's latest successful gauntlet run. */
 function compareScores(io: RatchetIo): PartResult {
   const head = metricsFromReports(join(io.root, 'reports'), io.env.GAUNTLET_RUN);
-  if ((io.scoresBasis?.() ?? 'master') === 'floors') return cosmeticFloors(io, head);
   const baseline = fetchSafely(io);
   if (baseline === null) return compareFloors(io, head);
   const from = typeof baseline === 'string' ? null : baseline.run;
@@ -318,7 +307,7 @@ function compareScores(io: RatchetIo): PartResult {
       problems: [baseline],
       value,
       skipped: [],
-      extra: { skipped: [], baseline: from, fallback: null, basis: 'master', metrics: head },
+      extra: { skipped: [], baseline: from, fallback: null, basis: BASIS, metrics: head },
     };
   }
   const scores = scoreComparison(baseline.metrics, head, omittedFrom(io.env.GAUNTLET_GATES));
@@ -326,7 +315,7 @@ function compareScores(io: RatchetIo): PartResult {
     skipped: scores.skipped,
     baseline: from,
     fallback: null,
-    basis: 'master',
+    basis: BASIS,
     metrics: head,
   };
   return { problems: scores.problems, value, skipped: scores.skipped, extra };
@@ -378,7 +367,6 @@ if (entry && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url)
         resultFile: process.env.GATE_RESULT,
         write: (text) => process.stdout.write(text),
         fetchBaseline: () => fetchMasterBaseline(root),
-        scoresBasis: () => decide(root, process.env).scores,
       },
       part,
     );

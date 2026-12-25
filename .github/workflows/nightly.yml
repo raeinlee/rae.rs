@@ -41,7 +41,7 @@ jobs:
     uses: ./.github/workflows/ci-image-pin.yml
 
   # The nightly profile in jobs side by side, split the way the gauntlet splits G-SELF (ADR-0088,
-  # ADR-0091): the patches for G-BDD in one job per engine, G-LH's and G-A11Y's each alone, G-VIS's,
+  # ADR-0091): the patches for G-BDD in one job per engine, G-LH's and G-A11Y's each alone,
   # G-NOJS's and G-FIT's together, all in the CI image; every other patch, so a new patch lands there, and the full G-MUT
   # run in `rest`, on the bare runner, where G-REPRO's network-free build has always run.
   gates:
@@ -60,7 +60,7 @@ jobs:
         include:
           - group: rest
             select: --profile nightly
-            selftest_except: G-BDD,G-LH,G-A11Y,G-VIS,G-NOJS,G-FIT
+            selftest_except: G-BDD,G-LH,G-A11Y,G-NOJS,G-FIT
           - group: selftest-bdd-chromium
             in_image: true
             select: --profile nightly --only G-SELF
@@ -87,7 +87,7 @@ jobs:
           - group: selftest-pages
             in_image: true
             select: --profile nightly --only G-SELF
-            selftest_only: G-VIS,G-NOJS,G-FIT
+            selftest_only: G-NOJS,G-FIT
     env:
       ASTRO_TELEMETRY_DISABLED: '1'
     steps:

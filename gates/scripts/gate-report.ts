@@ -5,7 +5,7 @@
 // Renders a gauntlet run's reports (reports/gauntlet.json and reports/gates/<id>.json) as the
 // one Markdown comment the owner reads instead of code: the overall result and gate count; each
 // gate's value and how its measurements changed against master's latest successful run; skipped
-// gates with the reason; the surviving mutants; traceability; visual diffs; the preview link.
+// gates with the reason; the surviving mutants; traceability; the preview link.
 // gates/scripts/gate-comment.ts posts it on the PR. The reports come from the PR's run, so every
 // string in them is shown as text, never as Markdown or HTML structure.
 
@@ -32,8 +32,6 @@ export interface GateSummary {
 
 export interface RunSummary {
   gates: GateSummary[];
-  /** The impact decision the merge held the run to (impact.ts, ADR-0116); absent before it. */
-  impact?: { class: string; reasons: string[]; notes: string[] };
 }
 
 interface Survivor {
@@ -50,7 +48,6 @@ export interface GateResult {
   metrics?: Record<string, unknown>;
   problems?: string[];
   survivors?: Survivor[];
-  snapshots?: { changed?: string[] };
 }
 
 /** One gauntlet run's reports. A run that wrote no reports/gauntlet.json has a null summary. */
@@ -126,14 +123,6 @@ function verdict(g: GateSummary): string {
   if (g.status === 'skip') return 'skipped';
   if (g.status === 'pass') return 'pass';
   return g.blocking ? '**FAIL**' : 'fail (non-blocking)';
-}
-
-/** The change's class and what ran narrower than usual; deferred gates are listed as skipped. */
-function impactLine(run: RunSummary): string[] {
-  const impact = run.impact;
-  if (!impact) return [];
-  const notes = impact.notes.map((n) => ` ${n}.`).join('');
-  return [`**Impact:** ${text(`${impact.class} (${impact.reasons.join('; ')}).${notes}`)}`];
 }
 
 /** The failed and skipped gates, each with its reason, above the table. */
@@ -223,24 +212,6 @@ function traceability(results: RunReports['results']): string {
   return `**Traceability:** ${covered}/${total} requirements covered`;
 }
 
-function visualDiffs(run: RunSummary, results: RunReports['results']): string[] {
-  const gate = run.gates.find((g) => g.id === 'G-VIS');
-  const result = results['G-VIS'];
-  if (gate?.status === 'skip')
-    return [`**Visual diffs:** not checked (${text(gate.reason ?? '')})`];
-  if (!gate || !result) return ['**Visual diffs:** not checked'];
-  const lines = [
-    ...(result.problems ?? []).map((p) => `- ${text(p)}`),
-    ...(result.snapshots?.changed ?? []).map((f) => `- baseline changed: ${code(f)}`),
-  ];
-  if (lines.length === 0) return ['**Visual diffs:** none'];
-  return [
-    '**Visual diffs:**',
-    ...lines,
-    "The diff images are in the run's `gauntlet-reports` artifact.",
-  ];
-}
-
 function previewLine(preview: Preview): string {
   switch (preview.kind) {
     case 'url':
@@ -275,13 +246,11 @@ export function renderReport(input: RenderInput): string {
     input.base === null ? ['vs master: no successful gauntlet run on master to compare with.'] : [];
   const sections = [
     [MARKER, header(run)].join('\n'),
-    ...impactLine(run),
     ...callouts(run),
     table(input, run).join('\n'),
     ...compare,
     mutants(input.head.results).join('\n'),
     traceability(input.head.results),
-    visualDiffs(run, input.head.results).join('\n'),
     previewLine(input.preview),
     runLine(input.runUrl),
   ];

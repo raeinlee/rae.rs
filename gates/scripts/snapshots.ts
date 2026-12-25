@@ -1,35 +1,32 @@
-// The snapshot rule, run by G-GOLD and G-VIS. Owner-controlled (whitepaper §2.4, §6.3; ADR-0007).
+// The snapshot rule, run by G-GOLD. Owner-controlled (whitepaper §2.4, §6.3; ADR-0007).
 //
-//   node gates/scripts/snapshots.ts <golden|visual>   run from the repo root; adds to $GATE_RESULT
+//   node gates/scripts/snapshots.ts golden   run from the repo root; adds to $GATE_RESULT
 //
-// Changing or deleting an existing golden snapshot or visual baseline needs the snapshot-update
-// label on the PR and a one-line reason per file in its description (§2.4). Adding one doesn't
-// (docs/plan.md, Assumptions). The PR's labels, description and base commit come from the event
-// file GitHub provides. Outside a PR, the gate compares with master and finds no label, so a
-// changed snapshot fails locally too.
+// Changing or deleting an existing golden snapshot needs the snapshot-update label on the PR and a
+// one-line reason per file in its description (§2.4). Adding one doesn't (docs/plan.md,
+// Assumptions). The PR's labels, description and base commit come from the event file GitHub
+// provides. Outside a PR, the gate compares with master and finds no label, so a changed snapshot
+// fails locally too.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { refreshAllowed } from './baseline-refresh.ts';
 
 export const LABEL = 'snapshot-update';
-export type Kind = 'golden' | 'visual';
+export type Kind = 'golden';
 
-/** Where each kind lives (ADR-0002 §6): Vitest file snapshots and Playwright's baseline folders. */
+/** Where each kind lives (ADR-0002 §6): Vitest file snapshots. */
 const GUARDED: Record<Kind, RegExp> = {
   golden: /^tests\/golden\/(?:.+\/)?__snapshots__\//,
-  visual: /^tests\/e2e\/(?:.+\/)?[^/]+-snapshots\//,
 };
 
 const NOUNS: Record<Kind, [string, string]> = {
   golden: ['golden snapshot', 'golden snapshots'],
-  visual: ['visual baseline', 'visual baselines'],
 };
 
 const count = (kind: Kind, n: number) => `${n} ${NOUNS[kind][n === 1 ? 0 : 1]}`;
 
-/** Whether a repo-relative path is a snapshot or baseline of this kind. */
+/** Whether a repo-relative path is a snapshot of this kind. */
 export function isGuarded(kind: Kind, path: string): boolean {
   return GUARDED[kind].test(path);
 }
@@ -158,12 +155,6 @@ function gateValue(kind: Kind, changed: string[], problems: string[], labelled: 
   return labelled ? `${n} changed, not each with a reason` : `${n} changed without the label`;
 }
 
-/** The value of a run that uses the one-time refresh (ADR-0066); null for any other run. */
-function refreshValue(kind: Kind, refresh: boolean, changed: string[]): string | null {
-  if (!refresh || changed.length === 0) return null;
-  return `${count(kind, changed.length)} replaced in the one-time refresh (ADR-0066)`;
-}
-
 /** Adds this step's findings to the gate's result file, after any earlier step's. */
 function addToResult(file: string, value: string, problems: string[], snapshots: object): void {
   const earlier = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
@@ -180,27 +171,24 @@ function addToResult(file: string, value: string, problems: string[], snapshots:
 function review(kind: Kind, root: string, pr: PullRequest) {
   const base = pr.baseSha ?? mergeBase(root);
   const found = changedSince(kind, root, base);
-  // The one-time refresh of G-VIS's baselines needs neither the label nor reasons (ADR-0066).
-  const refresh = kind === 'visual' && refreshAllowed(root, base);
   const changed = found ?? [];
   const problems =
     found === null
       ? ['no base to compare with: neither the PR event nor a master branch gives one.']
-      : snapshotProblems(kind, refresh ? [] : changed, pr.labels, pr.body);
-  return { changed, problems, refresh };
+      : snapshotProblems(kind, changed, pr.labels, pr.body);
+  return { changed, problems };
 }
 
 /** Checks the changed snapshots of one kind. Returns the exit code: 0 pass, 1 fail, 2 usage. */
 export function snapshotGate(kind: string | undefined, io: SnapshotIo): number {
-  if (kind !== 'golden' && kind !== 'visual') {
-    io.write('usage: node gates/scripts/snapshots.ts <golden|visual>\n');
+  if (kind !== 'golden') {
+    io.write('usage: node gates/scripts/snapshots.ts golden\n');
     return 2;
   }
   const pr = readPullRequest(io.env.GITHUB_EVENT_PATH) ?? { labels: [], body: '', baseSha: null };
-  const { changed, problems, refresh } = review(kind, io.root, pr);
+  const { changed, problems } = review(kind, io.root, pr);
   const labelled = pr.labels.includes(LABEL);
-  const value =
-    refreshValue(kind, refresh, changed) ?? gateValue(kind, changed, problems, labelled);
+  const value = gateValue(kind, changed, problems, labelled);
   const lines = [`\nsnapshots (${kind}): ${problems.length === 0 ? 'PASS' : 'FAIL'}. ${value}.`];
   io.write(`${[...lines, ...problems.map((p) => `  - ${p}`)].join('\n')}\n`);
   if (io.resultFile) addToResult(io.resultFile, value, problems, { changed, labelled });

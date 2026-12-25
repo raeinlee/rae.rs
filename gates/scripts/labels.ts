@@ -11,7 +11,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { BASELINES, refreshAllowed } from './baseline-refresh.ts';
 import { parseNameStatus, readPullRequest } from './snapshots.ts';
 
 /** Owner-controlled paths (CLAUDE.md, whitepaper §6.3). A trailing "/" means everything under it. */
@@ -78,7 +77,7 @@ const matches = (patterns: string[], path: string) =>
 const RULES: Record<string, { allows: (path: string) => boolean; scope: string }> = {
   'snapshot-update': {
     allows: (path) => !matches(OWNER_CONTROLLED, path),
-    scope: 'snapshots, baselines and the code that causes them, but no owner-controlled file',
+    scope: 'snapshots and the code that causes them, but no owner-controlled file',
   },
   'spec-change': { allows: (path) => matches(SPEC_CHANGE, path), scope: SPEC_CHANGE.join(', ') },
   'gate-change': { allows: (path) => matches(GATE_CHANGE, path), scope: GATE_CHANGE.join(', ') },
@@ -152,21 +151,11 @@ export function addToResult(
 }
 
 /** Changed paths outside the scope of the PR's label. */
-function scopeProblems(
-  root: string,
-  labels: string[],
-  base: string | null,
-  paths: string[] | null,
-): string[] {
+function scopeProblems(labels: string[], paths: string[] | null): string[] {
   if (paths === null) {
     return ['no base to compare with: neither the PR event nor a master branch gives one.'];
   }
-  // The one-time refresh of G-VIS's baselines (ADR-0066) is outside every label's scope.
-  const refresh = refreshAllowed(root, base);
-  return labelProblems(
-    labels,
-    paths.filter((p) => !(refresh && p.startsWith(BASELINES))),
-  );
+  return labelProblems(labels, paths);
 }
 
 /** Checks the PR's labels against its changes. Returns the exit code: 0 pass, 1 fail. */
@@ -177,7 +166,7 @@ export function labelGate(io: GateIo): number {
   const base = baseCommit(io.root, pr?.baseSha ?? null);
   const paths = base === null ? null : changedPaths(io.root, base);
   const problems = [
-    ...(labelled.length > 0 ? scopeProblems(io.root, labels, base, paths) : []),
+    ...(labelled.length > 0 ? scopeProblems(labels, paths) : []),
     // Every PR, labelled or not: the pin never changes once it is on master.
     ...(base !== null && paths !== null ? pinProblems(io.root, base, paths) : []),
   ];

@@ -271,6 +271,19 @@ describe('parseBudgetConfig', () => {
     );
   });
 
+  it('rejects a file, page types or an alsoCount of the wrong shape, naming each', () => {
+    expect(() => parseBudgetConfig('[]', THRESHOLDS)).toThrow(/must hold a JSON object/);
+    const otherPages = { limits: ['js.static'] };
+    const parse = (pages: unknown) => () =>
+      parseBudgetConfig(JSON.stringify({ pages, otherPages }), THRESHOLDS);
+    expect(parse('all')).toThrow(/"pages" must be a list of page types/);
+    for (const entry of ['home', {}, { type: '' }])
+      expect(parse([entry])).toThrow(/every page type needs an object with a "type" name/);
+    expect(
+      parse([{ type: 'a', routes: ['/a/'], limits: ['js.static'], alsoCount: 'x.js' }]),
+    ).toThrow(/page type "a": "alsoCount" must be a list of text/);
+  });
+
   it('rejects a file that is not JSON, or has no otherPages', () => {
     expect(() => parseBudgetConfig('{', THRESHOLDS)).toThrow(/is not valid JSON/);
     expect(() => parseBudgetConfig('{"pages":[]}', THRESHOLDS)).toThrow(

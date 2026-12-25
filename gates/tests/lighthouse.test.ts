@@ -176,6 +176,19 @@ describe('judgeLighthouse', () => {
     ]);
   });
 
+  it('fails runs without an address, settings or scores: none of them is a measurement', () => {
+    const bare = { lighthouseVersion: '13.6.0' } as Lhr;
+    expect(judgeLighthouse([bare], [HOME], THRESHOLDS).problems).toEqual([
+      `home (/): Lighthouse ran 0 time(s), expected ${RUNS}.`,
+      'Lighthouse measured (no address), which G-LH did not ask for.',
+    ]);
+    const at = { ...bare, requestedUrl: 'http://localhost:4123/' };
+    const { problems } = judgeLighthouse([at, at, at], [HOME], THRESHOLDS);
+    expect(problems).toContain('home (/): a run was not on the mobile profile.');
+    expect(problems).toContain('home (/): performance could not be measured.');
+    expect(problems).toContain('home (/): SEO could not be measured.');
+  });
+
   it('fails results for a page it did not ask for', () => {
     const result = judgeLighthouse([...three('/'), lhr('/other/')], [HOME], THRESHOLDS);
     expect(result.problems).toEqual(['Lighthouse measured /other/, which G-LH did not ask for.']);

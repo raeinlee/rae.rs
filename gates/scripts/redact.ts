@@ -7,7 +7,7 @@
 // (tests/fixtures/sample-site/), their drafts/ included, whose orgVisibility is "redacted" or
 // missing (D-10's default): the repository holds no other content (G-BOUNDARY). It then checks
 // every build the gauntlet makes (ADR-0110): the repository's dist/, a preview build of the mock
-// tree, which G-VIS, G-FIT and G-REPRO rebuild alike, and a production build of the sample site,
+// tree, which G-REPRO rebuilds alike, and a production build of the sample site,
 // which it makes itself in a clean copy, as G-MOCK does. It searches every file of each for the
 // names: HTML, JSON, XML, source maps, Cloudflare's settings files
 // and anything else, with the text of PNG metadata chunks too (OG images, S2.10). Before

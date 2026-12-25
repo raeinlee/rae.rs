@@ -3,18 +3,16 @@
 # gates/gauntlet/, and install their own tools from their gate commands, so this file never
 # needs to change for them.
 #
-# A plan job decides from the PR's whole diff which jobs to start (gates/scripts/impact.ts,
-# ADR-0116): a proven cosmetic change defers G-REPRO to the push to master and the daily scheduled
-# run, runs G-BDD in Chromium and G-VIS on the views it styles; anything else starts
-# every job. Pushes to master and the daily schedule start every job but G-SELF's.
+# A plan job lists the jobs to start (gates/scripts/impact.ts, ADR-0116, ADR-0129): every job, on
+# every PR, push to master and daily run, but G-SELF's, which start only on gate-change PRs.
 #
 # The gates run in jobs side by side (ADR-0059, ADR-0060, ADR-0061, ADR-0089, ADR-0090, ADR-0091): G-LH alone,
 # because it measures time; G-BDD in three jobs, one per engine (BDD_ENGINES); G-A11Y alone, and
-# G-VIS, G-NOJS and G-FIT together, since gates that share Playwright's port take turns within one
-# runner and G-A11Y takes about as long as the other three; every other
+# G-NOJS and G-FIT together, since gates that share Playwright's port take turns within one
+# runner; every other
 # gate of the pr profile, so a new gate lands there; and G-SELF in seven jobs, which share its
 # patches: those for G-BDD in one job per engine (SELFTEST_ENGINES), those for G-LH and G-A11Y each
-# alone, G-VIS's, G-NOJS's and G-FIT's together, and every other patch in selftest-rest, so a new
+# alone, G-NOJS's and G-FIT's together, and every other patch in selftest-rest, so a new
 # patch lands there. G-SELF's jobs start only on gate-change PRs; elsewhere the merge
 # reports G-SELF deferred to the nightly run. The jobs whose gates open a browser run in the CI image, pinned by
 # digest in ci-image-pin.yml (ADR-0086, ADR-0087, ADR-0088): its system libraries and fonts are
@@ -34,8 +32,8 @@ on:
     types: [opened, synchronize, reopened, labeled, unlabeled, edited]
   push:
     branches: [master]
-  # Every gate on master daily, G-SELF excepted (nightly.yml runs it): what a cosmetic PR deferred,
-  # and whatever drifted. Its result shows on master's newest commit.
+  # Every gate on master daily, G-SELF excepted (nightly.yml runs it), to catch whatever drifted.
+  # Its result shows on master's newest commit.
   schedule:
     - cron: '23 2 * * *'
 
@@ -57,9 +55,9 @@ jobs:
     name: CI image
     uses: ./.github/workflows/ci-image-pin.yml
 
-  # The impact decision (ADR-0116): from the trusted base-to-merge diff of a pull request, which
-  # jobs to start and what to defer. Pushes and scheduled runs start every job but G-SELF's.
-  # Uses only Node's built-in modules, so nothing is installed.
+  # The plan (ADR-0116, ADR-0129): the jobs to start, which is every job, and G-SELF's only on a
+  # gate-change PR. It reads the event's label, never the diff. Uses only Node's built-in modules,
+  # so nothing is installed.
   plan:
     name: plan
     runs-on: ubuntu-26.04
@@ -68,10 +66,9 @@ jobs:
       decision: ${{ steps.plan.outputs.decision }}
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      - name: Check out, with full history
+      - name: Check out the gate scripts
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up Node (version from "devEngines.runtime" in package.json)
@@ -79,7 +76,7 @@ jobs:
         with:
           node-version-file: package.json
 
-      - name: Decide which gates this change needs
+      - name: List the jobs to start
         id: plan
         run: node gates/scripts/impact.ts plan
 
@@ -96,7 +93,7 @@ jobs:
       # Every job finishes, so the report shows every gate even when one job fails.
       fail-fast: false
       # The jobs the plan starts, from impact.ts's JOBS: G-LH alone; G-BDD one job per engine
-      # (BDD_ENGINES); G-A11Y alone; G-VIS, G-NOJS and G-FIT together; every other gate in rest;
+      # (BDD_ENGINES); G-A11Y alone; G-NOJS and G-FIT together; every other gate in rest;
       # and, on gate-change PRs, G-SELF's patches in seven jobs (SELFTEST_ONLY, SELFTEST_EXCEPT,
       # SELFTEST_ENGINES).
       matrix:
