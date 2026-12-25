@@ -10,12 +10,8 @@ import {
   type CaseResult,
   caseResults,
   maxDiffRatio,
-  NEW_BASELINES_DIR,
   NOT_FOUND_ADDRESS,
-  newBaselines,
   screenshotName,
-  VISUAL_SPEC,
-  VISUAL_VIEWS,
 } from '../scripts/browser-gate.ts';
 import {
   BROWSERS_DIR,
@@ -71,27 +67,6 @@ describe('browserCases', () => {
   });
 });
 
-describe('browserCases with views (ADR-0116)', () => {
-  const site = {
-    ...DIST,
-    'dist/posts/index.html': '<html></html>',
-    'dist/posts/a-post/index.html': '<html></html>',
-    'dist/about/index.html': '<html></html>',
-  };
-  const urls = (views: string | null) => [
-    ...new Set(browserCases(join(gitRepo(site), 'dist'), views).map((c) => c.title.split(' ')[0])),
-  ];
-
-  it('keeps only the views a pattern names, by their baseline names, in every theme and width', () => {
-    expect(urls('^(?:index|posts|posts-.+)$')).toEqual(['/', '/posts/', '/posts/a-post/']);
-    expect(browserCases(join(gitRepo(site), 'dist'), '^about$')).toHaveLength(4);
-  });
-
-  it('keeps every view with no pattern', () => {
-    expect(urls(null)).toEqual(['/', '/404.html', '/about/', '/posts/', '/posts/a-post/']);
-  });
-});
-
 describe('screenshotName', () => {
   it.each([
     ['/', 'index-dark-375.png'],
@@ -120,6 +95,12 @@ describe('caseResults', () => {
     expect(caseResults(report([['t', 'e2e-webkit', 'expected', [axe()]]]))).toEqual([
       { title: 't', project: 'e2e-webkit', status: 'expected', attachments: [axe()] },
     ]);
+  });
+
+  it('finds the tests of nested suites, and none in a report without suites', () => {
+    const nested = { suites: [{ suites: report([['t', 'p', 'expected', []]]).suites }] };
+    expect(caseResults(nested as PlaywrightReport)).toMatchObject([{ title: 't', project: 'p' }]);
+    expect(caseResults({} as PlaywrightReport)).toEqual([]);
   });
 
   it('reads a test with no results as having no attachments', () => {
@@ -175,6 +156,13 @@ describe('axeProblems', () => {
     expect(axeProblems([result([axe([], { rules: { region: { enabled: true } } })])])).toEqual([]);
   });
 
+  it('fails axe results attached without a body', () => {
+    const problems = axeProblems([
+      result([{ name: 'axe-results' } as CaseResult['attachments'][0]]),
+    ]);
+    expect(problems).toHaveLength(1);
+  });
+
   it('fails axe results that are not readable JSON', () => {
     const bad = {
       name: 'axe-results',
@@ -183,25 +171,6 @@ describe('axeProblems', () => {
     };
     expect(axeProblems([result([bad])])).toEqual([
       'e2e-firefox: "/ dark 375px": the axe results are not JSON.',
-    ]);
-  });
-});
-
-describe('newBaselines', () => {
-  it('lists baseline images in the mock build that the repository does not commit', () => {
-    const root = gitRepo(
-      { 'tests/e2e/visual.spec.ts-snapshots/old.png': 'x' },
-      { 'tests/e2e/visual.spec.ts-snapshots/untracked.png': 'x' },
-    );
-    const copy = gitRepo({
-      'tests/e2e/visual.spec.ts-snapshots/old.png': 'x',
-      'tests/e2e/visual.spec.ts-snapshots/untracked.png': 'x',
-      'tests/e2e/visual.spec.ts-snapshots/new.png': 'x',
-      'tests/e2e/other.txt': 'x',
-    });
-    expect(newBaselines(root, copy)).toEqual([
-      'tests/e2e/visual.spec.ts-snapshots/new.png',
-      'tests/e2e/visual.spec.ts-snapshots/untracked.png',
     ]);
   });
 });
@@ -224,31 +193,19 @@ describe('browserGate, in process', () => {
     options: {
       rows?: (root: string) => [string, string, string?, object[]?][];
       status?: number;
-      writes?: Files;
     } = {},
   ) {
     const root = gitRepo({ 'gates/thresholds.json': THRESHOLDS, ...files });
-    // The mock-only build: one page more than dist/, so the gate must read its routes from it.
-    const mock = gitRepo({ ...files, 'dist/mock/index.html': '<html></html>' });
     const calls: Call[] = [];
     let output = '';
     const io: BrowserIo = {
       root,
-      env: {},
       resultFile: join(root, 'result.json') as string | undefined,
       write: (text: string) => {
         output += text;
       },
-      mockBuild: (from: string) => {
-        expect(from).toBe(root);
-        return mock;
-      },
       run: (cwd: string, script: string, args: string[], env: NodeJS.ProcessEnv) => {
         calls.push({ cwd, script, args, env });
-        for (const [path, content] of Object.entries(options.writes ?? {})) {
-          mkdirSync(dirname(join(cwd, path)), { recursive: true });
-          writeFileSync(join(cwd, path), content);
-        }
         const json = env.PLAYWRIGHT_JSON_OUTPUT_FILE;
         if (json && options.rows) {
           mkdirSync(dirname(json), { recursive: true });
@@ -258,13 +215,14 @@ describe('browserGate, in process', () => {
       },
     };
     const result = () => JSON.parse(readFileSync(join(root, 'result.json'), 'utf8'));
-    return { root, mock, io, calls, output: () => output, result };
+    return { root, io, calls, output: () => output, result };
   }
 
   it('exits 2 and prints the usage for an unknown command', () => {
     const s = setup({});
     expect(browserGate('bdd', s.io)).toBe(2);
-    expect(s.output()).toContain('usage: node gates/scripts/browser-gate.ts <a11y|visual>');
+    expect(browserGate('visual', s.io)).toBe(2);
+    expect(s.output()).toContain('usage: node gates/scripts/browser-gate.ts a11y');
   });
 
   it('G-A11Y: runs the axe spec in the three e2e projects and passes with no violations', () => {
@@ -286,8 +244,6 @@ describe('browserGate, in process', () => {
         env: {
           PLAYWRIGHT_BROWSERS_PATH: join(s.root, BROWSERS_DIR),
           PLAYWRIGHT_JSON_OUTPUT_FILE: join(s.root, 'reports', 'playwright', 'a11y.json'),
-          // G-A11Y checks every view, whatever G-VIS selects (ADR-0116).
-          [VISUAL_VIEWS]: '',
         },
       },
     ]);
@@ -314,119 +270,12 @@ describe('browserGate, in process', () => {
     expect(s.result().value).toMatch(/^23 axe violations on 2 page\(s\)/);
   });
 
-  it('G-VIS: compares screenshots on Linux, writing only missing baselines', () => {
-    const s = setup(DIST, { rows: () => everywhere(s.mock, []) });
-    expect(browserGate('visual', s.io)).toBe(0);
-    expect(s.calls[0]?.cwd).toBe(s.mock);
-    expect(existsSync(s.mock)).toBe(false);
-    expect(s.calls[0]?.env.PLAYWRIGHT_JSON_OUTPUT_FILE).toBe(
-      join(s.root, 'reports', 'playwright', 'visual.json'),
-    );
-    expect(s.calls[0]?.args).toEqual([
-      'test',
-      VISUAL_SPEC,
-      '--project=e2e-chromium',
-      '--project=e2e-firefox',
-      '--project=e2e-webkit',
-      '--update-snapshots=missing',
-      ...parallelArgs(),
-      '--reporter=list,json',
-    ]);
-    expect(s.result()).toEqual({
-      value:
-        '3 page(s) of the mock-only build, light and dark, 375 and 1280 px, in chromium, firefox, webkit match their baselines',
-      metrics: { pages: 3, screenshots: 36, newBaselines: 0 },
-      problems: [],
-    });
-  });
-
-  it('G-VIS: compares only the views the decision names, gives the spec the same views, and records them', () => {
-    const site = { ...DIST, 'dist/posts/index.html': '<html></html>' };
-    const views = '^(?:index|posts|posts-.+)$';
-    const s = setup(site, {
-      rows: () =>
-        ENGINES.flatMap((engine) =>
-          browserCases(join(s.mock, 'dist'), views).map((c): [string, string] => [
-            c.title,
-            `e2e-${engine}`,
-          ]),
-        ),
-    });
-    s.io.visualViews = () => views;
-    expect(browserGate('visual', s.io)).toBe(0);
-    expect(s.calls[0]?.env[VISUAL_VIEWS]).toBe(views);
-    expect(s.result()).toMatchObject({
-      metrics: { pages: 2, screenshots: 24 },
-      selection: { views },
-      problems: [],
-    });
-    expect(s.result().value).toContain('2 of 4 page(s)');
-  });
-
-  it('G-VIS: fails when the spec runs other views than the decision names, or none match', () => {
-    const site = { ...DIST, 'dist/posts/index.html': '<html></html>' };
-    const s = setup(site, { rows: () => everywhere(s.mock, []) });
-    s.io.visualViews = () => '^(?:index|posts|posts-.+)$';
-    expect(browserGate('visual', s.io)).toBe(1);
-    expect(s.result().problems.join(' ')).toContain('expected');
-    const none = setup(site, { rows: () => [] });
-    none.io.visualViews = () => '^nothing$';
-    expect(browserGate('visual', none.io)).toBe(1);
-    expect(none.result().problems.join(' ')).toContain('select no page');
-  });
-
-  it('G-VIS: fails on missing baselines, counts them, and copies them into reports/ for committing', () => {
-    const dir = 'tests/e2e/visual.spec.ts-snapshots';
-    const pngs = [
-      `${dir}/index-light-375-e2e-chromium-linux.png`,
-      `${dir}/index-dark-375-e2e-webkit-linux.png`,
-    ];
-    const s = setup(DIST, {
-      rows: () => everywhere(s.mock, []),
-      writes: { [pngs[0] ?? '']: 'one', [pngs[1] ?? '']: 'two' },
-    });
-    expect(browserGate('visual', s.io)).toBe(1);
-    const listed = [...pngs].sort().join(', ');
-    expect(s.result().problems).toEqual([
-      `2 baseline(s) didn't exist. Playwright wrote them; download ${NEW_BASELINES_DIR}/ from this run's report and commit them: ${listed}`,
-    ]);
-    expect(s.result().metrics.newBaselines).toBe(2);
-    expect(s.result().value).toMatch(/2 baseline\(s\) missing$/);
-    expect(readFileSync(join(s.root, NEW_BASELINES_DIR, pngs[1] ?? ''), 'utf8')).toBe('two');
-    expect(readFileSync(join(s.root, pngs[0] ?? ''), 'utf8')).toBe('one');
-  });
-
-  it('G-VIS: says when screenshots do not match', () => {
-    const s = setup(DIST, {
-      rows: () =>
-        everywhere(s.mock, []).map(([t, p], i): [string, string, string, object[]] => [
-          t,
-          p,
-          i === 0 ? 'unexpected' : 'expected',
-          [],
-        ]),
-      status: 1,
-    });
-    expect(browserGate('visual', s.io)).toBe(1);
-    expect(s.result().value).toMatch(/don't all match their baselines$/);
-    expect(s.result().problems).toEqual(['e2e-chromium: "/ light 375px" failed.']);
-  });
-
   it('fails, with the reason, when dist/ is missing, and writes no result when asked for none', () => {
     const s = setup({});
     s.io.resultFile = undefined;
     expect(browserGate('a11y', s.io)).toBe(1);
     expect(s.output()).toMatch(/a11y: FAIL\. could not run\.\n {2}- dist\/ is missing/);
     expect(existsSync(join(s.root, 'result.json'))).toBe(false);
-  });
-
-  it('G-VIS: fails, with the reason, when the mock-only build fails', () => {
-    const s = setup(DIST);
-    s.io.mockBuild = () => {
-      throw new Error('The mock-only build failed (exit code 1)');
-    };
-    expect(browserGate('visual', s.io)).toBe(1);
-    expect(s.result().problems).toEqual(['The mock-only build failed (exit code 1)']);
   });
 
   it('fails when Playwright writes no report', () => {

@@ -1,5 +1,5 @@
 <!-- gauntlet-gate-report -->
-## Gauntlet: PASS (23/24 passed, 1 skipped)
+## Gauntlet: PASS (22/23 passed, 1 skipped)
 
 **Skipped:** G-SELF Gate self-test: G-SELF runs nightly and on PRs labelled gate-change (OD-8); run it now with `pnpm gauntlet:selftest`.
 
@@ -17,7 +17,6 @@
 | G-BDD Acceptance | pass | 3 scenario(s) in chromium, firefox, webkit | ±0 |
 | G-TRACE Traceability | pass | 4/51 | covered +1 |
 | G-A11Y Accessibility | pass | 0 axe violations on 2 page(s), light and dark, 375 and 1280 px, in chromium, firefox, webkit | ±0 |
-| G-VIS Visual regression | pass | 2 page(s), light and dark, 375 and 1280 px, in chromium, firefox, webkit match their baselines | ±0 |
 | G-LH Lighthouse | pass | home: performance 100, LCP 602 ms, TBT 0 ms, CLS 0, SEO 100; 404: performance 100, LCP 602 ms, TBT 0 ms, CLS 0, SEO 100; skipped: post, work, chain | ±0 |
 | G-JS JS budgets | pass | / 0.41 kB, /404.html 0.00 kB; skipped: posts, work, about, chain, verify, key, search | largestBytes +410 |
 | G-HTML HTML validity | pass | 2 page(s), 0 problems | ±0 |
@@ -35,8 +34,6 @@
 - `src/lib/crypto/pow.ts:19` BlockStatement: `{}` (NoCoverage)
 
 **Traceability:** 4/51 requirements covered
-
-**Visual diffs:** none
 
 **Preview:** not configured
 

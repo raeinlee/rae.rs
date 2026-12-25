@@ -91,6 +91,18 @@ describe('checkTypeScript', () => {
     const root = project({ extends: './missing.json', include: ['**/*'] });
     expect(checkTypeScript(root).join('\n')).toContain('tsconfig.json');
   });
+
+  it('reports a missing tsconfig.json', () => {
+    const root = repo({ 'gates/tsconfig.strict.json': pinned, 'src/lib/a.ts': '' });
+    expect(checkTypeScript(root)).toEqual([expect.stringMatching(/^tsconfig\.json: /)]);
+  });
+
+  it('refuses a pinned configuration that holds no compiler options', () => {
+    const root = project(extending, { 'gates/tsconfig.strict.json': '{}' });
+    expect(() => checkTypeScript(root)).toThrow(
+      'gates/tsconfig.strict.json must hold a compilerOptions object',
+    );
+  });
 });
 
 describe('checkBiome', () => {

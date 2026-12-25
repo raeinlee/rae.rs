@@ -18,8 +18,6 @@ describe('isGuarded', () => {
   it.each([
     ['golden', 'tests/golden/__snapshots__/bits/abc.txt'],
     ['golden', 'tests/golden/fingerprint/__snapshots__/svg.test.ts.snap'],
-    ['visual', 'tests/e2e/visual.spec.ts-snapshots/home-chromium-linux.png'],
-    ['visual', 'tests/e2e/pages/visual.spec.ts-snapshots/404-webkit-linux.png'],
   ] as const)('guards a %s file: %s', (kind, path) => {
     expect(isGuarded(kind, path)).toBe(true);
   });
@@ -28,9 +26,6 @@ describe('isGuarded', () => {
     ['golden', 'tests/golden/bits.golden.test.ts'],
     ['golden', 'tests/unit/__snapshots__/a.txt'],
     ['golden', 'tests/e2e/visual.spec.ts-snapshots/home.png'],
-    ['visual', 'tests/golden/__snapshots__/a.txt'],
-    ['visual', 'tests/e2e/visual.spec.ts'],
-    ['visual', 'tests/unit/a-snapshots/x.png'],
   ] as const)('leaves a %s check alone for %s', (kind, path) => {
     expect(isGuarded(kind, path)).toBe(false);
   });
@@ -151,14 +146,14 @@ describe('snapshotProblems', () => {
   });
 
   it('passes with the label and a reason for every file', () => {
-    expect(snapshotProblems('visual', [a, b], ['other', LABEL], `${a}: one\n${b}: two`)).toEqual(
+    expect(snapshotProblems('golden', [a, b], ['other', LABEL], `${a}: one\n${b}: two`)).toEqual(
       [],
     );
   });
 
-  it('names the kind in the message', () => {
-    expect(snapshotProblems('visual', [a, b], [], `${a}: x\n${b}: y`)[0]).toMatch(
-      /^2 visual baselines changed or deleted/,
+  it('counts more than one in the message', () => {
+    expect(snapshotProblems('golden', [a, b], [], `${a}: x\n${b}: y`)[0]).toMatch(
+      /^2 golden snapshots changed or deleted/,
     );
   });
 });
@@ -328,7 +323,7 @@ describe('snapshotGate', () => {
 });
 
 describe('snapshotGate arguments', () => {
-  it('exits 2 and prints the usage unless the kind is golden or visual', () => {
+  it('exits 2 and prints the usage unless the kind is golden', () => {
     let output = '';
     const io = {
       root: '/nowhere',
@@ -340,6 +335,7 @@ describe('snapshotGate arguments', () => {
     };
     expect(snapshotGate(undefined, io)).toBe(2);
     expect(snapshotGate('gold', io)).toBe(2);
-    expect(output).toContain('usage: node gates/scripts/snapshots.ts <golden|visual>');
+    expect(snapshotGate('visual', io)).toBe(2);
+    expect(output).toContain('usage: node gates/scripts/snapshots.ts golden');
   });
 });

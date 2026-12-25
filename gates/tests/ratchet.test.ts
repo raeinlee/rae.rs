@@ -272,7 +272,7 @@ describe('ratchetGate', () => {
     const { code, result } = runGate(THRESHOLDS, null, { 'coverage.lib.lines': 97 });
     expect(code).toBe(1);
     expect(result.problems[0]).toContain('coverage.lib.lines');
-    expect(result).toMatchObject({ baseline: null, fallback: 'thresholds' });
+    expect(result).toMatchObject({ basis: 'master', baseline: null, fallback: 'thresholds' });
   });
 
   it("checks the floors in master's thresholds, visibly, when master has no successful run", () => {
@@ -287,7 +287,12 @@ describe('ratchetGate', () => {
       'no baseline: master has no successful gauntlet run; checked 2 scores against the gates/thresholds.json floors on master',
     );
     expect(out).toContain('skipped: coverage.repo.lines');
-    expect(result).toMatchObject({ baseline: null, fallback: 'thresholds', problems: [] });
+    expect(result).toMatchObject({
+      basis: 'master',
+      baseline: null,
+      fallback: 'thresholds',
+      problems: [],
+    });
     expect(result.skipped[0]).toContain('coverage.repo.lines');
   });
 
@@ -299,7 +304,7 @@ describe('ratchetGate', () => {
 
   it('records no fallback when master has a baseline', () => {
     const { result } = runGate(THRESHOLDS, BASELINE, { 'coverage.lib.lines': 99 }, 'scores');
-    expect(result).toMatchObject({ baseline: 'run 1', fallback: null });
+    expect(result).toMatchObject({ basis: 'master', baseline: 'run 1', fallback: null });
   });
 
   it('fails when the thresholds file does not parse', () => {
@@ -482,7 +487,7 @@ describe('scores in a run of the runner (ADR-0116)', () => {
   function scores(
     reports: Record<string, { run: string; metrics: object }>,
     env: Record<string, string>,
-    basis: 'floors' | 'master' = 'master',
+    baseline: Baseline | null = MASTER,
   ) {
     const { root, event } = repoWithThresholds(THRESHOLDS);
     writeRunReports(join(root, 'reports'), reports);
@@ -497,9 +502,8 @@ describe('scores in a run of the runner (ADR-0116)', () => {
         write: (t) => out.push(t),
         fetchBaseline: () => {
           fetched += 1;
-          return MASTER;
+          return baseline;
         },
-        scoresBasis: () => basis,
       },
       'scores',
     );
@@ -541,50 +545,17 @@ describe('scores in a run of the runner (ADR-0116)', () => {
     expect(r.result.problems.join(' ')).toContain('mutation.chain');
   });
 
-  it("holds a proven cosmetic change to the floors, without master's best, and says so", () => {
-    const r = scores({ 'G-COV': cov(98.5) }, { GAUNTLET_GATES: 'G-COV,G-RATCHET' }, 'floors');
-    expect(r.code).toBe(0);
-    expect(r.result.basis).toBe('floors');
-    expect(r.fetched).toBe(0);
-    expect(r.out).toContain('G-MUT is not part of this run');
-  });
-
-  it('names every scored gate left out of a cosmetic run, and none without a list of its gates', () => {
-    const listed = scores({ 'G-COV': cov(99) }, { GAUNTLET_GATES: 'G-COV' }, 'floors');
-    expect(listed.result.skipped).toContain('mutation.*: G-MUT is not part of this run.');
-    const unlisted = scores({ 'G-COV': cov(99) }, {}, 'floors');
-    expect(unlisted.result.skipped.join(' ')).not.toContain('not part of this run');
+  it('knows which gate owns a score, and omits none without a list of its gates', () => {
+    expect(omittedFrom('G-COV')('mutation.chain')).toBe('G-MUT is not part of this run');
     expect(omittedFrom('G-COV')('lighthouse.performance')).toBeNull();
     expect(omittedFrom(undefined)('mutation.chain')).toBeNull();
   });
 
-  it("fails a cosmetic run when master's thresholds can't be read", () => {
-    const root = gitRepo({ 'a.txt': 'a' });
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'b'], {
-      cwd: root,
-    });
-    const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
-    const event = join(root, '.event.json');
-    writeFileSync(event, JSON.stringify({ pull_request: { base: { sha } } }));
-    const code = ratchetGate(
-      {
-        root,
-        env: { GITHUB_EVENT_PATH: event },
-        resultFile: undefined,
-        write: () => {},
-        fetchBaseline: () => MASTER,
-        scoresBasis: () => 'floors',
-      },
-      'scores',
-    );
-    expect(code).toBe(1);
-  });
-
-  it('fails a cosmetic run whose G-COV ran but measured none, only some or only stale scores of its floors', () => {
+  it('with no baseline, fails a run whose G-COV measured none, only some or only stale scores of its floors', () => {
     const gates = { GAUNTLET_GATES: 'G-COV,G-RATCHET' };
     const partial = { run: 'r1', metrics: { 'coverage.repo.lines': 99 } };
     for (const reports of [{}, { 'G-COV': partial }, { 'G-COV': cov(99, 'r0') }]) {
-      const r = scores(reports, gates, 'floors');
+      const r = scores(reports, gates, null);
       expect(r.code, JSON.stringify(reports)).toBe(1);
       expect(r.result.problems).toContain(
         'coverage.lib.lines: G-COV is part of this run, but it measured no score for this floor.',
@@ -601,23 +572,17 @@ describe('scores in a run of the runner (ADR-0116)', () => {
   });
 
   it('keeps a legitimate omission: no coverage floor is required when G-COV is not part of the run', () => {
-    const r = scores({}, { GAUNTLET_GATES: 'G-RATCHET' }, 'floors');
+    const r = scores({}, { GAUNTLET_GATES: 'G-RATCHET' }, null);
     expect(r.code).toBe(0);
-    expect(r.result.skipped).toContain('coverage.*: G-COV is not part of this run.');
+    expect(r.result.problems).toEqual([]);
   });
 
-  it('still fails a cosmetic change below a floor', () => {
-    const r = scores({ 'G-COV': cov(97.9) }, { GAUNTLET_GATES: 'G-COV,G-RATCHET' }, 'floors');
-    expect(r.code).toBe(1);
-  });
-
-  it('fails the same drop on any other change: protected scores never fall below master', () => {
+  it('fails a drop above the floor on every change: no score falls below master', () => {
     const r = scores(
       { 'G-COV': cov(98.5), 'G-MUT': mut(93) },
       { GAUNTLET_GATES: 'G-COV,G-MUT,G-RATCHET' },
     );
     expect(r.code).toBe(1);
-    expect(r.result.basis).toBe('master');
     expect(r.result.problems[0]).toContain("98.5 is below master's 99");
   });
 });

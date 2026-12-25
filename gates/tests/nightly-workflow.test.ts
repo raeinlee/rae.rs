@@ -70,13 +70,13 @@ describe('the nightly workflow', () => {
 
   it("splits G-SELF's patches as the gauntlet does, with the browser gates' patches in the image", () => {
     expect(Object.fromEntries(groups.map((g) => [g.group, selectionOf(g)]))).toEqual({
-      rest: { except: ['G-BDD', 'G-LH', 'G-A11Y', 'G-VIS', 'G-NOJS', 'G-FIT'] },
+      rest: { except: ['G-BDD', 'G-LH', 'G-A11Y', 'G-NOJS', 'G-FIT'] },
       'selftest-bdd-chromium': { only: ['G-BDD'], engines: ['chromium'] },
       'selftest-bdd-firefox': { only: ['G-BDD'], engines: ['firefox'] },
       'selftest-bdd-webkit': { only: ['G-BDD'], engines: ['webkit'] },
       'selftest-lh': { only: ['G-LH'] },
       'selftest-a11y': { only: ['G-A11Y'] },
-      'selftest-pages': { only: ['G-VIS', 'G-NOJS', 'G-FIT'] },
+      'selftest-pages': { only: ['G-NOJS', 'G-FIT'] },
     });
     const inImage = groups.filter((g) => g.in_image === true).map((g) => g.group);
     expect(inImage.sort()).toEqual(

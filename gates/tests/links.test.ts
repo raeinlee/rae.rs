@@ -34,6 +34,11 @@ describe('siteOrigin', () => {
     expect(siteOrigin(join(root, 'dist'))).toBe('https://example.org');
   });
 
+  it('is null when the canonical link has no address, or one that is not a full address', () => {
+    for (const link of ['<link rel="canonical">', '<link rel="canonical" href="/about/">'])
+      expect(siteOrigin(join(project({ 'index.html': page('', link) }), 'dist'))).toBeNull();
+  });
+
   it('is null without a canonical link, or without a home page', () => {
     expect(siteOrigin(join(project({ 'index.html': page('') }), 'dist'))).toBeNull();
     expect(siteOrigin(join(project({ '404.html': page('') }), 'dist'))).toBeNull();

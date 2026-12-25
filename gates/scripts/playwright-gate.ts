@@ -1,5 +1,5 @@
 // Gates that run Playwright against the built site: G-BDD and G-NOJS now; the browser install for
-// G-A11Y and G-VIS from S0.4b. Owner-controlled (whitepaper §2.4, §6.1; ADR-0008).
+// G-A11Y and G-FIT. Owner-controlled (whitepaper §2.4, §6.1; ADR-0008).
 //
 //   node gates/scripts/playwright-gate.ts install   browsers into .cache/tools/ms-playwright
 //   node gates/scripts/playwright-gate.ts bdd       G-BDD; writes $GATE_RESULT

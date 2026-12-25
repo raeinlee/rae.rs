@@ -2,7 +2,7 @@
   "profile": "pr",
   "status": "pass",
   "counts": {
-    "pass": 23,
+    "pass": 22,
     "fail": 0,
     "skip": 1
   },
@@ -100,14 +100,6 @@
     {
       "id": "G-A11Y",
       "title": "Accessibility",
-      "blocking": true,
-      "status": "pass",
-      "reason": null,
-      "durationMs": 1000
-    },
-    {
-      "id": "G-VIS",
-      "title": "Visual regression",
       "blocking": true,
       "status": "pass",
       "reason": null,

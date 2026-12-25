@@ -650,10 +650,11 @@ describe('how gates relate', () => {
 describe('the real gauntlet', () => {
   const real = join(import.meta.dirname, '..', 'gauntlet');
 
-  it('runs G-VIS on Linux only, and compares G-RATCHET scores on Linux only', () => {
+  it('compares G-RATCHET scores on Linux only, has no G-VIS, and limits no whole gate to a platform', () => {
     const manifests = loadManifests(real) as unknown as Manifest[];
     const byId = (id: string) => manifests.find((m) => m.id === id);
-    expect(byId('G-VIS')?.platforms).toEqual(['linux']);
+    expect(byId('G-VIS')).toBeUndefined();
+    expect(manifests.filter((m) => m.platforms !== undefined)).toEqual([]);
     expect(byId('G-RATCHET')?.run).toEqual([
       'pnpm exec node gates/scripts/ratchet.ts thresholds',
       { cmd: 'pnpm exec node gates/scripts/ratchet.ts scores', platforms: ['linux'] },

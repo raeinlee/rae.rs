@@ -2,14 +2,14 @@
 // jobs side by side run every pr gate exactly once, but G-SELF, whose patches seven jobs share
 // (G-BDD's in one job per engine), and G-BDD, whose engines three jobs share; and one final job,
 // named `gauntlet`, is the required check. The jobs are listed in impact.ts (JOBS), and a plan job
-// starts those the impact decision needs.
+// starts them all, but G-SELF's only on a gate-change PR (ADR-0129).
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { loadManifests } from '../run.mjs';
-import { type Decision, decide, JOBS, jobsFor } from '../scripts/impact.ts';
+import { decide, JOBS, jobsFor } from '../scripts/impact.ts';
 import {
   BDD_ENGINES,
   ENGINES,
@@ -102,7 +102,7 @@ describe('the gauntlet workflow', () => {
     expect(byGroup.lighthouse).toEqual(['G-LH']);
     for (const name of BDD_JOBS) expect(byGroup[name]).toEqual(['G-BDD']);
     expect(byGroup.a11y).toEqual(['G-A11Y']);
-    expect(byGroup.pages).toEqual(['G-FIT', 'G-NOJS', 'G-VIS']);
+    expect(byGroup.pages).toEqual(['G-FIT', 'G-NOJS']);
     for (const name of ['a11y', 'pages'])
       expect(groups.find((g) => g.group === name)?.in_image, name).toBe(true);
     for (const name of SELFTEST_JOBS) expect(byGroup[name]).toEqual(['G-SELF']);
@@ -142,7 +142,7 @@ describe('the gauntlet workflow', () => {
     expect(env).toMatchObject({ [BDD_ENGINES]: expr('matrix.bdd_engines') });
   });
 
-  it("splits G-SELF by its patches: G-BDD's in one job per engine, G-LH and G-A11Y alone, G-VIS with G-NOJS and G-FIT, and a catch-all", () => {
+  it("splits G-SELF by its patches: G-BDD's in one job per engine, G-LH and G-A11Y alone, G-NOJS with G-FIT, and a catch-all", () => {
     const chosen = Object.fromEntries(
       groups.filter(isSelftest).map((g) => [g.group, selectionOf(g)]),
     );
@@ -152,8 +152,8 @@ describe('the gauntlet workflow', () => {
       'selftest-bdd-webkit': { only: ['G-BDD'], engines: ['webkit'] },
       'selftest-lh': { only: ['G-LH'] },
       'selftest-a11y': { only: ['G-A11Y'] },
-      'selftest-pages': { only: ['G-VIS', 'G-NOJS', 'G-FIT'] },
-      'selftest-rest': { except: ['G-BDD', 'G-LH', 'G-A11Y', 'G-VIS', 'G-NOJS', 'G-FIT'] },
+      'selftest-pages': { only: ['G-NOJS', 'G-FIT'] },
+      'selftest-rest': { except: ['G-BDD', 'G-LH', 'G-A11Y', 'G-NOJS', 'G-FIT'] },
     });
   });
 
@@ -269,9 +269,9 @@ describe('the gauntlet workflow', () => {
 describe('the plan job (ADR-0116)', () => {
   const plan = workflow.jobs.plan as Job;
 
-  it('decides from the full history with built-in Node only, and names the decision and the matrix', () => {
+  it('decides with built-in Node only, and names the decision and the matrix', () => {
     const checkout = plan.steps.find((s) => s.uses?.startsWith('actions/checkout@'));
-    expect(checkout?.with).toMatchObject({ 'fetch-depth': 0, 'persist-credentials': false });
+    expect(checkout?.with).toMatchObject({ 'persist-credentials': false });
     expect(plan.steps.some((s) => (s.run ?? '').includes('pnpm install'))).toBe(false);
     const decideStep = plan.steps.find((s) => s.id === 'plan');
     expect(decideStep?.run).toBe('node gates/scripts/impact.ts plan');
@@ -293,9 +293,9 @@ describe('the plan job (ADR-0116)', () => {
     expect(workflow.on.schedule).toEqual([{ cron: expect.stringMatching(/^\d+ \d+ \* \* \*$/) }]);
   });
 
-  it('starts every job but G-SELF on a push or a scheduled run, so master is checked in full', () => {
-    for (const event of ['push', 'schedule']) {
-      const d = decide(ROOT, { GITHUB_EVENT_NAME: event });
+  it('starts every job but G-SELF on an unlabelled PR, a push and a scheduled run: no change leaves a gate out', () => {
+    for (const event of ['pull_request', 'push', 'schedule']) {
+      const d = decide({ GITHUB_EVENT_NAME: event });
       const started = jobsFor(d);
       expect(started.map((j) => j.group)).toEqual(
         JOBS.filter((j) => !j.group.startsWith('selftest-')).map((j) => j.group),
@@ -304,18 +304,5 @@ describe('the plan job (ADR-0116)', () => {
       expect([...new Set(ran)].sort()).toEqual(prGates.filter((id) => id !== 'G-SELF').sort());
       expect(d.deferred.map((x) => x.gate)).toEqual(['G-SELF']);
     }
-  });
-
-  it('never leaves a pr gate to no job unless the decision defers it', () => {
-    const cosmetic = decide(ROOT, { GITHUB_EVENT_NAME: 'pull_request' });
-    const d: Decision = {
-      ...cosmetic,
-      class: 'cosmetic',
-      bddEngines: ['chromium'],
-      deferred: ['G-REPRO', 'G-SELF'].map((gate) => ({ gate, why: 'w', when: 'n' })),
-    };
-    const ran = new Set(jobsFor(d).flatMap((j) => gatesOf(j.select)));
-    const left = prGates.filter((id) => !ran.has(id));
-    expect(left.sort()).toEqual(['G-REPRO', 'G-SELF']);
   });
 });
