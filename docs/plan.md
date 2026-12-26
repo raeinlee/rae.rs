@@ -54,7 +54,7 @@ every PR costs a CI round, a review and a rebase of the others (ADR-0133).
 
 | PR | Slices | Branch | Waits for | Status |
 |---|---|---|---|---|
-| 1 | S4.1, S4.2: fixture chain, published documents, record files; the production configuration | `m4/s4.1-fixture-chain` | nothing | todo |
+| 1 | S4.1, S4.2: fixture chain, published documents, record files; the production configuration | `m4/s4.1-fixture-chain` | nothing | in review |
 | 2 | S4.8: OG images | `m4/s4.8-og-images` | nothing; any time before PR 7 | todo |
 | 3 | S4.3a, S4.3b: G-CHAIN, G-HEADERS, G-MOCK, G-REPRO; `/verify/` in G-LH; the verifier's step 4 (`gate-change`) | `gate-change/verifiable-site-gates` | PR 1 | todo |
 | 4 | S4.9, S4.10: `/verify/` in its three modes | `m4/s4.9-verify` | PR 1 | todo |
@@ -254,7 +254,7 @@ ADR-0003).
 | Validation by impact: quick without G-MUT, CI's plan job (`gate-change`, ADR-0116) | `gate-change/validation-by-impact` | G-MUT, G-REPRO, G-BDD, G-VIS, G-A11Y, G-RATCHET, G-SELF | done (PR #112) |
 | Mutation testing on the protocol core and two privacy files, nightly only (`gate-change`, ADR-0126) | `gate-change/mutation-scope` | G-MUT, G-RATCHET, G-SELF | done (PR #135, ADR-0126) |
 | One shared browser cache in CI, and a warning when the saved mutation results are missing (`gate-change`, ADR-0132) | `gate-change/shared-browser-cache` | none (workflows only) | done (PR #144, ADR-0132) |
-| Checks earn their place, and the M4 build order (`gate-change`, ADR-0133) | `gate-change/lean-m4` | none (guidance only) | in review |
+| Checks earn their place, and the M4 build order (`gate-change`, ADR-0133) | `gate-change/lean-m4` | none (guidance only) | done (ADR-0133) |
 | S2.2 G-COPY (`gate-change`) | none | none | dropped (ADR-0104) |
 | S2.3 Copy-coverage scenarios | none | none | dropped (ADR-0104) |
 | S2.4 Markdown only | `m2/s2.4-markdown-only` | G-UNIT, G-DEPS, G-VIS | done (PR #96) |
@@ -277,8 +277,8 @@ ADR-0003).
 | S2.21 Repeated link definitions (QA F2) | `m2/s2.21-repeated-definitions` | G-UNIT, G-MUT | done (PR #125, ADR-0120) |
 | S2.22 Publication boundary scenarios (QA F3) | `m2/s2.22-boundary-scenarios` | G-BDD | done (PR #126) |
 | S2.23 `domutils` advisories | `m2/s2.23-domutils-advisory` | G-DEPS | done (PR #128, ADR-0122) |
-| S4.1 Fixture chain and published documents | `m4/s4.1-fixture-chain` | G-BDD, G-REPRO, G-HTML | todo |
-| S4.2 Production Worker configuration | in S4.1's PR | G-HEADERS | todo |
+| S4.1 Fixture chain and published documents | `m4/s4.1-fixture-chain` | G-BDD, G-REPRO, G-HTML | in review (ADR-0135) |
+| S4.2 Production Worker configuration | in S4.1's PR | G-HEADERS | in review (ADR-0135) |
 | S4.3a G-CHAIN with the TypeScript verifier (`gate-change`) | in S4.3b's PR | G-CHAIN (new), G-SELF | todo |
 | S4.3b G-HEADERS, G-MOCK, G-REPRO (`gate-change`) | `gate-change/verifiable-site-gates` | G-HEADERS, G-MOCK, G-REPRO, G-SELF | todo |
 | S4.4 Fingerprint | in S4.5's PR | G-GOLD, G-UNIT, G-MUT | todo |
@@ -944,9 +944,10 @@ Each gets its ADR in the slice named.
   the PR; CI runs it from S5.12c, which §6.1 places in M5, before the genesis rehearsal
   (ADR-0099). ADR in S5.12a.
 - **The fixture chain's block 1 is reproducible:** its time and `code` come from the commit
-  being built, never from the clock (P6, G-REPRO). ADR in S4.1.
+  being built, never from the clock (P6, G-REPRO). In a copy without git history they are fixed
+  values (ADR-0135).
 - **`wrangler.jsonc` keeps the name `rae-rs` until the cutover,** so engineering deploys keep
-  working; `wrangler.production.jsonc` exists from S4.2 for G-HEADERS. ADR in S4.2.
+  working; `wrangler.production.jsonc` exists from S4.2 for G-HEADERS (ADR-0135).
 
 ---
 
