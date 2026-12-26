@@ -5,7 +5,7 @@ import { ed25519 } from '@noble/curves/ed25519.js';
 import { describe, expect, it } from 'vitest';
 import { checkHeader } from '../../src/lib/chain/header.ts';
 import { jcs } from '../../src/lib/chain/jcs.ts';
-import { blockHash, mine } from '../../src/lib/chain/mine.ts';
+import { blockHash, genesisFields, meetsWork, mine } from '../../src/lib/chain/mine.ts';
 import { parseRecord, recordBytes } from '../../src/lib/chain/record.ts';
 import { sha256 } from '../../src/lib/crypto/hash.ts';
 import { bytesToHex, hexToBytes } from '../../src/lib/crypto/hex.ts';
@@ -45,5 +45,15 @@ describe.each(BLOCKS)('the §4.4.11 $name', ({ header, hash, sig }) => {
     const bytes = recordBytes(parsed, hexToBytes(sig));
     expect(new TextDecoder().decode(bytes)).toBe(`{"header":${header},"sig":"${sig}"}`);
     expect(parseRecord(bytes)).toEqual({ header: parsed, sig });
+  });
+});
+
+describe('a genesis whose message looks like the nonce field', () => {
+  it('is still mined to the first nonce that meets the proof of work', () => {
+    const fields = genesisFields({ time: 0, msg: 'TEST {"nonce":0} \\ "nonce":0', key: KEY });
+    const mined = mine(fields);
+    let nonce = 0;
+    while (!meetsWork(blockHash({ ...fields, nonce }))) nonce++;
+    expect(mined).toEqual({ ...fields, nonce });
   });
 });
