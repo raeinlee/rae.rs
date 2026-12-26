@@ -5,6 +5,7 @@
 - Date: 2026-12-09
 - Related: ADR-0086 (the image), ADR-0087 (the gauntlet's browser jobs in it), ADR-0017 (G-SELF
   nightly), ADR-0059, ADR-0060 and ADR-0061 (the gauntlet's jobs and G-SELF's split).
+- Amended by: ADR-0132 (the image jobs share one browser cache; §3)
 
 ## Context
 

@@ -227,6 +227,7 @@ ADR-0003).
 | S2.1 G-BOUNDARY, the `snapshot` mutation area, the TEST-key allowlist (`gate-change`) | `gate-change/g-boundary` | G-BOUNDARY (new), G-MUT, G-SECRETS, G-SELF | done (PR #90, ADR-0103) |
 | Validation by impact: quick without G-MUT, CI's plan job (`gate-change`, ADR-0116) | `gate-change/validation-by-impact` | G-MUT, G-REPRO, G-BDD, G-VIS, G-A11Y, G-RATCHET, G-SELF | done (PR #112) |
 | Mutation testing on the protocol core and two privacy files, nightly only (`gate-change`, ADR-0126) | `gate-change/mutation-scope` | G-MUT, G-RATCHET, G-SELF | done (PR #135, ADR-0126) |
+| One shared browser cache in CI, and a warning when the saved mutation results are missing (`gate-change`, ADR-0132) | `gate-change/shared-browser-cache` | none (workflows only) | in review |
 | S2.2 G-COPY (`gate-change`) | none | none | dropped (ADR-0104) |
 | S2.3 Copy-coverage scenarios | none | none | dropped (ADR-0104) |
 | S2.4 Markdown only | `m2/s2.4-markdown-only` | G-UNIT, G-DEPS, G-VIS | done (PR #96) |
