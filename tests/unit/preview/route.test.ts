@@ -135,6 +135,7 @@ describe('content types', () => {
     expect(contentType('rss.xml')).toBe('application/xml; charset=utf-8');
     expect(contentType('robots.txt')).toBe('text/plain; charset=utf-8');
     expect(contentType('x.json')).toBe('application/json; charset=utf-8');
+    expect(contentType('posts/a.md')).toBe('text/plain; charset=utf-8');
     expect(contentType('mock-image.svg')).toBe('image/svg+xml');
     expect(contentType('fonts/a.woff2')).toBe('font/woff2');
     expect(contentType('a.png')).toBe('image/png');

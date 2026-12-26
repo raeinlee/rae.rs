@@ -1,0 +1,7 @@
+{
+  "label": "TEST MATERIAL. The genesis of the fixture chain every preview build carries (ADR-0135), signed with the TEST key. Its time is earlier than any commit, and was chosen so that mining it is quick.",
+  "genesis": {
+    "time": 1767225764,
+    "msg": "TEST genesis for engineering previews. This is not the owner's chain, and its key is public."
+  }
+}
