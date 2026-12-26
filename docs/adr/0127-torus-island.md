@@ -47,6 +47,9 @@ ships (ADR-0012 §5). §4.5 makes islands plain TypeScript.
     screen readers pass the arrow keys through. The role, the name and the tab stop are added by the
     script, so a page without JavaScript offers no control that does nothing.
 
+11. **`/verify/` and `/search/` load the same way** (added 2026-12-26, owner): a plain script file, on
+    their own pages only. It needs no framework and no change to G-DEPS.
+
 ## Rejected
 
 - **`client:visible` with a framework, or teaching G-DEPS to accept it.** It adds a framework to a
