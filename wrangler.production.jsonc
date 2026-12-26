@@ -1,0 +1,22 @@
+// Deploy config for the production Worker (whitepaper §4.6.5, D-5, ADR-0071, ADR-0135).
+//
+// The owner's publication workflow uploads dist/ with this file, from M5 on. Nothing deploys with
+// it yet: Cloudflare's Git integration and the tests read wrangler.jsonc, which keeps the same
+// Worker name until the hosting cutover (S7.2).
+//
+// Static files only, as in wrangler.jsonc: no Worker script (`main`), so Cloudflare applies
+// dist/_headers to every response (R-NFR-06, OD-4).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rae-rs",
+  "compatibility_date": "2026-11-27",
+  // The site's only address until it has a domain; turned off then (S7.4).
+  "workers_dev": true,
+  // No address of its own for each uploaded version: an old state must not stay reachable (§4.7).
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    // Unknown addresses get dist/404.html with status 404 (R-CNT-02).
+    "not_found_handling": "404-page"
+  }
+}
