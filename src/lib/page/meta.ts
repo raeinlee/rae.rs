@@ -15,6 +15,11 @@ export function canonicalUrl(path: string): string {
   return new URL(path, SITE_ADDRESS).href;
 }
 
+/** The address of a post's image for link previews (R-CNT-06), from the post's id. */
+export function ogImageUrl(id: string): string {
+  return canonicalUrl(`/og/${encodeURIComponent(id)}.png`);
+}
+
 /** A work entry page's description: its role, then its organisation or descriptor. */
 export function workDescription(data: Parameters<typeof shownOrg>[0] & { role: string }): string {
   return `${data.role}, ${shownOrg(data)}`;

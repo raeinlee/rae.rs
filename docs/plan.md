@@ -55,7 +55,7 @@ every PR costs a CI round, a review and a rebase of the others (ADR-0133).
 | PR | Slices | Branch | Waits for | Status |
 |---|---|---|---|---|
 | 1 | S4.1, S4.2: fixture chain, published documents, record files; the production configuration | `m4/s4.1-fixture-chain` | nothing | in review |
-| 2 | S4.8: OG images | `m4/s4.8-og-images` | nothing; any time before PR 7 | todo |
+| 2 | S4.8: OG images | `m4/s4.8-og-images` | nothing; any time before PR 7 | in review |
 | 3 | S4.3a, S4.3b: G-CHAIN, G-HEADERS, G-MOCK, G-REPRO; `/verify/` in G-LH; the verifier's step 4 (`gate-change`) | `gate-change/verifiable-site-gates` | PR 1 | todo |
 | 4 | S4.9, S4.10: `/verify/` in its three modes | `m4/s4.9-verify` | PR 1 | todo |
 | 5 | S4.4, S4.5: the fingerprint, `/chain/` and `/key/`. Review point 1, with PR 4 | `m4/s4.5-chain-pages` | PR 3 | todo |
@@ -285,7 +285,7 @@ ADR-0003).
 | S4.5 `/chain/` and `/key/` | `m4/s4.5-chain-pages` | G-BDD, G-LH, G-A11Y | todo |
 | S4.6 Post verification section | `m4/s4.6-verification-section` | G-BDD, G-UNIT | todo |
 | S4.7 Verification-section scenarios | in S4.6's PR | G-BDD | todo |
-| S4.8 OG images | `m4/s4.8-og-images` | G-BDD, G-DEPS, G-REDACT | todo |
+| S4.8 OG images | `m4/s4.8-og-images` | G-BDD, G-DEPS, G-REDACT | in review (ADR-0134) |
 | S4.9 `/verify/`: document mode, no-JS procedure | `m4/s4.9-verify` | G-BDD, G-JS, G-NOJS, G-A11Y | todo |
 | S4.10 `/verify/`: website and checkpoint modes | in S4.9's PR | G-BDD, G-JS | todo |
 | S4.11 M4 QA run | `m4/s4.11-qa` | none | todo |
