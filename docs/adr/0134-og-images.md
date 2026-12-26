@@ -66,5 +66,6 @@ its SVG into a PNG.
   affected. Adding a script is one font file and one line.
 - Upgrading Takumi or a font may change every image's bytes. Nothing signed covers them: the snapshot covers
   documents, not images.
-- The Twitter card stays `summary`, which an accepted scenario fixes (`features/site/metadata.feature`), so
-  X shows the image as a small square. A large one needs a `spec-change` PR.
+- A post's Twitter card is `summary_large_image`, so X shows the whole image; a page without an image keeps
+  `summary`. ADR-0063 §5 planned the large card for when the images arrived. The accepted scenario in
+  `features/site/metadata.feature` changed with it, at the owner's request (2026-12-26).
