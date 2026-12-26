@@ -16,6 +16,7 @@ import { getCollection } from 'astro:content';
 import { loadDrafts } from '../lib/content/drafts.ts';
 import { loadSite } from '../lib/content/site.ts';
 import { PRELOAD_FONTS } from '../lib/design/fonts.ts';
+import { OG_HEIGHT, OG_WIDTH } from '../lib/og/card.ts';
 import { canonicalUrl, jsonLdText } from '../lib/page/meta.ts';
 import { navSections } from '../lib/page/nav.ts';
 import { browserTitle } from '../lib/page/title.ts';
@@ -32,13 +33,15 @@ interface Props {
   canonical?: boolean;
   /** A post's day (YYYY-MM-DD): the page is an Open Graph article published that day. */
   published?: string;
+  /** The address of the page's image for link previews, which shows its title (R-CNT-06). */
+  image?: string;
   /** Structured data about the page, written as JSON-LD (R-NFR-05). */
   jsonLd?: unknown;
 }
 
 const site = loadSite();
 const draftSite = loadDrafts().site;
-const { title, description, canonical = true, published, jsonLd } = Astro.props;
+const { title, description, canonical = true, published, image, jsonLd } = Astro.props;
 const url = canonical ? canonicalUrl(Astro.url.pathname) : undefined;
 const sections = navSections(await getCollection('posts'), await getCollection('work'));
 ---
@@ -59,6 +62,14 @@ const sections = navSections(await getCollection('posts'), await getCollection('
     <meta property="og:site_name" content={site.name} />
     {url && <meta property="og:url" content={url} />}
     {published && <meta property="article:published_time" content={published} />}
+    {image && (
+      <>
+        <meta property="og:image" content={image} />
+        <meta property="og:image:width" content={String(OG_WIDTH)} />
+        <meta property="og:image:height" content={String(OG_HEIGHT)} />
+        <meta property="og:image:alt" content={title} />
+      </>
+    )}
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />

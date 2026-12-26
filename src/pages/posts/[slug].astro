@@ -10,7 +10,7 @@ import { isoDay } from '../../lib/content/dates.ts';
 import { loadDrafts } from '../../lib/content/drafts.ts';
 import { publishedNewestFirst } from '../../lib/content/posts.ts';
 import { loadSite } from '../../lib/content/site.ts';
-import { blogPosting } from '../../lib/page/meta.ts';
+import { blogPosting, ogImageUrl } from '../../lib/page/meta.ts';
 import '../../styles/posts.css';
 
 export async function getStaticPaths() {
@@ -31,6 +31,7 @@ const draft = loadDrafts().has('posts', post.id);
   title={title}
   description={summary}
   published={isoDay(date)}
+  image={ogImageUrl(post.id)}
   jsonLd={blogPosting(post.data, Astro.url.pathname, meta.personName)}
 >
   <article>

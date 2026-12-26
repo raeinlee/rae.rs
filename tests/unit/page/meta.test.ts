@@ -7,6 +7,7 @@ import {
   blogPosting,
   canonicalUrl,
   jsonLdText,
+  ogImageUrl,
   personLd,
   workDescription,
 } from '../../../src/lib/page/meta.ts';
@@ -19,6 +20,13 @@ describe('canonicalUrl', () => {
 
   it('keeps a percent-encoded path as it is', () => {
     expect(canonicalUrl('/posts/%E4%BB%AE/')).toBe(`${SITE_ADDRESS}posts/%E4%BB%AE/`);
+  });
+});
+
+describe('ogImageUrl', () => {
+  it("names a post's image at the site's address, percent-encoded", () => {
+    expect(ogImageUrl('a')).toBe(`${SITE_ADDRESS}og/a.png`);
+    expect(ogImageUrl('仮')).toBe(`${SITE_ADDRESS}og/%E4%BB%AE.png`);
   });
 });
 
