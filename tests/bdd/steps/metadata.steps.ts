@@ -218,9 +218,16 @@ Then(
   },
 );
 
-Then('every page asks for a summary Twitter card', () => {
-  for (const head of heads) expect(one(head, 'twitter:card'), head.url).toBe('summary');
-});
+Then(
+  "each post's page asks for a large image Twitter card, and every other page for a summary one",
+  () => {
+    expect(heads.filter(isPost)).toHaveLength(publishedPosts().length);
+    for (const head of heads) {
+      const card = isPost(head) ? 'summary_large_image' : 'summary';
+      expect(one(head, 'twitter:card'), head.url).toBe(card);
+    }
+  },
+);
 
 // --- JSON-LD ---
 

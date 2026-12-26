@@ -35,7 +35,7 @@ Feature: Page metadata and structured data
     Then each page's Open Graph and Twitter tags carry its whole title and its description
     And each page's Open Graph address is its canonical address, and its site name comes from site.yml
     And each post's page is an Open Graph article published on the post's date, and every other page is a website
-    And every page asks for a summary Twitter card
+    And each post's page asks for a large image Twitter card, and every other page for a summary one
 
   @R-CNT-05 @R-NFR-05
   Scenario: Post pages describe themselves as a BlogPosting

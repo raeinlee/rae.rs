@@ -70,7 +70,7 @@ const sections = navSections(await getCollection('posts'), await getCollection('
         <meta property="og:image:alt" content={title} />
       </>
     )}
-    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     {jsonLd !== undefined && <script is:inline type="application/ld+json" set:html={jsonLdText(jsonLd)} />}
