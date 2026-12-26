@@ -107,14 +107,29 @@ jobs:
         with:
           cache: true
 
-      # .cache/tools: keyed by the job as in the gauntlet, whose caches of the same job it shares.
+      # Browsers: the one copy gauntlet.yml's bdd-chromium job saves. Never saved here (ADR-0132).
+      # .cache/tools: `rest`'s other downloads, keyed as in the gauntlet, whose `rest` cache it shares.
       # .cache/state: Stryker's incremental state. `rest` starts without one, so results of files no
       # longer mutated never carry over, and saves what its full run wrote (ADR-0126).
       - name: Create the cache directories
         run: mkdir -p .cache/tools .cache/state
 
+      - name: Read the image's Playwright version
+        id: playwright
+        if: matrix.in_image
+        run: echo "version=${RS_RAE_CI_PLAYWRIGHT:?is not set in the CI image}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the browsers
+        id: browsers
+        if: matrix.in_image
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/tools/ms-playwright
+          key: playwright-browsers-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
       - name: Restore tool downloads
         id: tools
+        if: ${{ !matrix.in_image }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/tools
@@ -150,7 +165,7 @@ jobs:
       # Only after the gates ran: a job that failed before them, at `pnpm install` say, would
       # save an empty cache under this exact key, and later runs would restore it (ADR-0088 §3).
       - name: Save tool downloads
-        if: always() && (steps.gates.outcome == 'success' || steps.gates.outcome == 'failure') && steps.tools.outputs.cache-hit != 'true'
+        if: always() && (steps.gates.outcome == 'success' || steps.gates.outcome == 'failure') && !matrix.in_image && steps.tools.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/tools

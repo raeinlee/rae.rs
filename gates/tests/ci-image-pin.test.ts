@@ -1,11 +1,12 @@
 // The CI image is named once, by digest, in ci-image-pin.yml, and the gauntlet and nightly
 // workflows both run their browser jobs in it with the same container options (ADR-0086 §3,
-// ADR-0087, ADR-0088).
+// ADR-0087, ADR-0088). Those jobs share one saved copy of the browsers (ADR-0132).
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { BROWSERS_DIR, IMAGE_PLAYWRIGHT } from '../scripts/playwright-gate.ts';
 
 const WORKFLOWS = join(import.meta.dirname, '..', '..', '.github', 'workflows');
 const read = (file: string) => readFileSync(join(WORKFLOWS, file), 'utf8');
@@ -16,7 +17,16 @@ interface Job {
   uses?: string;
   needs?: string | string[];
   container?: { image?: string; options?: string };
-  steps?: { id?: string; name?: string; if?: string; env?: Record<string, string>; run?: string }[];
+  steps?: Step[];
+}
+interface Step {
+  id?: string;
+  name?: string;
+  if?: string;
+  uses?: string;
+  env?: Record<string, string>;
+  with?: Record<string, string>;
+  run?: string;
 }
 const jobsOf = (file: string) => (parse(read(file)) as { jobs: Record<string, Job> }).jobs;
 
@@ -59,8 +69,70 @@ describe('the tool cache', () => {
       expect(run?.id).toBe('gates');
       const save = steps.find((s) => s.name === 'Save tool downloads');
       expect(save?.if).toBe(
-        "always() && (steps.gates.outcome == 'success' || steps.gates.outcome == 'failure') && steps.tools.outputs.cache-hit != 'true'",
+        "always() && (steps.gates.outcome == 'success' || steps.gates.outcome == 'failure') && !matrix.in_image && steps.tools.outputs.cache-hit != 'true'",
       );
     },
   );
+
+  it.each(['gauntlet.yml', 'nightly.yml'])(
+    '%s keeps it for the jobs on the bare runner: an image job would save another copy of the browsers',
+    (file) => {
+      const steps = jobsOf(file).gates?.steps ?? [];
+      const restore = steps.find((s) => s.name === 'Restore tool downloads');
+      expect(restore?.if).toBe(expr('!matrix.in_image'));
+      expect(restore?.with?.path).toBe('.cache/tools');
+    },
+  );
+});
+
+describe('the shared browser cache (ADR-0132)', () => {
+  const stepsOf = (file: string) => jobsOf(file).gates?.steps ?? [];
+  const restoreOf = (file: string) => stepsOf(file).find((s) => s.name === 'Restore the browsers');
+
+  it.each(['gauntlet.yml', 'nightly.yml'])(
+    '%s restores it in every image job, by the OS and the exact Playwright version alone',
+    (file) => {
+      const restore = restoreOf(file);
+      expect(restore?.uses).toMatch(/^actions\/cache\/restore@[0-9a-f]{40}$/);
+      expect(restore?.if).toBe('matrix.in_image');
+      expect(restore?.with).toEqual({
+        path: BROWSERS_DIR,
+        key: `playwright-browsers-${expr('runner.os')}-${expr('steps.playwright.outputs.version')}`,
+      });
+      expect(restore?.with?.key).not.toMatch(/matrix\.|hashFiles|gates\//);
+    },
+  );
+
+  it.each(['gauntlet.yml', 'nightly.yml'])(
+    "%s reads that version from the image's variable, before the restore, and stops without one",
+    (file) => {
+      const steps = stepsOf(file);
+      const version = steps.find((s) => s.id === 'playwright');
+      expect(version?.if).toBe('matrix.in_image');
+      expect(version?.run).toBe(
+        `echo "version=\${${IMAGE_PLAYWRIGHT}:?is not set in the CI image}" >> "$GITHUB_OUTPUT"`,
+      );
+      const restore = steps.findIndex((s) => s.name === 'Restore the browsers');
+      expect(steps.indexOf(version as Step)).toBeLessThan(restore);
+    },
+  );
+
+  it('uses the same key and path in both workflows', () => {
+    expect(restoreOf('gauntlet.yml')?.with).toBeDefined();
+    expect(restoreOf('nightly.yml')?.with).toEqual(restoreOf('gauntlet.yml')?.with);
+  });
+
+  it('is saved by one step in all the workflows, and no other step can save the browsers', () => {
+    const saves = readdirSync(WORKFLOWS).flatMap((file) =>
+      Object.values(jobsOf(file)).flatMap((job) =>
+        (job.steps ?? [])
+          // `actions/cache` itself saves too, when its job ends.
+          .filter((s) => /^actions\/cache(\/save)?@/.test(s.uses ?? ''))
+          .filter((s) => /\.cache(\/tools|\/?$)/m.test(s.with?.path ?? ''))
+          .filter((s) => !s.if?.includes('!matrix.in_image'))
+          .map((s) => `${file}: ${s.name}`),
+      ),
+    );
+    expect(saves).toEqual(['gauntlet.yml: Save the browsers']);
+  });
 });

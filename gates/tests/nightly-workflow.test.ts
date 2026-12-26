@@ -20,6 +20,7 @@ interface Step {
   id?: string;
   run?: string;
   if?: string;
+  uses?: string;
   env?: Record<string, string>;
   with?: Record<string, unknown>;
 }
@@ -140,6 +141,13 @@ describe('the nightly workflow', () => {
     expect(save?.with?.key).toBe(
       `gauntlet-state-${expr('runner.os')}-${expr('github.ref')}-${expr('github.run_id')}-${expr('github.run_attempt')}`,
     );
+  });
+
+  it('restores the shared browsers and never saves them: the gauntlet does (ADR-0132)', () => {
+    expect(step('Restore the browsers')?.if).toBe('matrix.in_image');
+    const saves = gates.steps.filter((s) => s.uses?.startsWith('actions/cache/save@'));
+    expect(saves.map((s) => s.name)).toEqual(['Save tool downloads', 'Save incremental state']);
+    expect(step('Save tool downloads')?.if).toContain('!matrix.in_image');
   });
 
   it('lets every job finish, and merges their reports into one nightly result', () => {

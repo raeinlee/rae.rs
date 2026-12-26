@@ -12,6 +12,7 @@ import { loadManifests } from '../run.mjs';
 import { decide, JOBS, jobsFor } from '../scripts/impact.ts';
 import {
   BDD_ENGINES,
+  BROWSERS_DIR,
   ENGINES,
   readEngines,
   STOP_AT_FIRST_FAILURE,
@@ -30,6 +31,7 @@ interface Step {
   uses?: string;
   with?: Record<string, unknown>;
   env?: Record<string, string>;
+  'continue-on-error'?: boolean;
 }
 interface Group {
   group: string;
@@ -238,6 +240,43 @@ describe('the gauntlet workflow', () => {
       `gauntlet-state-${expr('runner.os')}-refs/heads/master-`,
     );
     expect(steps.some((s) => s.name === 'Save incremental state')).toBe(false);
+  });
+
+  it('warns, on the run and in the summary, when that state is missing, and never fails for it (ADR-0132)', () => {
+    const steps = (workflow.jobs.gates as Job).steps;
+    const restore = steps.findIndex((s) => s.name === 'Restore incremental state');
+    const warn = steps.findIndex((s) => s.name === 'Warn that the mutation results are missing');
+    expect(steps[restore]?.id).toBe('state');
+    expect(warn).toBeGreaterThan(restore);
+    const step = steps[warn];
+    // The key names this run, so a restore is always by prefix: `cache-hit` is never 'true'.
+    expect(step?.if).toBe(
+      "matrix.group == 'selftest-rest' && steps.state.outputs.cache-matched-key == ''",
+    );
+    expect(step?.['continue-on-error']).toBe(true);
+    expect(step?.run).toContain('::warning');
+    expect(step?.run).toContain('G-MUT');
+    expect(step?.run).toContain('>> "$GITHUB_STEP_SUMMARY"');
+  });
+
+  it('saves the browsers in one job, bdd-chromium, only once its gates passed and only on a miss (ADR-0132)', () => {
+    const steps = (workflow.jobs.gates as Job).steps;
+    const restore = steps.find((s) => s.name === 'Restore the browsers');
+    const save = steps.findIndex((s) => s.name === 'Save the browsers');
+    expect(restore?.id).toBe('browsers');
+    expect(save).toBeGreaterThan(steps.findIndex((s) => s.id === 'gates'));
+    expect(steps[save]?.uses).toMatch(/^actions\/cache\/save@[0-9a-f]{40}$/);
+    // Passed, not only ran: the key outlives a change to the gates, so half a download must never
+    // be saved under it.
+    expect(steps[save]?.if).toBe(
+      "matrix.group == 'bdd-chromium' && steps.gates.outcome == 'success' && steps.browsers.outputs.cache-hit != 'true'",
+    );
+    expect(steps[save]?.with).toEqual({
+      path: BROWSERS_DIR,
+      key: expr('steps.browsers.outputs.cache-primary-key'),
+    });
+    const saver = groups.filter((g) => g.group === 'bdd-chromium');
+    expect(saver.map((g) => g.in_image)).toEqual([true]);
   });
 
   it('has one required check, gauntlet, that waits for the plan and every job and fails unless all succeeded', () => {

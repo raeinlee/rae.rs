@@ -5,6 +5,7 @@
 - Date: 2026-12-05
 - Amends: ADR-0002 §2 (the runner's options), ADR-0014 §3 (where gates run side by side),
   ADR-0008 (which engines run which scenarios).
+- Amended by: ADR-0132 (one browser cache, not one per job; §1)
 
 ## Context
 
