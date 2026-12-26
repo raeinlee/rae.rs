@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.21.1 |
-| Date | 2026-12-25 |
+| Version | 0.21.2 |
+| Date | 2026-12-26 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.21.2: A check earns its place, and CI time is a budget (§2.1, ADR-0133). `/verify/` and `/search/` load plain script files, as the three scenes do, instead of an Astro directive that G-DEPS rejects (§4.5, ADR-0127). M4's gate change no longer lists new G-KAT vectors, because they landed in M2 (§6.1, §8). No requirement, gate or threshold changes.
 - 0.21.1: G-LH also measures `/about/`, with the settings and limits it already has (§6.1, ADR-0131). R-ASC-04 and §4.5 describe how the three scenes load as ADR-0127 decided: plain script files loaded with the page, whose motion waits until the drawing is on screen. They no longer name an Astro directive that G-DEPS rejects. The scenes' required behavior and every limit are unchanged.
 - 0.21.0: The owner's decision of 2026-12-25 (ADR-0129). G-VIS, the pixel comparison of every page with a stored screenshot, is removed: visual changes are judged on the preview, and behavior by tests. Trust signals (verification states, warnings, draft markers) need an explicit behavior test, never only a look at the preview. The cosmetic shortcut that relied on G-VIS is removed too, so every pull request runs every gate of the PR set; only G-SELF still waits for its label or the nightly run. `visual.pixelDiff` stays in `gates/thresholds.json`, marked as no longer measured. §2.1 (P3, P5), §2.3, §2.4, §6.1 to §6.3, §6.5, §6.7, §8 (M3, M4, M6), §10 and Appendices B and C follow. M4's criterion about baselines goes with them. Every other gate, every other limit, the `snapshot-update` label for golden snapshots and the requirements in §3 are unchanged.
 - 0.20.0: The owner's decision of 2026-12-23 (ADR-0126). Mutation testing covers only what can't be fixed after publication: `src/lib/crypto/`, `src/lib/snapshot/`, `src/lib/chain/` and `src/lib/ec/` at 90, and `src/lib/content/redaction.ts` and `src/lib/content/prepare.ts` at 80. `ascii`, `bloom` and the rest of `src/lib/` are no longer mutated. G-MUT runs nightly only, never on a PR, a push or the daily run; `--only G-MUT` still runs it locally. A green nightly run is required before the first real publication (§6.1, §8 M7). P4, P5, §6.1, §6.2, §6.5 to §6.7, §8 and §10 follow. Every other gate, every limit and the requirements in §3 are unchanged.
@@ -179,6 +180,8 @@ Robert C. Martin ("Uncle Bob") describes not reading the code his agents write. 
 | P9 | No silent trust | No new runtime dependency without an ADR. Production cryptography comes only from audited libraries (`@noble/*`) and is never hand-rolled. Hand-written math is allowed only for the educational toy curve (§3.3), and it is tested like cryptography. |
 
 Engineering time is scarce. Match the work to the consequence of being wrong. Protect what is published, signed, disclosed or claimed with strict checks. Keep rendering faithful and reading accessible. For reversible visual choices, inspect the result early, ship a coherent improvement and refine it from feedback. A green build confirms the automated checks passed. The owner judges the design in the preview.
+
+Guardrails exist to make building faster, never to become the work. A new check must catch a realistic mistake that nothing else catches, and must be worth what it adds to every later PR. A mistake that can't be undone after publication, or a false trust signal, is worth a check; one that the next PR can fix usually isn't. CI time is a budget (ADR-0133).
 
 P7 (small slices, with a 400-line target per PR) was removed in 0.14.0 (ADR-0102). Its ID is not reused. A slice's size is a matter of judgment.
 
@@ -1068,7 +1071,7 @@ Hashes are shortened here; the real manifest holds them in full.
 
 ### 4.5 Client JS policy
 
-Islands exist only where R-CNT-02 lists them. Hero, globe and 404 are plain script files loaded with the page, and their motion waits until some of the drawing is on screen (R-ASC-04, ADR-0127). Verify and search load with `client:load`. Everything else is static HTML and CSS.
+Islands exist only where R-CNT-02 lists them. Hero, globe and 404 are plain script files loaded with the page, and their motion waits until some of the drawing is on screen (R-ASC-04, ADR-0127). Verify and search are plain script files too, loaded only on their own pages. Everything else is static HTML and CSS.
 
 "Client JS" and "script" in requirements and scenarios mean script a browser runs: classic or module scripts, inline or loaded. A JSON-LD data block, `<script type="application/ld+json">`, is structured data, not client JS. Browsers never run it and the CSP doesn't apply to it. It is allowed on any page, G-JS doesn't count it, and it MUST NOT contain a `<` that could close the element (ADR-0064).
 
@@ -1289,7 +1292,7 @@ The runtime budget of the rehearsal is an operational parameter, not part of the
 
 **When each gate change lands.** A gate whose subject doesn't exist yet would be vacuous or red, so each change ships in its own `gate-change` PR, before or with the first slice it guards, with its self-test patch proven once with `node gates/run.mjs --only <gate>`:
 - **M2:** G-BOUNDARY (replacing G-HUMAN), and the changes to G-MOCK, G-REDACT and G-FIT; G-MUT's `snapshot` area at 90, with the protocol core;
-- **M4:** G-CHAIN with the TypeScript verifier, the new G-KAT vectors, and G-HEADERS for both Worker configurations;
+- **M4:** G-CHAIN with the TypeScript verifier, and G-HEADERS for both Worker configurations;
 - **M5:** the reference verifier in G-KAT and G-CHAIN, with the cross-implementation fixtures, before the genesis rehearsal (R-CRY-18); the `publish` profile.
 
 Until then, each gate runs as it does today.
@@ -1597,7 +1600,7 @@ The tiers (§6.1) are in place before M3 (ADR-0101). The engine core, the grid a
 
 ### M4: Verifiable site and `/verify/`
 
-- **Verifiable site, on the fixture chain.** The published-document endpoints, `/manifest.json`, `/chain/`, `/chain.json`, the record mirrors, `/key/`, and each post's verification section (R-CNT-03, R-CNT-06, R-CRY-03, R-CRY-09 to R-CRY-11, R-CRY-17). G-CHAIN runs the TypeScript verifier over the built site on every PR; the Python reference verifier joins it in M5 (R-CRY-18). Its gate-change brings G-CHAIN, the new G-KAT vectors, and G-HEADERS for both Worker configurations.
+- **Verifiable site, on the fixture chain.** The published-document endpoints, `/manifest.json`, `/chain/`, `/chain.json`, the record mirrors, `/key/`, and each post's verification section (R-CNT-03, R-CNT-06, R-CRY-03, R-CRY-09 to R-CRY-11, R-CRY-17). G-CHAIN runs the TypeScript verifier over the built site on every PR; the Python reference verifier joins it in M5 (R-CRY-18). Its gate-change brings G-CHAIN, and G-HEADERS for both Worker configurations.
 - **`/verify/`** in its three modes (R-CRY-12).
 
 **Exit criteria:**
@@ -1762,7 +1765,7 @@ Agents use the default until the owner decides. A row marked "Decided" records t
 The repo's `CLAUDE.md` is the authoritative copy. It is owner-controlled and locked on `master`. It stays under 200 lines and covers:
 
 - which whitepaper sections to open for which task (§0.9), and the order of authority (§0.8);
-- how to work: one slice per branch, test first in the strict tier (§6.1), ADRs for assumptions with the visual exception in §0.4, and preview evidence under §6.7.
+- how to work: one planned PR per branch, test first in the strict tier (§6.1), ADRs for assumptions with the visual exception in §0.4, and preview evidence under §6.7.
 - what the Stop hook checks before a turn can end and the pre-commit hook checks before a commit (§6.7);
 - the owner-controlled files and the lock-on-master rule (§2.4);
 - the "never" list from §2.4;

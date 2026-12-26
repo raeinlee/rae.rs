@@ -21,8 +21,8 @@ behavior and evidence, not implementation.
 
 ## How to work
 
-- One slice from `docs/plan.md` per branch and per PR. Never commit to `master`.
-  Branch names: `m<milestone>/s<slice>-<short-name>`, for example `m0/s0.3-unit-gates`.
+- One PR from `docs/plan.md` per branch: a slice, or the slices its build order groups. Never commit
+  to `master`. Branch names: `m<milestone>/s<slice>-<short-name>`, for example `m0/s0.3-unit-gates`.
 - Test first in the strict tier: write the failing unit, property or Gherkin test before the
   implementation. Light-tier code (`src/components/`, `src/layouts/`, `src/islands/`,
   `src/styles/`, `src/pages/` except `src/pages/verify/`) may get its tests after; it is
@@ -35,14 +35,12 @@ behavior and evidence, not implementation.
   write an ADR in `docs/adr/`, list it under "Assumptions", and keep going. Reversible choices
   within the visual spec need preview evidence only (§0.4). Explicit ADR rules still apply.
 - Open decisions (whitepaper §9): use the stated default.
-- One commit per logical change. When a later commit only continues or corrects an earlier one
-  on the same branch (the same file or topic edited again, a follow-up fix, a "Done" mark),
-  fold it into that commit before review, and say so in the PR. Not yet pushed: `git commit --amend`.
-  Already pushed: `git reset --soft <commit it extends>~` (or `<commit it extends>` when
-  it is the last kept one), commit again, check that the tree is unchanged (`git rev-parse HEAD^{tree}` before and after), then `git push --force-with-lease=<branch>:<old head>`.
-  Only on your own PR branch, never on `master`. Keep separate what is separate on purpose: each step
-  a brief asks for in its own commit, a test before its implementation, and unrelated changes
-  that happen to touch the same file.
+- One commit per logical change. Before review, fold a commit that only continues or corrects an
+  earlier one on the branch into it, and say so in the PR. Not pushed: `git commit --amend`. Pushed:
+  `git reset --soft <commit it extends>~` (or `<commit it extends>` when it is the last kept one),
+  commit again, check that `git rev-parse HEAD^{tree}` is unchanged, then
+  `git push --force-with-lease=<branch>:<old head>`. Only on your own PR branch. Keep apart the steps a
+  brief wants in their own commits, a test before its implementation, and unrelated changes.
 - Co-author trailer: at commit time, read `git config --get owner.coauthor` and the commit
   author (`git var GIT_AUTHOR_IDENT`). If the value is set and neither its name nor its email
   matches the author's, end the commit with `Co-Authored-By: <that value>` in the same
@@ -51,12 +49,20 @@ behavior and evidence, not implementation.
   Otherwise add no such trailer. Never write the value into files, PR text or chat.
   Keep the trailer when folding commits (amend or soft reset).
 
-## Engineering Principles
+## Engineering principles
 
-- **Engineering time is the most valuable resource.** Batch compatible work and consolidate validation at meaningful integration boundaries. Avoid redundant execution and unnecessary feedback cycles.
-- **Verification must be proportional to impact.** Execute only the tests and gates relevant to the changes and their downstream effects. Never bypass mandatory checks.
-- **Maintainability takes precedence over maximalism.** Prefer the simplest sufficient solution. Do not introduce speculative abstractions, unnecessary complexity, redundant tests or unrequested improvements.
-- **Repository state is the source of truth.** Derive context from version-controlled code, documentation and specifications rather than persistent agent memory. Record durable engineering decisions in the repository.
+This is a personal site, and engineering time is its scarcest resource. Guardrails exist to make
+building it faster; some that cost more than they protected had to be removed (ADR-0126, ADR-0129).
+
+- **A check earns its place** (ADR-0133). Before adding a gate, scenario, self-test patch, CI job or
+  measured page, name the realistic mistake it catches that nothing else does. Add it if that mistake
+  can't be undone after publication or gives a false trust signal. If the next PR could fix it, don't.
+- **Use the cheapest layer:** a unit test, then an existing gate, then one browser scenario.
+- **CI time is a budget.** If a PR adds over 30 seconds to CI, or slows `pnpm build`, which most jobs
+  repeat, say so and offer a cut. More parallel jobs won't help: 20 run at once, and a PR uses 7 to 14.
+- **Build the simplest sufficient thing,** and batch compatible work into one PR.
+- **If a check costs more than it protects,** propose removing it. Until the owner agrees, never bypass it.
+- **The repository is the memory.** Record lasting decisions in it.
 
 ## Visual work
 

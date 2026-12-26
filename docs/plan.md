@@ -1,6 +1,6 @@
 # M2–M7 plan: the snapshot ledger
 
-Source: `docs/whitepaper.md` v0.21.1 (§2.3, §2.5, §3, §4.4, §4.6, §4.8, §6.1, §8, §9). This file
+Source: `docs/whitepaper.md` v0.21.2 (§2.3, §2.5, §3, §4.4, §4.6, §4.8, §6.1, §8, §9). This file
 records current state and has the lowest authority (§0.8): feature files and gates win, then the
 whitepaper. M1's plan and the M0 plan follow below. Their "How each slice is built", Owner actions,
 Backlog and Assumptions still apply subject to current whitepaper §§0.4 and 6.7.
@@ -46,6 +46,32 @@ the merged `master` (run 51093439802, G-SELF 37 of 37), and G-TRACE enforces M2 
 there was no fix slice (`docs/qa/M3.md`; "M3 QA result", below). The nightly passed on the commit it checked (run
 51769087964, G-SELF 41 of 41), and G-TRACE enforces M3 since PR 9, the last of them. What stays open blocks
 nothing and is listed under "M3 QA result".
+
+## M4 build order
+
+Approved by the owner on 2026-12-26. Eight PRs. Slices that touch the same pages or files share one, because
+every PR costs a CI round, a review and a rebase of the others (ADR-0133).
+
+| PR | Slices | Branch | Waits for | Status |
+|---|---|---|---|---|
+| 1 | S4.1, S4.2: fixture chain, published documents, record files; the production configuration | `m4/s4.1-fixture-chain` | nothing | todo |
+| 2 | S4.8: OG images | `m4/s4.8-og-images` | nothing; any time before PR 7 | todo |
+| 3 | S4.3a, S4.3b: G-CHAIN, G-HEADERS, G-MOCK, G-REPRO; `/verify/` in G-LH; the verifier's step 4 (`gate-change`) | `gate-change/verifiable-site-gates` | PR 1 | todo |
+| 4 | S4.9, S4.10: `/verify/` in its three modes | `m4/s4.9-verify` | PR 1 | todo |
+| 5 | S4.4, S4.5: the fingerprint, `/chain/` and `/key/`. Review point 1, with PR 4 | `m4/s4.5-chain-pages` | PR 3 | todo |
+| 6 | S4.6, S4.7: the post verification section. Review point 2 | `m4/s4.6-verification-section` | PR 5: G-LINK fails a link to a missing `/chain/` | todo |
+| 7 | S4.11: M4 QA run | `m4/s4.11-qa` | PRs 1 to 6, and a green nightly started after the last merges | todo |
+| 8 | Enforce M4 in G-TRACE (`gate-change`) | `gate-change/enforce-m4` | PR 7 and its fixes | todo |
+
+- **At most two PRs in CI at once.** An ordinary PR takes 7 of the account's 20 jobs, a `gate-change` PR 14, and
+  each merge starts 7 more on `master`. Past 20 they queue.
+- **Aim for about 20 browser scenarios in the whole milestone.** Most of M4 is data, which Vitest checks, and
+  G-CHAIN checks the whole built chain and every document on every PR. Scenarios are for what a visitor does,
+  the seeds in whitepaper §7, one per R-ID, and the trust signals: the TEST-chain label, and what `/verify/`
+  accepts and rejects.
+- **PRs 1 and 2 report `pnpm build`'s time before and after.** Almost every CI job repeats the build.
+- **The mock site isn't capped** (owner, 2026-12-26). The fixture chain has one block, so it adds few pages. Add
+  no mock pages for M4 unless a scenario needs one.
 
 ## M3 review order
 
@@ -227,7 +253,8 @@ ADR-0003).
 | S2.1 G-BOUNDARY, the `snapshot` mutation area, the TEST-key allowlist (`gate-change`) | `gate-change/g-boundary` | G-BOUNDARY (new), G-MUT, G-SECRETS, G-SELF | done (PR #90, ADR-0103) |
 | Validation by impact: quick without G-MUT, CI's plan job (`gate-change`, ADR-0116) | `gate-change/validation-by-impact` | G-MUT, G-REPRO, G-BDD, G-VIS, G-A11Y, G-RATCHET, G-SELF | done (PR #112) |
 | Mutation testing on the protocol core and two privacy files, nightly only (`gate-change`, ADR-0126) | `gate-change/mutation-scope` | G-MUT, G-RATCHET, G-SELF | done (PR #135, ADR-0126) |
-| One shared browser cache in CI, and a warning when the saved mutation results are missing (`gate-change`, ADR-0132) | `gate-change/shared-browser-cache` | none (workflows only) | in review |
+| One shared browser cache in CI, and a warning when the saved mutation results are missing (`gate-change`, ADR-0132) | `gate-change/shared-browser-cache` | none (workflows only) | done (PR #144, ADR-0132) |
+| Checks earn their place, and the M4 build order (`gate-change`, ADR-0133) | `gate-change/lean-m4` | none (guidance only) | in review |
 | S2.2 G-COPY (`gate-change`) | none | none | dropped (ADR-0104) |
 | S2.3 Copy-coverage scenarios | none | none | dropped (ADR-0104) |
 | S2.4 Markdown only | `m2/s2.4-markdown-only` | G-UNIT, G-DEPS, G-VIS | done (PR #96) |
@@ -251,16 +278,16 @@ ADR-0003).
 | S2.22 Publication boundary scenarios (QA F3) | `m2/s2.22-boundary-scenarios` | G-BDD | done (PR #126) |
 | S2.23 `domutils` advisories | `m2/s2.23-domutils-advisory` | G-DEPS | done (PR #128, ADR-0122) |
 | S4.1 Fixture chain and published documents | `m4/s4.1-fixture-chain` | G-BDD, G-REPRO, G-HTML | todo |
-| S4.2 Production Worker configuration | `m4/s4.2-production-config` | G-HEADERS | todo |
-| S4.3a G-CHAIN with the TypeScript verifier (`gate-change`) | `gate-change/g-chain` | G-CHAIN (new), G-SELF | todo |
+| S4.2 Production Worker configuration | in S4.1's PR | G-HEADERS | todo |
+| S4.3a G-CHAIN with the TypeScript verifier (`gate-change`) | in S4.3b's PR | G-CHAIN (new), G-SELF | todo |
 | S4.3b G-HEADERS, G-MOCK, G-REPRO (`gate-change`) | `gate-change/verifiable-site-gates` | G-HEADERS, G-MOCK, G-REPRO, G-SELF | todo |
-| S4.4 Fingerprint | `m4/s4.4-fingerprint` | G-GOLD, G-UNIT, G-MUT | todo |
-| S4.5 `/chain/`, its records and `/key/` | `m4/s4.5-chain-pages` | G-BDD, G-LH, G-A11Y | todo |
+| S4.4 Fingerprint | in S4.5's PR | G-GOLD, G-UNIT, G-MUT | todo |
+| S4.5 `/chain/` and `/key/` | `m4/s4.5-chain-pages` | G-BDD, G-LH, G-A11Y | todo |
 | S4.6 Post verification section | `m4/s4.6-verification-section` | G-BDD, G-UNIT | todo |
 | S4.7 Verification-section scenarios | in S4.6's PR | G-BDD | todo |
 | S4.8 OG images | `m4/s4.8-og-images` | G-BDD, G-DEPS, G-REDACT | todo |
-| S4.9 `/verify/`: document mode, no-JS procedure | `m4/s4.9-verify-document` | G-BDD, G-JS, G-NOJS, G-A11Y | todo |
-| S4.10 `/verify/`: website and checkpoint modes | `m4/s4.10-verify-site` | G-BDD, G-JS | todo |
+| S4.9 `/verify/`: document mode, no-JS procedure | `m4/s4.9-verify` | G-BDD, G-JS, G-NOJS, G-A11Y | todo |
+| S4.10 `/verify/`: website and checkpoint modes | in S4.9's PR | G-BDD, G-JS | todo |
 | S4.11 M4 QA run | `m4/s4.11-qa` | none | todo |
 | S5.1 Resolve, prepare and the no-op | `m5/s5.1-resolve-prepare` | G-BDD, G-UNIT | todo |
 | S5.2 Rehearsal and the TEST signer | `m5/s5.2-rehearse` | G-BDD, G-UNIT | todo |
@@ -332,7 +359,7 @@ report is in `docs/qa/M<n>.md`.
 | M3 | The strict-tier code meets every strict rule, with G-MUT at its limit for `ec` | S3.1, S3.2, S3.8, S3.9. **Met:** `ec` 100 (limit 90), nightly run 51769087964 |
 | M3 | The light-tier code is accepted by its smoke scenarios and preview evidence, and meets G-LH, G-JS and G-A11Y | S3.3 to S3.9. **Met:** run 51766062037, `docs/preview/m3/` and `docs/qa/M3.md`. G-LH left out `/about/`, which was measured by hand ("M3 QA result"); the gate covers it since PR 9 (ADR-0131) |
 | M4 | `curl -s <preview>/posts/<slug>.md \| sha256sum` equals the hash the post page shows | S4.7 (scenario), S4.11 (on the preview) |
-| M4 | The hash of each `/chain/<h>.json` header starts with `0000` | S4.5 |
+| M4 | The hash of each `/chain/<h>.json` header starts with `0000` | S4.1, S4.5 |
 | M4 | G-CHAIN is green, and red on its patches | S4.3a |
 | M4 | `/verify/` accepts a document and the whole site, and rejects a one-byte change, a re-mined header and a forged record, within its JS budget; with JS off it shows the command-line procedure | S4.9, S4.10 |
 | M5 | Both implementations' fixtures are byte-identical; each accepts the other's and rejects every adversarial case (moved from M2, ADR-0099) | S2.16, S5.12a to S5.12c |
@@ -570,7 +597,8 @@ document stays in whitepaper §2.3, without a gate.
 - **R-IDs:** R-CRY-03, R-CRY-09, R-CRY-17, R-CNT-02. **Gates:** G-BDD, G-REPRO, G-HTML.
 - **Adds:** every `preview` build commits a TEST genesis and mines and signs block 1 with the TEST
   key, `code` set to the commit (§4.3), deterministically; `/posts/<slug>.md`, `/work/<slug>.md`,
-  `/log/<id>.json`, `/site.json` (Markdown as `text/plain; charset=utf-8`) and `/manifest.json`.
+  `/log/<id>.json`, `/site.json` (Markdown as `text/plain; charset=utf-8`), `/manifest.json`, and `/chain.json` and
+  `/chain/<h>.json` (moved from S4.5: G-CHAIN and `/verify/` read them).
 - **Feature:** `features/verification/raw-documents.feature` (§7 seed: the raw bytes hash to the
   manifest's entry) and `features/verification/manifest.feature` (the leaves rebuild the tip's
   root).
@@ -585,9 +613,9 @@ document stays in whitepaper §2.3, without a gate.
 
 - **R-IDs:** R-CRY-06. **Gates:** G-CHAIN (new), G-SELF.
 - **Adds:** G-CHAIN runs the TypeScript verifier over the built site. The reference verifier
-  joins G-CHAIN and G-KAT in S5.12c (ADR-0099). Patches `G-CHAIN--block-1-byte-changed.patch` (§6.4) and the stand-in
-  `G-CHAIN--re-mined-header.patch`.
-- **Exit criteria:** G-CHAIN green on `master` and red on both patches.
+  joins G-CHAIN and G-KAT in S5.12c (ADR-0099). Patch `G-CHAIN--block-1-byte-changed.patch`
+  (§6.4). The re-mined header needs no patch of its own: the verifier's tests cover it (ADR-0133).
+- **Exit criteria:** G-CHAIN green on `master` and red on its patch.
 
 ### S4.3b G-HEADERS, G-MOCK, G-REPRO (`gate-change`)
 
@@ -603,11 +631,11 @@ document stays in whitepaper §2.3, without a gate.
 - **Adds:** `src/lib/chain/fingerprint.ts` (§4.4.4), a 16×16 SVG with its label from `site.yml`;
   golden SVGs. Patch `G-GOLD--random-fingerprint.patch` (§6.4; G-GOLD and G-REPRO).
 
-### S4.5 `/chain/`, its records and `/key/`
+### S4.5 `/chain/` and `/key/`
 
 - **R-IDs:** R-CRY-03, R-CRY-04, R-CRY-10, R-CNT-02. **Gates:** G-BDD, G-LH, G-A11Y.
 - **Adds:** `/chain/` newest first (fingerprint, hash, time, code), genesis as identity with its
-  message, the TEST-chain label; `/chain.json` and `/chain/<h>.json`; `/key/`.
+  message, the TEST-chain label; `/key/`.
 - **Feature:** `features/verification/chain.feature` (§7 seed "Block fingerprint": each header
   hash starts with `0000`, and its fingerprint's first row is empty). Its scenarios also check that
   the TEST-chain label is visible: it is a trust signal (whitepaper §6.1).
@@ -653,7 +681,7 @@ document stays in whitepaper §2.3, without a gate.
 ### S4.11 M4 QA run
 
 - **Gates:** none. `docs/qa/M4.md`, including the `curl … | sha256sum` check on the preview.
-- **Before it runs** (owner, `gate-change`; found by M2's QA): correct step 4 of
+- **Before it runs** (in PR 3 of the M4 build order; found by M2's QA): correct step 4 of
   `.claude/agents/verifier.md`. The leaf is `SHA-256(0x00 ‖ contentHash ‖ UTF-8(path))`, the root is
   the header's `root`, the file is `/chain/<h>.json`, and posts and a chain exist from M4, not M2.
 
@@ -880,11 +908,10 @@ S4.5), and a post shows its hash and proof in its verification section (S4.6, S4
 
 ## Spec conflicts
 
-One open; resolved entries follow.
+None open; resolved entries follow.
 
-- **`client:load`** (open, found in M3's PR 9). §4.5 says `/verify/` and `/search/` load with `client:load`,
-  which G-DEPS rejects too (ADR-0012 §5). Decide it with S4.9, the first of the two.
-
+- **`client:load`** (found in M3's PR 9; resolved by whitepaper 0.21.2, ADR-0127). §4.5 said `/verify/` and
+  `/search/` load with a directive that G-DEPS rejects. They load plain script files, as the scenes do.
 - **`client:visible`** (found in S3.4, ADR-0127; resolved by whitepaper 0.21.1 and the `spec-change` that
   followed it). R-ASC-04, §4.5 and R-ASC-04's summary in `docs/requirements.yml` named an Astro directive
   that G-DEPS rejects. All three now say what ADR-0127 decided: plain script files whose motion waits until

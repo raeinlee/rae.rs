@@ -32,6 +32,13 @@ stronger. This file summarizes the whitepaper and CLAUDE.md; where they differ, 
   `docs/requirements.yml`. Harness behavior is tagged `@harness`. Any other `@R-…` tag fails
   G-TRACE.
 
+## Keep the suite fast
+
+- A browser scenario costs up to 1.5 seconds of CI in each of three engines, and one that builds the
+  site can take 20. Write one for what a visitor does or must be able to trust. Test the variants,
+  edge cases and file contents in Vitest (ADR-0133).
+- Don't write a scenario for something a gate already checks on every page or on the whole chain.
+
 ## Never weaken a test
 
 - No `.skip`, `.only` or `.todo`, and no Gherkin tag that skips, focuses or expects a failure
