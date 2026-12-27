@@ -1,5 +1,5 @@
 // G-REPRO: two clean builds of the same commit are byte-identical. Owner-controlled (whitepaper
-// §2.4, §6.1, P6, R-NFR-08; ADR-0022).
+// §2.4, §6.1, P6, R-NFR-08; ADR-0022, ADR-0136).
 //
 //   node gates/scripts/repro.ts      writes $GATE_RESULT
 //
@@ -7,7 +7,8 @@
 // into two new temporary directories with different paths, so nothing ignored comes along: no
 // dist/, no .astro/, no other cache. Each copy gets its own node_modules folder whose entries link
 // to the repository's packages, without the hidden tool caches (.vite, .astro, ...) kept there.
-// `pnpm build` runs in each, one after the other. The two dist/ trees are then compared byte for
+// `pnpm build` runs in each, one after the other, the second time with no network, so a build that
+// fetches anything fails. The two dist/ trees are then compared byte for
 // byte: every file missing on either side and every file that differs is listed by path.
 //
 // gates/repro-allowlist.json excuses a difference by its exact path in dist/. It starts empty, and
@@ -15,6 +16,7 @@
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
+  appendFileSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -170,7 +172,12 @@ export function sourceFiles(root: string): string[] {
   return [...files].filter((path) => existsSync(join(root, path))).sort();
 }
 
-/** A node_modules folder in `dir` whose entries link to the repository's, without tool caches. */
+/**
+ * A node_modules folder in `dir` whose entries link to the repository's, without tool caches.
+ * pnpm would take it for one that needs an install, and run that before the build: the install
+ * follows the links and rewrites the commands in the repository's own .bin, to point into a copy
+ * that is then removed. The setting that stops it goes in the copy, so every build there has it.
+ */
 function linkPackages(root: string, dir: string): void {
   const from = join(root, 'node_modules');
   if (!existsSync(from)) return;
@@ -180,6 +187,7 @@ function linkPackages(root: string, dir: string): void {
     if (name.startsWith('.') && !PACKAGE_DIRS.has(name)) continue;
     symlinkSync(join(from, name), join(to, name));
   }
+  appendFileSync(join(dir, 'pnpm-workspace.yaml'), '\nverifyDepsBeforeRun: false\n');
 }
 
 /** Copies the source into `dir`, an empty folder, and links the packages. */
@@ -225,16 +233,32 @@ export function removeCopies(dirs: string[], remove: typeof rmSync = rmSync): vo
 
 const tail = (text: string) => text.trimEnd().split('\n').slice(-OUTPUT_LINES).join('\n');
 
+/** The command that runs another with no network, not even this machine's own addresses. */
+const OFFLINE: Partial<Record<string, string[]>> = {
+  // A network namespace of its own. The user namespace lets an ordinary user make one.
+  linux: ['unshare', '--map-current-user', '--net', '--'],
+  darwin: ['sandbox-exec', '-p', '(version 1)(allow default)(deny network*)'],
+};
+
+/** How to run a command with no network on a platform. */
+export function offline(platform: string): string[] {
+  const command = OFFLINE[platform];
+  if (command) return command;
+  throw new Error(`G-REPRO has no way to deny the network on ${platform}.`);
+}
+
 /**
- * Runs `pnpm build` in a folder, with `env` added to the environment. Returns what went wrong, or
- * null when it wrote dist/.
+ * Runs `pnpm build` in a folder, with `env` added to the environment, and through the command
+ * `through` when there is one. Returns what went wrong, or null when it wrote dist/.
  */
 export function buildIn(
   dir: string,
   timeoutMs = BUILD_TIMEOUT_MS,
   env: NodeJS.ProcessEnv = {},
+  through: string[] = [],
 ): string | null {
-  const out = spawnSync('pnpm', ['build'], {
+  const command = [...through, 'pnpm', 'build'];
+  const out = spawnSync(command[0] as string, command.slice(1), {
     cwd: dir,
     env: { ...process.env, ...env },
     encoding: 'utf8',
@@ -259,15 +283,18 @@ interface Reproduction {
 
 /** Copies, builds twice and compares. The copies are removed whatever happens. */
 function reproduce(root: string, timeoutMs: number): Reproduction {
+  const noNetwork = offline(process.platform);
   const dirs = cleanCopies(root);
   try {
     const problems: string[] = [];
     const seconds: number[] = [];
     BUILDS.forEach((name, i) => {
+      const denied = name === 'second';
       const started = performance.now();
-      const problem = buildIn(dirs[i] as string, timeoutMs);
+      const problem = buildIn(dirs[i] as string, timeoutMs, {}, denied ? noNetwork : []);
       seconds.push(Math.round((performance.now() - started) / 100) / 10);
-      if (problem !== null) problems.push(`The ${name} build ${problem}`);
+      const how = denied ? '\nIt ran with no network.' : '';
+      if (problem !== null) problems.push(`The ${name} build ${problem}${how}`);
     });
     if (problems.length > 0) return { files: 0, differences: [], problems, seconds };
     const [first, second] = dirs.map((dir) => join(dir, 'dist')) as [string, string];

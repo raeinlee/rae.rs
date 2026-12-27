@@ -183,6 +183,12 @@ jobs:
             exit 1
           fi
 
+      # G-REPRO builds once with no network, in a network namespace (ADR-0136). Ubuntu lets no ordinary
+      # user make one until this is off. Only the bare runner's jobs run G-REPRO.
+      - name: Let G-REPRO build without a network
+        if: ${{ !matrix.in_image }}
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       # The runner is called directly, not through a package.json script, because
       # package.json is not owner-controlled (ADR-0002).
       - name: Run this job's gates
