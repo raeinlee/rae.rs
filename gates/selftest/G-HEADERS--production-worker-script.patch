@@ -1,0 +1,17 @@
+Self-test patch (whitepaper §6.4, ADR-0002, ADR-0136). Must be caught by: G-HEADERS.
+The production Worker's configuration, and only that one, gains a Worker script. Cloudflare applies
+_headers to static assets only, so production's responses could lack every R-NFR-06 header.
+
+diff --git a/wrangler.production.jsonc b/wrangler.production.jsonc
+index eee08c3..cc0cbeb 100644
+--- a/wrangler.production.jsonc
++++ b/wrangler.production.jsonc
+@@ -9,6 +9,8 @@
+ {
+   "$schema": "node_modules/wrangler/config-schema.json",
+   "name": "rae-rs",
++  // Self-test (gates/selftest): a Worker script in production only. G-HEADERS must fail.
++  "main": "src/worker.ts",
+   "compatibility_date": "2026-11-27",
+   // The site's only address until it has a domain; turned off then (S7.4).
+   "workers_dev": true,

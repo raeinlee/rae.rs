@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  DEPLOY_CONFIGS,
   deployConfigProblems,
   headerProblems,
   headersFor,
@@ -292,6 +293,7 @@ function project(files: Record<string, string>): string {
 
 const SITE = {
   'wrangler.jsonc': WRANGLER,
+  'wrangler.production.jsonc': WRANGLER,
   'dist/_headers': HEADERS_FILE,
   'dist/index.html': '<!doctype html>',
   'dist/404.html': '<!doctype html>',
@@ -354,8 +356,22 @@ describe('headersGate', () => {
     );
   });
 
-  it("passes on the repository's own deploy config and headers", () => {
-    expect(deployConfigProblems(readFileSync(join(ROOT, 'wrangler.jsonc'), 'utf8'))).toEqual([]);
+  it('checks the production configuration too, naming it (§4.6.5)', () => {
+    const worker =
+      '{"main":"w.ts","assets":{"directory":"./dist","not_found_handling":"404-page"}}';
+    const { code, result } = run(project({ ...SITE, 'wrangler.production.jsonc': worker }));
+    expect(code).toBe(1);
+    expect(result.problems).toEqual([
+      'wrangler.production.jsonc sets "main": Cloudflare does not apply _headers to responses a Worker script makes.',
+    ]);
+    const { 'wrangler.production.jsonc': _, ...none } = SITE;
+    expect(run(project(none)).result.problems).toEqual(['wrangler.production.jsonc is missing.']);
+  });
+
+  it("passes on the repository's own deploy configs and headers", () => {
+    for (const file of DEPLOY_CONFIGS) {
+      expect(deployConfigProblems(readFileSync(join(ROOT, file), 'utf8'), file)).toEqual([]);
+    }
     const own = parseHeadersFile(readFileSync(join(ROOT, 'public', '_headers'), 'utf8'));
     expect(own.problems).toEqual([]);
     expect(headerProblems(headersFor(own.rules, NOT_FOUND_PROBE))).toEqual([]);
