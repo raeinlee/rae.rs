@@ -4,13 +4,14 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ALLOWLIST_FILE,
   buildIn,
@@ -19,6 +20,7 @@ import {
   compareTrees,
   type Difference,
   excuse,
+  offline,
   parseAllowlist,
   removeCopies,
   reproGate,
@@ -57,6 +59,18 @@ writeFileSync('dist/index.html', '<p>' + name + '</p>');
 writeFileSync('dist/same.txt', 'same');
 writeFileSync('dist/' + name + '.txt', 'x');`;
 
+/** Each build asks a server on this machine for its page, which takes a network, if only loopback. */
+const NEEDS_NETWORK = `import { createServer } from 'node:http';
+const server = createServer((_, response) => response.end('<p>same</p>'));
+await new Promise((resolve, reject) => {
+  server.once('error', reject);
+  server.listen(0, '127.0.0.1', resolve);
+});
+const page = await (await fetch('http://127.0.0.1:' + server.address().port)).text();
+mkdirSync('dist');
+writeFileSync('dist/index.html', page);
+process.exit(0);`;
+
 /** A directory tree from repo-relative paths. */
 function tree(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), 'repro-tree-'));
@@ -83,6 +97,7 @@ let made: string[] = [];
 afterEach(() => {
   removeCopies(made);
   made = [];
+  vi.unstubAllEnvs();
 });
 
 describe('parseAllowlist', () => {
@@ -228,6 +243,34 @@ describe('cleanCopies', () => {
     }
   });
 
+  // pnpm installs before a script when node_modules looks out of date, which a copy's always does.
+  // That install rewrote the commands in the repository's own .bin, to point into the copy.
+  // `pnpm exec`, which starts the gates and these tests, turns it off for what it starts.
+  it('builds in a copy without pnpm installing anything first', () => {
+    const manifest = {
+      name: 'fixture',
+      private: true,
+      scripts: { build: 'node build.mjs' },
+      dependencies: { local: 'link:./local' },
+    };
+    const root = site(
+      SAME,
+      {
+        '.gitignore': 'node_modules/\n',
+        'package.json': JSON.stringify(manifest),
+        'pnpm-workspace.yaml': 'packages: []\n',
+        'local/package.json': '{"name":"local","version":"1.0.0"}',
+      },
+      { 'node_modules/local/package.json': '{"name":"local","version":"1.0.0"}' },
+    );
+    vi.stubEnv('pnpm_config_verify_deps_before_run', undefined);
+    const dir = cleanCopy(root, 'g-repro-install');
+    made = [dir];
+    expect(buildIn(dir)).toBeNull();
+    expect(readdirSync(join(dir, 'node_modules'))).toEqual(['local']);
+    expect(readFileSync(join(root, 'pnpm-workspace.yaml'), 'utf8')).toBe('packages: []\n');
+  });
+
   it('works without node_modules', () => {
     made = cleanCopies(gitRepo({ 'a.txt': 'a' }));
     for (const dir of made) expect(existsSync(join(dir, 'node_modules'))).toBe(false);
@@ -371,6 +414,18 @@ describe('reproGate', () => {
     expect(result.problems[0]).toMatch(/^The first build failed \(exit code \d+\)/);
     expect(result.problems[1]).toMatch(/^The second build failed/);
     expect(result.metrics.files).toBe(0);
+  });
+
+  it('fails a build that needs the network: the second one has none (R-NFR-08)', () => {
+    const { status, result } = gate(site(NEEDS_NETWORK));
+    expect(status).toBe(1);
+    expect(result.problems).toHaveLength(1);
+    expect(result.problems[0]).toMatch(/^The second build failed \(exit code \d+\)/);
+    expect(result.problems[0]).toMatch(/It ran with no network\.$/);
+  });
+
+  it('fails, rather than build with the network, where it cannot take it away', () => {
+    expect(() => offline('win32')).toThrow('G-REPRO has no way to deny the network on win32.');
   });
 
   it('passes the time limit to the builds', () => {
