@@ -9,6 +9,7 @@
 import { jcs } from '../chain/jcs.ts';
 import { logSchema, postSchema, workSchema } from '../content/collections.ts';
 import { mockFlag, REQUIRED, requireStrings } from '../content/site.ts';
+import type { ProjectedDocument } from './document.ts';
 import { checkMarkdown } from './markdown.ts';
 import {
   checkValues,
@@ -20,12 +21,6 @@ import {
   STARTS_WITH_W,
   sourceText,
 } from './source.ts';
-
-/** A published document: its path (§4.4.3) and its bytes. */
-export interface ProjectedDocument {
-  path: string;
-  bytes: Uint8Array;
-}
 
 /** The projection refused a source. The message starts with the source's path. */
 export class ProjectionError extends Error {

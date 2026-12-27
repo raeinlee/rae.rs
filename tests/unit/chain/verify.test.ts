@@ -5,6 +5,7 @@ import {
   type Chain,
   isEquivocation,
   verifyChain,
+  verifyCheckpoint,
   verifyDocument,
   verifyRecord,
   verifyWebsite,
@@ -314,6 +315,28 @@ describe('verifying one document', () => {
     expect(verifyDocument(cut, claim, { height: 3, hash: kept.hash })).toEqual(
       failed('checkpoint'),
     );
+  });
+});
+
+describe('verifying a checkpoint', () => {
+  const chain = chainOf(GENESIS, ONE, TWO);
+
+  it('accepts a block the chain holds, genesis and the tip included, and returns it', () => {
+    for (const [height, header] of [GENESIS, ONE, TWO].entries()) {
+      expect(verifyCheckpoint(chain, { height, hash: hashOf(header) })).toEqual({
+        valid: true,
+        value: chain.blocks[height],
+      });
+    }
+  });
+
+  it('refuses another block at that height, and a height past the tip', () => {
+    expect(verifyCheckpoint(chain, { height: 1, hash: hashOf(OTHER_ONE) })).toEqual({
+      valid: false,
+      step: 'checkpoint',
+      reason: 'block 1 is not the one the checkpoint kept',
+    });
+    expect(verifyCheckpoint(chain, { height: 3, hash: hashOf(TWO) })).toEqual(failed('checkpoint'));
   });
 });
 

@@ -256,11 +256,18 @@ export const verifyDocument = (
     if (!provesLeaf(claim, leafHash(sha256(claim.bytes), claim.path), header.root)) {
       throw new StepError('proof', `the proof does not check against block ${claim.height}`);
     }
-    if (checkpoint && chain.blocks[checkpoint.height]?.hash !== checkpoint.hash) {
-      throw new StepError(
-        'checkpoint',
-        `block ${checkpoint.height} is not the one the checkpoint kept`,
-      );
-    }
+    if (checkpoint) heldBlock(chain, checkpoint);
     return block;
   });
+
+/** Verifies that a verified chain still holds the block a visitor kept. Returns that block. */
+export const verifyCheckpoint = (chain: Chain, checkpoint: Checkpoint): Result<Block> =>
+  run(() => heldBlock(chain, checkpoint));
+
+function heldBlock({ blocks }: Chain, { height, hash }: Checkpoint): Block {
+  const block = blocks[height];
+  if (block?.hash !== hash) {
+    throw new StepError('checkpoint', `block ${height} is not the one the checkpoint kept`);
+  }
+  return block;
+}

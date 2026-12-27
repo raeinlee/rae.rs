@@ -12,8 +12,8 @@ import {
 } from '../chain/jcs.ts';
 import { sha256 } from '../crypto/hash.ts';
 import { bytesToHex } from '../crypto/hex.ts';
+import type { ProjectedDocument } from './document.ts';
 import { inclusionProof, leafHash, merkleRoot } from './merkle.ts';
-import type { ProjectedDocument } from './project.ts';
 
 export interface ManifestEntry {
   path: string;
