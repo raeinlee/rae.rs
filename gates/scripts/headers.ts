@@ -1,11 +1,11 @@
 // G-HEADERS: security headers on every response. Owner-controlled (whitepaper §2.4, §6.1,
-// R-NFR-06, OD-4; ADR-0019).
+// R-NFR-06, OD-4; ADR-0019, ADR-0136).
 //
 //   node gates/scripts/headers.ts      writes $GATE_RESULT
 //
 // A test on the deploy config, run on the built site:
-// - wrangler.jsonc serves ./dist as static assets, with the 404 page and no Worker script,
-//   because Cloudflare applies _headers only to static assets;
+// - wrangler.jsonc and wrangler.production.jsonc (§4.6.5) each serve ./dist as static assets, with
+//   the 404 page and no Worker script, because Cloudflare applies _headers only to static assets;
 // - dist/_headers, read the way Cloudflare reads it, gives every path the site serves (every file
 //   in dist/, and an address it doesn't serve, which gets the 404 page) every R-NFR-06 header;
 // - the content security policy allows no inline script and no script from another origin.
@@ -30,6 +30,9 @@ export const REQUIRED_HEADERS = [
 
 /** An address no page has. Cloudflare answers it with the 404 page, which needs the headers too. */
 export const NOT_FOUND_PROBE = '/no-page-has-this-address/';
+
+/** The two Workers' configurations: engineering's and production's (§4.6.5). */
+export const DEPLOY_CONFIGS = ['wrangler.jsonc', 'wrangler.production.jsonc'] as const;
 
 /** HSTS must last at least a year. */
 const HSTS_MIN_AGE = 31_536_000;
@@ -206,44 +209,42 @@ const isObject = (v: unknown): v is Data =>
 
 const NO_WORKER = 'Cloudflare does not apply _headers to responses a Worker script makes.';
 
-function workerProblems(config: Data): string[] {
-  const problems = 'main' in config ? [`wrangler.jsonc sets "main": ${NO_WORKER}`] : [];
+function workerProblems(file: string, config: Data): string[] {
+  const problems = 'main' in config ? [`${file} sets "main": ${NO_WORKER}`] : [];
   const envs = isObject(config.env) ? Object.entries(config.env) : [];
   for (const [name, env] of envs) {
     if (isObject(env) && 'main' in env) {
-      problems.push(`wrangler.jsonc sets "main" in env.${name}: ${NO_WORKER}`);
+      problems.push(`${file} sets "main" in env.${name}: ${NO_WORKER}`);
     }
   }
   return problems;
 }
 
-function assetProblems(config: Data): string[] {
+function assetProblems(file: string, config: Data): string[] {
   const assets = isObject(config.assets) ? config.assets : {};
   const dir = assets.directory;
   const problems: string[] = [];
   if (typeof dir !== 'string' || dir.replace(/^\.\//, '').replace(/\/+$/, '') !== 'dist') {
     const shown = typeof dir === 'string' ? JSON.stringify(dir) : 'nothing';
-    problems.push(`wrangler.jsonc must serve assets from ./dist, not ${shown}.`);
+    problems.push(`${file} must serve assets from ./dist, not ${shown}.`);
   }
   if (assets.not_found_handling !== '404-page') {
-    problems.push('wrangler.jsonc must set assets.not_found_handling to "404-page" (R-CNT-02).');
+    problems.push(`${file} must set assets.not_found_handling to "404-page" (R-CNT-02).`);
   }
   if (assets.run_worker_first !== undefined && assets.run_worker_first !== false) {
-    problems.push(
-      'wrangler.jsonc sets assets.run_worker_first: every response must be a static asset.',
-    );
+    problems.push(`${file} sets assets.run_worker_first: every response must be a static asset.`);
   }
   return problems;
 }
 
-/** What in wrangler.jsonc would stop Cloudflare serving dist/ as static assets with _headers. */
-export function deployConfigProblems(text: string): string[] {
-  const parsed = ts.parseConfigFileTextToJson('wrangler.jsonc', text);
+/** What in a deploy config would stop Cloudflare serving dist/ as static assets with _headers. */
+export function deployConfigProblems(text: string, file = 'wrangler.jsonc'): string[] {
+  const parsed = ts.parseConfigFileTextToJson(file, text);
   const config: unknown = parsed.config;
   if (parsed.error !== undefined || !isObject(config)) {
-    return ['wrangler.jsonc is not a JSON object (JSON with comments allowed).'];
+    return [`${file} is not a JSON object (JSON with comments allowed).`];
   }
-  return [...workerProblems(config), ...assetProblems(config)];
+  return [...workerProblems(file, config), ...assetProblems(file, config)];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -259,12 +260,13 @@ function routesOf(dist: string): string[] | string {
 }
 
 function check(root: string): { paths: string[]; problems: string[] } {
-  const config = join(root, 'wrangler.jsonc');
-  const problems = existsSync(config)
-    ? deployConfigProblems(readFileSync(config, 'utf8'))
-    : ['wrangler.jsonc is missing.'];
+  const problems = DEPLOY_CONFIGS.flatMap((name) => {
+    const config = join(root, name);
+    if (!existsSync(config)) return [`${name} is missing.`];
+    return deployConfigProblems(readFileSync(config, 'utf8'), name);
+  });
   const paths = routesOf(join(root, 'dist'));
-  if (typeof paths === 'string') return { paths: [], problems: [...problems, paths] };
+  if (typeof paths === 'string') return { paths: [], problems: [paths, ...problems] };
   const file = join(root, 'dist', '_headers');
   if (!existsSync(file)) {
     problems.push(
