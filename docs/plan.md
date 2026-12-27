@@ -1,6 +1,6 @@
 # M2–M7 plan: the snapshot ledger
 
-Source: `docs/whitepaper.md` v0.21.2 (§2.3, §2.5, §3, §4.4, §4.6, §4.8, §6.1, §8, §9). This file
+Source: `docs/whitepaper.md` v0.21.3 (§2.3, §2.5, §3, §4.4, §4.6, §4.8, §6.1, §8, §9). This file
 records current state and has the lowest authority (§0.8): feature files and gates win, then the
 whitepaper. M1's plan and the M0 plan follow below. Their "How each slice is built", Owner actions,
 Backlog and Assumptions still apply subject to current whitepaper §§0.4 and 6.7.
@@ -54,9 +54,9 @@ every PR costs a CI round, a review and a rebase of the others (ADR-0133).
 
 | PR | Slices | Branch | Waits for | Status |
 |---|---|---|---|---|
-| 1 | S4.1, S4.2: fixture chain, published documents, record files; the production configuration | `m4/s4.1-fixture-chain` | nothing | in review |
-| 2 | S4.8: OG images | `m4/s4.8-og-images` | nothing; any time before PR 7 | in review |
-| 3 | S4.3a, S4.3b: G-CHAIN, G-HEADERS, G-MOCK, G-REPRO; `/verify/` in G-LH; the verifier's step 4 (`gate-change`) | `gate-change/verifiable-site-gates` | PR 1 | todo |
+| 1 | S4.1, S4.2: fixture chain, published documents, record files; the production configuration | `m4/s4.1-fixture-chain` | nothing | done (PR #147) |
+| 2 | S4.8: OG images | `m4/s4.8-og-images` | nothing; any time before PR 7 | done (PR #146, and #148) |
+| 3 | S4.3a, S4.3b: G-CHAIN, G-HEADERS, G-MOCK, G-REPRO; `/verify/` in G-LH; the verifier's step 4 (`gate-change`) | `gate-change/verifiable-site-gates` | PR 1 | in review |
 | 4 | S4.9, S4.10: `/verify/` in its three modes | `m4/s4.9-verify` | PR 1 | todo |
 | 5 | S4.4, S4.5: the fingerprint, `/chain/` and `/key/`. Review point 1, with PR 4 | `m4/s4.5-chain-pages` | PR 3 | todo |
 | 6 | S4.6, S4.7: the post verification section. Review point 2 | `m4/s4.6-verification-section` | PR 5: G-LINK fails a link to a missing `/chain/` | todo |
@@ -277,15 +277,15 @@ ADR-0003).
 | S2.21 Repeated link definitions (QA F2) | `m2/s2.21-repeated-definitions` | G-UNIT, G-MUT | done (PR #125, ADR-0120) |
 | S2.22 Publication boundary scenarios (QA F3) | `m2/s2.22-boundary-scenarios` | G-BDD | done (PR #126) |
 | S2.23 `domutils` advisories | `m2/s2.23-domutils-advisory` | G-DEPS | done (PR #128, ADR-0122) |
-| S4.1 Fixture chain and published documents | `m4/s4.1-fixture-chain` | G-BDD, G-REPRO, G-HTML | in review (ADR-0135) |
-| S4.2 Production Worker configuration | in S4.1's PR | G-HEADERS | in review (ADR-0135) |
-| S4.3a G-CHAIN with the TypeScript verifier (`gate-change`) | in S4.3b's PR | G-CHAIN (new), G-SELF | todo |
-| S4.3b G-HEADERS, G-MOCK, G-REPRO (`gate-change`) | `gate-change/verifiable-site-gates` | G-HEADERS, G-MOCK, G-REPRO, G-SELF | todo |
+| S4.1 Fixture chain and published documents | `m4/s4.1-fixture-chain` | G-BDD, G-REPRO, G-HTML | done (PR #147, ADR-0135) |
+| S4.2 Production Worker configuration | in S4.1's PR | G-HEADERS | done (PR #147, ADR-0135) |
+| S4.3a G-CHAIN with the TypeScript verifier (`gate-change`) | in S4.3b's PR | G-CHAIN (new), G-SELF | in review (ADR-0136) |
+| S4.3b G-HEADERS, G-MOCK, G-REPRO (`gate-change`) | `gate-change/verifiable-site-gates` | G-HEADERS, G-MOCK, G-REPRO, G-SELF | in review (ADR-0136) |
 | S4.4 Fingerprint | in S4.5's PR | G-GOLD, G-UNIT, G-MUT | todo |
 | S4.5 `/chain/` and `/key/` | `m4/s4.5-chain-pages` | G-BDD, G-LH, G-A11Y | todo |
 | S4.6 Post verification section | `m4/s4.6-verification-section` | G-BDD, G-UNIT | todo |
 | S4.7 Verification-section scenarios | in S4.6's PR | G-BDD | todo |
-| S4.8 OG images | `m4/s4.8-og-images` | G-BDD, G-DEPS, G-REDACT | in review (ADR-0134) |
+| S4.8 OG images | `m4/s4.8-og-images` | G-BDD, G-DEPS, G-REDACT | done (PR #146, ADR-0134) |
 | S4.9 `/verify/`: document mode, no-JS procedure | `m4/s4.9-verify` | G-BDD, G-JS, G-NOJS, G-A11Y | todo |
 | S4.10 `/verify/`: website and checkpoint modes | in S4.9's PR | G-BDD, G-JS | todo |
 | S4.11 M4 QA run | `m4/s4.11-qa` | none | todo |
@@ -622,7 +622,8 @@ document stays in whitepaper §2.3, without a gate.
 - **R-IDs:** R-NFR-06, R-NFR-08, R-CNT-10. **Gates:** G-HEADERS, G-MOCK, G-REPRO, G-SELF.
 - **Adds:** G-HEADERS checks both Worker configurations; G-MOCK
   fails a production build that carries the TEST key; G-REPRO builds once without network on Linux,
-  and stops pnpm relinking `node_modules/.bin` in its copies. A patch for each change.
+  and stops pnpm relinking `node_modules/.bin` in its copies. A patch for each check; the
+  relinking is no check, so a unit test covers it (ADR-0136).
 - **Exit criteria:** each red on its patch. Lands before S4.5.
 
 ### S4.4 Fingerprint

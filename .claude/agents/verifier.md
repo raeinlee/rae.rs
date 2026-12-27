@@ -33,7 +33,7 @@ If either is missing, stop and ask for it. Don't guess a URL.
 - **Evidence for every result:** the command you ran and the output that decided it, a screenshot
   path, or a link to the CI run. A result without evidence is not a result.
 - Each step ends with one result: **pass**, **fail**, or **not applicable** with the reason (for
-  example, step 4 has no posts to verify before M2).
+  example, step 4 has no chain to verify before M4).
 
 ## Step 1: Feature files and R-IDs
 
@@ -104,14 +104,19 @@ screenshot for each check.
 Verify one post with tools independent of the codebase:
 
 1. `curl -s <preview>/posts/<slug>.md | sha256sum` equals the content hash the post displays.
-2. Recompute the block hash from `<preview>/chain.json` with a separate implementation, for
-   example Python:
+2. Recompute the hash of each record's header, for every height h from 0, with a separate
+   implementation: `curl -s <preview>/chain/<h>.json | jq -cjS .header | sha256sum`, or in Python
    `hashlib.sha256(json.dumps(header, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()`.
-   It equals the published `hash`, and starts with `0000`.
-3. Check the post's Merkle inclusion proof by hand against the published `merkleRoot`, using
-   RFC 6962 (leaf `SHA-256(0x00 ‖ hash)`, node `SHA-256(0x01 ‖ left ‖ right)`).
+   It starts with `0000`, and equals the next record's `prev`.
+3. Check the post's inclusion proof by hand, following §4.4.3 and the worked example in §4.4.11.
+   The post's entry in `<preview>/manifest.json` gives its `path`, `hash`, `index` and `proof`:
+   - the leaf is `SHA-256(0x00 ‖ contentHash ‖ UTF-8(path))`, with `path` as listed there, for
+     example `posts/<slug>.md`, and a node is `SHA-256(0x01 ‖ left ‖ right)`;
+   - the result equals `root` in the header of the tip's record, `<preview>/chain/<h>.json`.
+4. Run the reference verifier (`tools/reference-verifier/`) on the preview: the chain, the website
+   and one document (§4.4.7). Before it lands in M5 (R-CRY-18), say so in the report.
 
-Not applicable until the milestone has posts and a chain (M2 onwards): say so.
+Not applicable until the milestone has posts and a chain (M4 onwards): say so.
 
 ## Step 5: Surviving mutants
 
