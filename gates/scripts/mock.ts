@@ -1,5 +1,5 @@
 // G-MOCK: no mock content in a production build. Owner-controlled (whitepaper §2.3, §6.1,
-// R-CNT-10; ADR-0033, ADR-0034).
+// R-CNT-10; ADR-0033, ADR-0034, ADR-0136).
 //
 //   node gates/scripts/mock.ts      run from the repo root; writes $GATE_RESULT
 //
@@ -14,8 +14,8 @@
 //   rely only on the loader it guards;
 // - any file in dist/ contains mock text: a string of copy from src/content/_mock/site.yml, or
 //   the title of a mock entry (a string counts when it has at least two words);
-// - any file in dist/ shows the hash of a block in the fixtures ledger (ledger/fixtures/chain.json,
-//   from S2.3). Without that file there is nothing to compare, and the gate says so.
+// - any file in dist/ carries the TEST key (tests/fixtures/chain/test-key.json): its public half,
+//   which the genesis of every TEST chain names, or its seed (R-CRY-03).
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
@@ -27,7 +27,7 @@ import { cleanCopy, removeCopies } from './repro.ts';
 
 export const SAMPLE_SITE = 'tests/fixtures/sample-site';
 export const MOCK_DIR = 'src/content/_mock';
-export const FIXTURES_LEDGER = 'ledger/fixtures/chain.json';
+export const TEST_KEY = 'tests/fixtures/chain/test-key.json';
 /** The content root a build prepares and reads (§4.6.1, ADR-0109). */
 export const PREPARED_ROOT = 'src/generated/content';
 const MOCK_SITE = 'site.yml';
@@ -78,7 +78,7 @@ function sentences(value: unknown, path: string): [string, string][] {
 }
 
 export interface Needle {
-  /** The mock file and field the text comes from. */
+  /** The file and field the text comes from. */
   source: string;
   text: string;
 }
@@ -126,18 +126,20 @@ export function mockMarked(root: string, content: string): { files: string[]; pr
 }
 
 /**
- * The hash of every block in the fixtures ledger, null when there is none yet (before S2.3), or
- * why it can't be read.
+ * The TEST key as it could appear in a build: its public half, which the genesis of every TEST
+ * chain names, and its seed. Or why it can't be read.
  */
-export function fixtureHashes(root: string): string[] | null | string {
-  const path = join(root, FIXTURES_LEDGER);
-  if (!existsSync(path)) return null;
-  const unreadable = `${FIXTURES_LEDGER} is not a list of ledger entries with a "hash" (§4.4.2).`;
+export function testKeyStrings(root: string): Needle[] | string {
+  const unreadable = `${TEST_KEY} does not hold the TEST key's "publicKey" and "seed" (§4.4.11).`;
   try {
-    const data: unknown = JSON.parse(readFileSync(path, 'utf8'));
-    if (!Array.isArray(data)) return unreadable;
-    const hashes = data.map((e) => (isRecord(e) ? e.hash : undefined));
-    return hashes.every((h) => typeof h === 'string') ? (hashes as string[]) : unreadable;
+    const key: unknown = JSON.parse(readFileSync(join(root, TEST_KEY), 'utf8'));
+    if (!isRecord(key)) return unreadable;
+    const needles = ['publicKey', 'seed'].map((field) => ({
+      source: `${TEST_KEY} ${field}`,
+      text: key[field],
+    }));
+    const usable = needles.every(({ text }) => typeof text === 'string' && text !== '');
+    return usable ? (needles as Needle[]) : unreadable;
   } catch {
     return unreadable;
   }
@@ -194,12 +196,12 @@ interface Tally {
   files: number;
   mockItems: number;
   mockStrings: number;
-  fixtureBlocks: number;
+  testKeys: number;
 }
 
 interface Search {
   needles: Needle[];
-  hashes: string[];
+  testKey: Needle[];
 }
 
 /** Builds one content folder in a clean copy and searches its dist/. */
@@ -222,9 +224,9 @@ function checkBuild(root: string, content: string, search: Search, tally: Tally)
         tally.mockStrings += 1;
         problems.push(`${where} contains mock text: ${n.source}.`);
       }
-      for (const h of search.hashes.filter((h) => text.includes(normalize(h)))) {
-        tally.fixtureBlocks += 1;
-        problems.push(`${where} shows block ${h} of the fixtures ledger.`);
+      for (const n of search.testKey.filter((n) => text.includes(normalize(n.text)))) {
+        tally.testKeys += 1;
+        problems.push(`${where} carries the TEST key: ${n.source}.`);
       }
     }
   } finally {
@@ -235,17 +237,14 @@ function checkBuild(root: string, content: string, search: Search, tally: Tally)
 
 function check(root: string, tally: Tally): { problems: string[]; notes: string[] } {
   const { needles, problems } = mockStrings(root);
-  const notes: string[] = [];
-  const ledger = fixtureHashes(root);
-  if (typeof ledger === 'string') problems.push(ledger);
-  const hashes = Array.isArray(ledger) ? ledger : [];
-  if (ledger === null) notes.push('No fixtures ledger yet (S2.3): no blocks to look for.');
-  problems.push(...checkBuild(root, SAMPLE_SITE, { needles, hashes }, tally));
-  if (Array.isArray(ledger) && tally.fixtureBlocks === 0) {
-    notes.push(`${hashes.length} block(s) in the fixtures ledger, none of them in dist/.`);
-  }
-  notes.push("The owner's real build is checked by the publication gate (§4.6).");
-  return { problems, notes };
+  const key = testKeyStrings(root);
+  if (typeof key === 'string') problems.push(key);
+  const testKey = typeof key === 'string' ? [] : key;
+  problems.push(...checkBuild(root, SAMPLE_SITE, { needles, testKey }, tally));
+  return {
+    problems,
+    notes: ["The owner's real build is checked by the publication gate (§4.6)."],
+  };
 }
 
 export interface MockIo {
@@ -256,7 +255,7 @@ export interface MockIo {
 
 /** Runs G-MOCK. Returns the exit code: 0 pass, 1 fail. */
 export function mockGate(io: MockIo): number {
-  const tally: Tally = { builds: 0, files: 0, mockItems: 0, mockStrings: 0, fixtureBlocks: 0 };
+  const tally: Tally = { builds: 0, files: 0, mockItems: 0, mockStrings: 0, testKeys: 0 };
   let outcome: { problems: string[]; notes: string[] };
   try {
     outcome = check(io.root, tally);
@@ -267,7 +266,7 @@ export function mockGate(io: MockIo): number {
   const value =
     `${tally.builds} production build(s), ${tally.files} file(s) in dist/, ` +
     `${tally.mockItems} mock item(s), ${tally.mockStrings} mock string(s), ` +
-    `${tally.fixtureBlocks} fixtures-ledger block(s)`;
+    `${tally.testKeys} trace(s) of the TEST key`;
   const status = problems.length === 0 ? 'PASS' : 'FAIL';
   const lines = [...problems.map((p) => `  - ${p}`), ...notes.map((n) => `  ${n}`)];
   io.write(`\nmock: ${status}. ${value}.\n${lines.map((l) => `${l}\n`).join('')}`);

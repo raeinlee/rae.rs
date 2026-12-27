@@ -1,0 +1,18 @@
+Self-test patch (whitepaper §6.4, ADR-0002, ADR-0136). Must be caught by: G-MOCK.
+Production builds get the fixture chain that only previews may carry, signed with the public TEST
+key (R-CRY-03, R-CNT-10). The build itself still succeeds.
+
+diff --git a/src/lib/content/chain.ts b/src/lib/content/chain.ts
+index efb81b4..85d250c 100644
+--- a/src/lib/content/chain.ts
++++ b/src/lib/content/chain.ts
+@@ -99,7 +99,8 @@ function fixtureChain(cwd: string, documents: ProjectedDocument[]): Map<string,
+ export function buildChain(env: Env, cwd: string): void {
+   const target = join(cwd, CHAIN_ROOT);
+   rmSync(target, { recursive: true, force: true });
+-  if (buildMode(env) !== 'preview') return;
++  // Self-test (gates/selftest): the TEST chain in every build. G-MOCK must fail.
++  if (buildMode(env) === 'private') return;
+   for (const [path, bytes] of fixtureChain(cwd, readDocuments(cwd))) {
+     mkdirSync(dirname(join(target, path)), { recursive: true });
+     writeFileSync(join(target, path), bytes);
