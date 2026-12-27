@@ -70,7 +70,7 @@ describe('the settings in gates/lighthouserc.json', () => {
 });
 
 describe('lighthouseTargets', () => {
-  it('measures /, the first post, /work/, /about/, /chain/ and the not-found page (§6.1)', () => {
+  it('measures /, the first post, /work/, /about/, /chain/, /verify/ and the not-found page (§6.1)', () => {
     const routes = [
       page('/'),
       page('/about/'),
@@ -78,6 +78,7 @@ describe('lighthouseTargets', () => {
       page('/posts/'),
       page('/posts/b-post/'),
       page('/posts/a-post/'),
+      page('/verify/'),
       page('/work/'),
       NOT_FOUND,
     ];
@@ -88,6 +89,7 @@ describe('lighthouseTargets', () => {
         { name: 'work', url: '/work/' },
         { name: 'about', url: '/about/' },
         { name: 'chain', url: '/chain/' },
+        { name: 'verify', url: '/verify/' },
         { name: '404', url: '/404.html' },
       ],
       skipped: [],
@@ -97,7 +99,13 @@ describe('lighthouseTargets', () => {
   it('names the pages it skips because they are not built yet', () => {
     expect(lighthouseTargets([page('/'), NOT_FOUND])).toEqual({
       targets: [HOME, { name: '404', url: '/404.html' }],
-      skipped: ['post (/posts/<slug>/)', 'work (/work/)', 'about (/about/)', 'chain (/chain/)'],
+      skipped: [
+        'post (/posts/<slug>/)',
+        'work (/work/)',
+        'about (/about/)',
+        'chain (/chain/)',
+        'verify (/verify/)',
+      ],
     });
   });
 });
@@ -271,6 +279,7 @@ describe('lighthouseGate', () => {
       'post (/posts/<slug>/)',
       'work (/work/)',
       'chain (/chain/)',
+      'verify (/verify/)',
     ]);
     expect(result).not.toHaveProperty('skipped');
     expect(result.metrics).toMatchObject({
@@ -280,7 +289,7 @@ describe('lighthouseGate', () => {
       '404.lcp': 600,
     });
     expect(result.value).toBe(
-      'home: performance 100, LCP 600 ms, TBT 10 ms, CLS 0, SEO 100; about: performance 100, LCP 600 ms, TBT 10 ms, CLS 0, SEO 100; 404: performance 100, LCP 600 ms, TBT 10 ms, CLS 0, SEO 100; skipped: post, work, chain',
+      'home: performance 100, LCP 600 ms, TBT 10 ms, CLS 0, SEO 100; about: performance 100, LCP 600 ms, TBT 10 ms, CLS 0, SEO 100; 404: performance 100, LCP 600 ms, TBT 10 ms, CLS 0, SEO 100; skipped: post, work, chain, verify',
     );
     expect(existsSync(join(root, 'reports', 'lighthouse', 'lhr-0.json'))).toBe(true);
   });

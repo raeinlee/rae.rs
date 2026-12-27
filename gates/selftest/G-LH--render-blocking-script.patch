@@ -4,11 +4,11 @@ inline at the top of its <head> (455 kB gzipped), which the browser must downloa
 it can paint. Lighthouse's largest contentful paint goes past 1.5 s (R-NFR-01).
 
 diff --git a/src/components/Page.astro b/src/components/Page.astro
-index f8bd4f8..41a583e 100644
+index 0cead5b..fed6377 100644
 --- a/src/components/Page.astro
 +++ b/src/components/Page.astro
-@@ -38,12 +38,26 @@ const site = loadSite();
- const { title, description, canonical = true, published, jsonLd } = Astro.props;
+@@ -44,12 +44,26 @@ const draftSite = loadDrafts().site;
+ const { title, description, canonical = true, published, image, jsonLd } = Astro.props;
  const url = canonical ? canonicalUrl(Astro.url.pathname) : undefined;
  const sections = navSections(await getCollection('posts'), await getCollection('work'));
 +
