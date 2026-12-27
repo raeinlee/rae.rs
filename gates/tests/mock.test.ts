@@ -4,13 +4,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  fixtureHashes,
   MOCK_DIR,
   mockGate,
   mockMarked,
   mockStrings,
   PREPARED_ROOT,
   SAMPLE_SITE,
+  TEST_KEY,
+  testKeyStrings,
 } from '../scripts/mock.ts';
 import { type Files, gitRepo } from './git-repo.ts';
 
@@ -56,6 +57,7 @@ function repo(extra: Files = {}): string {
   return gitRepo({
     'package.json': JSON.stringify({ scripts: { build: 'node build.mjs' } }),
     'build.mjs': BUILD,
+    [TEST_KEY]: JSON.stringify({ label: 'TEST', seed: 'cd34', publicKey: 'AB12' }),
     [`${MOCK_DIR}/site.yml`]: MOCK_SITE,
     [`${MOCK_DIR}/posts/a.md`]: post(['title: "A mock post title"', 'mock: true']),
     [`${MOCK_DIR}/posts/pi.md`]: post(['title: "π"', 'mock: true']),
@@ -136,31 +138,21 @@ describe('mockMarked', () => {
   });
 });
 
-describe('fixtureHashes', () => {
-  it('is null without a fixtures ledger, as before S2.3', () => {
-    expect(fixtureHashes(repo())).toBeNull();
+describe('testKeyStrings', () => {
+  it("reads the repository's TEST key: its public half and its seed", () => {
+    const strings = testKeyStrings(ROOT);
+    expect(strings).toEqual([
+      { source: `${TEST_KEY} publicKey`, text: expect.stringMatching(/^[0-9a-f]{64}$/) },
+      { source: `${TEST_KEY} seed`, text: expect.stringMatching(/^[0-9a-f]{64}$/) },
+    ]);
   });
 
-  it('reads the hash of every block in the fixtures ledger', () => {
-    const root = repo({
-      'ledger/fixtures/chain.json': JSON.stringify([
-        { header: {}, hash: 'AB12' },
-        { header: {}, hash: 'cd34' },
-      ]),
-    });
-    expect(fixtureHashes(root)).toEqual(['AB12', 'cd34']);
-  });
-
-  it('says why a fixtures ledger it cannot read was not checked', () => {
-    const notJson = repo({ 'ledger/fixtures/chain.json': '[' });
-    const noHash = repo({ 'ledger/fixtures/chain.json': '[{"header":{}}]' });
-    const notList = repo({ 'ledger/fixtures/chain.json': '{}' });
-    const notEntries = repo({ 'ledger/fixtures/chain.json': '[1]' });
-    for (const root of [notJson, noHash, notList, notEntries]) {
-      expect(fixtureHashes(root)).toBe(
-        'ledger/fixtures/chain.json is not a list of ledger entries with a "hash" (§4.4.2).',
-      );
+  it('says why a TEST key it cannot read was not checked', () => {
+    const problem = `${TEST_KEY} does not hold the TEST key's "publicKey" and "seed" (§4.4.11).`;
+    for (const text of ['[', 'null', '{}', '{"publicKey":"AB12"}', '{"publicKey":"","seed":""}']) {
+      expect(testKeyStrings(repo({ [TEST_KEY]: text }))).toBe(problem);
     }
+    expect(testKeyStrings(mkdtempSync(join(tmpdir(), 'g-mock-no-key-')))).toBe(problem);
   });
 });
 
@@ -169,16 +161,15 @@ describe('mockGate', () => {
     const { code, out, result } = run(repo());
     expect(code).toBe(0);
     expect(out).toContain(
-      'mock: PASS. 1 production build(s), 1 file(s) in dist/, 0 mock item(s), 0 mock string(s), 0 fixtures-ledger block(s).',
+      'mock: PASS. 1 production build(s), 1 file(s) in dist/, 0 mock item(s), 0 mock string(s), 0 trace(s) of the TEST key.',
     );
-    expect(out).toContain('No fixtures ledger yet (S2.3)');
     expect(out).toContain("The owner's real build is checked by the publication gate (§4.6).");
     expect(result.metrics).toEqual({
       builds: 1,
       files: 1,
       mockItems: 0,
       mockStrings: 0,
-      fixtureBlocks: 0,
+      testKeys: 0,
     });
   });
 
@@ -243,29 +234,28 @@ describe('mockGate', () => {
     expect(result.metrics.mockStrings).toBe(2);
   });
 
-  it('fails when dist/ shows a block of the fixtures ledger', () => {
-    const ledger = { 'ledger/fixtures/chain.json': JSON.stringify([{ header: {}, hash: 'AB12' }]) };
-    const unused = run(repo(ledger));
-    expect(unused.code).toBe(0);
-    expect(unused.out).toContain('1 block(s) in the fixtures ledger, none of them in dist/.');
-    const used = run(repo({ ...ledger, [`${SAMPLE_SITE}/out/chain.json`]: '{"hash":"ab12"}' }));
-    expect(used.code).toBe(1);
-    expect(used.result.problems).toEqual([
-      `dist/chain.json (from ${SAMPLE_SITE}) shows block AB12 of the fixtures ledger.`,
+  it('fails when a production build carries the TEST key, however it is written', () => {
+    const { code, result } = run(
+      repo({
+        [`${SAMPLE_SITE}/out/chain/0.json`]: '{"header":{"key":"ab12"}}',
+        [`${SAMPLE_SITE}/out/key/index.html`]: '<p>CD34</p>',
+      }),
+    );
+    expect(code).toBe(1);
+    expect(result.problems).toEqual([
+      `dist/chain/0.json (from ${SAMPLE_SITE}) carries the TEST key: ${TEST_KEY} publicKey.`,
+      `dist/key/index.html (from ${SAMPLE_SITE}) carries the TEST key: ${TEST_KEY} seed.`,
     ]);
-    expect(used.result.metrics.fixtureBlocks).toBe(1);
+    expect(result.metrics.testKeys).toBe(2);
   });
 
-  it('fails when the fixtures ledger cannot be read, or mock files cannot', () => {
+  it('fails when the TEST key cannot be read, or mock files cannot', () => {
     const { result } = run(
-      repo({
-        'ledger/fixtures/chain.json': '[',
-        [`${MOCK_DIR}/log/bad.yml`]: 'title: [unclosed\n',
-      }),
+      repo({ [TEST_KEY]: '[', [`${MOCK_DIR}/log/bad.yml`]: 'title: [unclosed\n' }),
     );
     expect(result.problems).toEqual([
       `${MOCK_DIR}/log/bad.yml is not valid YAML.`,
-      'ledger/fixtures/chain.json is not a list of ledger entries with a "hash" (§4.4.2).',
+      `${TEST_KEY} does not hold the TEST key's "publicKey" and "seed" (§4.4.11).`,
     ]);
   });
 
