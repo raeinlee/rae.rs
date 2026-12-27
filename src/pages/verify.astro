@@ -1,0 +1,20 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter, not the template.
+// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
+// The address of /verify/ (R-CNT-02). This file only puts the site's shell, which is light-tier
+// code, around the page: everything the page says and does is in verify/, which is strict and may
+// not import the shell itself (ADR-0137). It also hands the page the TEST chain's label (R-CRY-03),
+// light too, on the same condition as /chain/ and /key/ (ADR-0139).
+import Page from '../components/Page.astro';
+import TestChain from '../components/TestChain.astro';
+import { loadLedger } from '../lib/content/ledger.ts';
+import { loadSite } from '../lib/content/site.ts';
+import Verify from './verify/_Verify.astro';
+
+const { verify, meta, chain } = loadSite();
+const ledger = loadLedger(chain.fingerprint);
+---
+
+<Page title={verify.title} description={meta.verifyDescription}>
+  <Verify>{ledger?.test && <TestChain />}</Verify>
+</Page>

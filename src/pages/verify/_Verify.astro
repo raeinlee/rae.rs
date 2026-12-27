@@ -1,0 +1,132 @@
+---
+// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
+// The verification page (R-CRY-12): a document, the whole website, or a kept checkpoint, checked in
+// the browser. Without JavaScript the tool is hidden and the command-line procedure takes its place
+// (R-CNT-09); neither needs a script to swap, so nothing moves while the page loads. The empty svg
+// lets Safari show a page that has a script while its fonts are on their way (ADR-0130). The slot is
+// for the TEST chain's label.
+import { loadSite } from '../../lib/content/site.ts';
+import { SITE_ADDRESS } from '../../lib/page/feeds.ts';
+import { commandLines } from '../../lib/verify/commands.ts';
+
+const { verify: copy } = loadSite();
+const commands = commandLines(SITE_ADDRESS);
+---
+
+<svg class="shown-early" aria-hidden="true"></svg>
+<h1>{copy.heading}</h1>
+<slot />
+<div class="tool" data-island="verify" data-copy={JSON.stringify(copy)}>
+  <p>{copy.intro}</p>
+  <section aria-labelledby="verify-document">
+    <h2 id="verify-document">{copy.document.heading}</h2>
+    <p>{copy.document.intro}</p>
+    <label for="verify-file">{copy.document.file}</label>
+    <input type="file" id="verify-file" name="file" />
+    <label for="verify-text">{copy.document.text}</label>
+    <textarea id="verify-text" name="text" rows="4" spellcheck="false"></textarea>
+    <button type="button" name="paste">{copy.document.check}</button>
+  </section>
+  <section aria-labelledby="verify-website">
+    <h2 id="verify-website">{copy.website.heading}</h2>
+    <p>{copy.website.intro}</p>
+    <button type="button" name="website">{copy.website.check}</button>
+  </section>
+  <section aria-labelledby="verify-checkpoint">
+    <h2 id="verify-checkpoint">{copy.checkpoint.heading}</h2>
+    <p>{copy.checkpoint.intro}</p>
+    <label for="verify-height">{copy.checkpoint.height}</label>
+    <input type="text" id="verify-height" name="height" inputmode="numeric" autocomplete="off" />
+    <label for="verify-hash">{copy.checkpoint.hash}</label>
+    <input type="text" id="verify-hash" name="hash" autocomplete="off" spellcheck="false" />
+    <button type="button" name="checkpoint">{copy.checkpoint.check}</button>
+  </section>
+  <div class="result" role="status"></div>
+</div>
+<noscript>
+  <p>{copy.commands.intro}</p>
+  <p>{copy.commands.document}</p>
+  <pre>{commands.document}</pre>
+  <p>{copy.commands.proof}</p>
+  <pre>{commands.proof}</pre>
+  <p>{copy.commands.chain}</p>
+  <pre>{commands.chain}</pre>
+</noscript>
+
+<script>
+  import { startVerify } from '../../lib/verify/island.ts';
+
+  for (const tool of document.querySelectorAll<HTMLElement>('[data-island="verify"]')) {
+    startVerify(tool);
+  }
+</script>
+
+<style>
+  @media (scripting: none) {
+    .tool { display: none; }
+  }
+
+  /* Draws nothing and takes no room. WebKit counts it as content if it is over 32 px square. */
+  .shown-early {
+    position: absolute;
+    width: 3rem;
+    height: 3rem;
+    pointer-events: none;
+  }
+
+  section, .result:not(:empty) {
+    margin: 0 0 var(--space);
+    padding: var(--space) 0 0;
+    border-top: 1px solid var(--rule);
+  }
+
+  label, input, textarea, button {
+    display: block;
+    box-sizing: border-box;
+    max-width: 100%;
+    font: var(--size-small) / var(--leading) var(--font-mono);
+  }
+
+  input, textarea {
+    width: 100%;
+    margin: 0 0 calc(var(--space) / 2);
+  }
+
+  input[type='text'], textarea, button {
+    padding: 0.4em 0.6em;
+    color: var(--fg);
+    background: var(--bg);
+    border: 1px solid var(--muted);
+    border-radius: 0;
+  }
+
+  textarea { resize: vertical; }
+
+  button {
+    cursor: pointer;
+    text-align: start;
+    white-space: normal;
+  }
+
+  pre { white-space: pre-wrap; margin: 0 0 var(--space); }
+
+  /* The script writes the result without this component's scope. */
+  .result :global(.verdict) { font-size: var(--size-large); font-weight: 600; }
+  .result :global(.accepted), .result :global(.passed) { color: var(--accent); }
+  .result :global(ol) { margin: 0 0 var(--space); padding: 0 0 0 1.5em; }
+  .result :global(li) { padding: 0 0 var(--space); }
+  .result :global(li p) { margin: 0; }
+  .result :global(.failed), .result :global(.keep) { font-weight: 600; }
+
+  .result :global(.passed),
+  .result :global(.failed),
+  .result :global(.side),
+  .result :global(dl) {
+    font: var(--size-small) / var(--leading) var(--font-mono);
+  }
+
+  .result :global(.failed) { font-weight: 600; }
+  .result :global(.side), .result :global(dt) { color: var(--muted); }
+  .result :global(dl) { margin: 0 0 calc(var(--space) / 2); }
+  .result :global(dd) { margin: 0 0 0 1.5em; }
+</style>

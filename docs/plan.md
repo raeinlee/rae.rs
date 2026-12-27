@@ -56,9 +56,9 @@ every PR costs a CI round, a review and a rebase of the others (ADR-0133).
 |---|---|---|---|---|
 | 1 | S4.1, S4.2: fixture chain, published documents, record files; the production configuration | `m4/s4.1-fixture-chain` | nothing | done (PR #147) |
 | 2 | S4.8: OG images | `m4/s4.8-og-images` | nothing; any time before PR 7 | done (PR #146, and #148) |
-| 3 | S4.3a, S4.3b: G-CHAIN, G-HEADERS, G-MOCK, G-REPRO; `/verify/` in G-LH; the verifier's step 4 (`gate-change`) | `gate-change/verifiable-site-gates` | PR 1 | in review |
-| 4 | S4.9, S4.10: `/verify/` in its three modes | `m4/s4.9-verify` | PR 1 | todo |
-| 5 | S4.4, S4.5: the fingerprint, `/chain/` and `/key/`. Review point 1, with PR 4 | `m4/s4.5-chain-pages` | PR 3 | in review |
+| 3 | S4.3a, S4.3b: G-CHAIN, G-HEADERS, G-MOCK, G-REPRO; `/verify/` in G-LH; the verifier's step 4 (`gate-change`) | `gate-change/verifiable-site-gates` | PR 1 | done (PR #149) |
+| 4 | S4.9, S4.10: `/verify/` in its three modes | `m4/s4.9-verify` | PR 1, and a `gate-change` to one G-DEPS test | in review |
+| 5 | S4.4, S4.5: the fingerprint, `/chain/` and `/key/`. Review point 1, with PR 4 | `m4/s4.5-chain-pages` | PR 3 | done (PR #151) |
 | 6 | S4.6, S4.7: the post verification section. Review point 2 | `m4/s4.6-verification-section` | PR 5: G-LINK fails a link to a missing `/chain/` | todo |
 | 7 | S4.11: M4 QA run | `m4/s4.11-qa` | PRs 1 to 6, and a green nightly started after the last merges | todo |
 | 8 | Enforce M4 in G-TRACE (`gate-change`) | `gate-change/enforce-m4` | PR 7 and its fixes | todo |
@@ -279,15 +279,15 @@ ADR-0003).
 | S2.23 `domutils` advisories | `m2/s2.23-domutils-advisory` | G-DEPS | done (PR #128, ADR-0122) |
 | S4.1 Fixture chain and published documents | `m4/s4.1-fixture-chain` | G-BDD, G-REPRO, G-HTML | done (PR #147, ADR-0135) |
 | S4.2 Production Worker configuration | in S4.1's PR | G-HEADERS | done (PR #147, ADR-0135) |
-| S4.3a G-CHAIN with the TypeScript verifier (`gate-change`) | in S4.3b's PR | G-CHAIN (new), G-SELF | in review (ADR-0136) |
-| S4.3b G-HEADERS, G-MOCK, G-REPRO (`gate-change`) | `gate-change/verifiable-site-gates` | G-HEADERS, G-MOCK, G-REPRO, G-SELF | in review (ADR-0136) |
-| S4.4 Fingerprint | in S4.5's PR | G-GOLD, G-UNIT, G-MUT | in review (ADR-0139) |
-| S4.5 `/chain/` and `/key/` | `m4/s4.5-chain-pages` | G-BDD, G-LH, G-A11Y | in review (ADR-0139) |
+| S4.3a G-CHAIN with the TypeScript verifier (`gate-change`) | in S4.3b's PR | G-CHAIN (new), G-SELF | done (PR #149, ADR-0136) |
+| S4.3b G-HEADERS, G-MOCK, G-REPRO (`gate-change`) | `gate-change/verifiable-site-gates` | G-HEADERS, G-MOCK, G-REPRO, G-SELF | done (PR #149, ADR-0136) |
+| S4.4 Fingerprint | in S4.5's PR | G-GOLD, G-UNIT, G-MUT | done (PR #151, ADR-0139) |
+| S4.5 `/chain/` and `/key/` | `m4/s4.5-chain-pages` | G-BDD, G-LH, G-A11Y | done (PR #151, ADR-0139) |
 | S4.6 Post verification section | `m4/s4.6-verification-section` | G-BDD, G-UNIT | todo |
 | S4.7 Verification-section scenarios | in S4.6's PR | G-BDD | todo |
 | S4.8 OG images | `m4/s4.8-og-images` | G-BDD, G-DEPS, G-REDACT | done (PR #146, ADR-0134) |
-| S4.9 `/verify/`: document mode, no-JS procedure | `m4/s4.9-verify` | G-BDD, G-JS, G-NOJS, G-A11Y | todo |
-| S4.10 `/verify/`: website and checkpoint modes | in S4.9's PR | G-BDD, G-JS | todo |
+| S4.9 `/verify/`: document mode, no-JS procedure | `m4/s4.9-verify` | G-BDD, G-JS, G-NOJS, G-A11Y | in review (ADR-0137) |
+| S4.10 `/verify/`: website and checkpoint modes | in S4.9's PR | G-BDD, G-JS | in review (ADR-0137) |
 | S4.11 M4 QA run | `m4/s4.11-qa` | none | todo |
 | S5.1 Resolve, prepare and the no-op | `m5/s5.1-resolve-prepare` | G-BDD, G-UNIT | todo |
 | S5.2 Rehearsal and the TEST signer | `m5/s5.2-rehearse` | G-BDD, G-UNIT | todo |
