@@ -16,6 +16,18 @@ import {
   type SiteFile,
   siteDocuments,
 } from '../../../src/lib/content/site.ts';
+import { VERIFY_STRINGS } from '../../../src/lib/verify/copy.ts';
+
+/** The verification page's strings, as site.yml nests them: at most one level under `verify`. */
+const verifyCopy = (tag: string) => {
+  const nested: Record<string, unknown> = {};
+  for (const path of VERIFY_STRINGS) {
+    const [, group, name] = path.split('.') as [string, string, string?];
+    const text = `${tag} ${path}`;
+    nested[group] = name ? { ...(nested[group] as object), [name]: text } : text;
+  }
+  return nested;
+};
 
 const copy = (tag: string) => ({
   lang: `${tag}-lang`,
@@ -61,6 +73,7 @@ const copy = (tag: string) => ({
     aboutDescription: `${tag} about description`,
     chainDescription: `${tag} chain description`,
     keyDescription: `${tag} key description`,
+    verifyDescription: `${tag} verify description`,
     notFoundDescription: `${tag} nf description`,
     personName: `${tag} person`,
   },
@@ -93,6 +106,7 @@ const copy = (tag: string) => ({
     keyLabel: `${tag} key keyLabel`,
     hashLabel: `${tag} key hashLabel`,
   },
+  verify: verifyCopy(tag),
 });
 
 const REAL = 'root/site.yml';
@@ -148,6 +162,7 @@ describe('the strings the pages use', () => {
       'meta.aboutDescription',
       'meta.chainDescription',
       'meta.keyDescription',
+      'meta.verifyDescription',
       'meta.notFoundDescription',
       'meta.personName',
       'private.draftMarker',
@@ -169,6 +184,7 @@ describe('the strings the pages use', () => {
       'key.intro',
       'key.keyLabel',
       'key.hashLabel',
+      ...VERIFY_STRINGS,
     ]);
     expect(GROUPS).toEqual([
       'lang',
@@ -186,6 +202,7 @@ describe('the strings the pages use', () => {
       'private',
       'chain',
       'key',
+      'verify',
     ]);
     expect(LINK_LISTS).toEqual(['homeSections.contactLinks']);
   });

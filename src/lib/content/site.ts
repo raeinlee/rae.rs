@@ -9,6 +9,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { readImageHosts } from '../images/hosts.ts';
+import { VERIFY_STRINGS, type VerifyCopy } from '../verify/copy.ts';
 import { CHAIN_STRINGS, type ChainCopy, type KeyCopy } from './chain-copy.ts';
 import { buildMode, LOG_KINDS, preparedRoot, sourceRootName } from './collections.ts';
 import { readPreviewList } from './drafts.ts';
@@ -86,6 +87,7 @@ export interface Copy {
     aboutDescription: string;
     chainDescription: string;
     keyDescription: string;
+    verifyDescription: string;
     notFoundDescription: string;
     personName: string;
   };
@@ -94,6 +96,8 @@ export interface Copy {
   /** The chain page and the key page (R-CNT-02). */
   chain: ChainCopy;
   key: KeyCopy;
+  /** The verification page (R-CRY-12). */
+  verify: VerifyCopy;
 }
 
 export interface Site extends Copy {
@@ -148,10 +152,12 @@ export const REQUIRED = [
   'meta.aboutDescription',
   'meta.chainDescription',
   'meta.keyDescription',
+  'meta.verifyDescription',
   'meta.notFoundDescription',
   'meta.personName',
   'private.draftMarker',
   ...CHAIN_STRINGS,
+  ...VERIFY_STRINGS,
 ];
 
 /** The paths in REQUIRED that hold a list of links, each with a label and an address. */
