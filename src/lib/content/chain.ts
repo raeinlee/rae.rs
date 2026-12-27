@@ -25,8 +25,8 @@ import { mirrorFiles } from '../chain/mirrors.ts';
 import { recordBytes } from '../chain/record.ts';
 import { signBlockHash } from '../chain/signature.ts';
 import { bytesToHex, hexToBytes } from '../crypto/hex.ts';
+import type { ProjectedDocument } from '../snapshot/document.ts';
 import { buildManifest, manifestBytes } from '../snapshot/manifest.ts';
-import type { ProjectedDocument } from '../snapshot/project.ts';
 import { buildMode, DOCUMENTS_ROOT } from './collections.ts';
 
 /** The manifest and the chain's files, by their path on the site, written for the build. */

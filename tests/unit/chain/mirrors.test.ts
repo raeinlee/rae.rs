@@ -2,8 +2,8 @@
 // TEST blocks only.
 
 import { describe, expect, it } from 'vitest';
-import { jcs } from '../../../src/lib/chain/jcs.ts';
-import { mirrorFiles } from '../../../src/lib/chain/mirrors.ts';
+import { jcs, jcsBytes } from '../../../src/lib/chain/jcs.ts';
+import { listedRecords, mirrorFiles } from '../../../src/lib/chain/mirrors.ts';
 import { GENESIS, ONE, seal, TWO } from './test-chain.ts';
 
 const text = (bytes: Uint8Array | undefined) => new TextDecoder().decode(bytes);
@@ -41,5 +41,31 @@ describe('mirrorFiles', () => {
     expect(() => mirrorFiles(RECORDS.slice(1), 250)).toThrow('record 0 says height 1');
     const spaced = new TextEncoder().encode(`${text(RECORDS[0])} `);
     expect(() => mirrorFiles([spaced], 250)).toThrow('canonical');
+  });
+});
+
+describe('listedRecords', () => {
+  const list = JSON.parse(text(mirrorFiles(RECORDS, 250).get('chain.json')));
+
+  it("gives back each record's exact bytes, whatever its timestamp status", () => {
+    expect(listedRecords(jcsBytes(list))).toEqual(RECORDS);
+    const ots = { status: 'anchored', bitcoin: 900000 };
+    const blocks = list.blocks.map((block: object) => ({ ...block, ots }));
+    expect(listedRecords(jcsBytes({ ...list, blocks }))).toEqual(RECORDS);
+  });
+
+  it.each([
+    ['another version', { ...list, v: 2 }, 'chain.v must be the integer 1'],
+    ['a time that is not an integer', { ...list, asOf: '250' }, 'chain.asOf must be an integer'],
+    ['blocks that are not a list', { ...list, blocks: {} }, 'chain.blocks must be a list'],
+    ['a field too many', { ...list, more: 1 }, 'chain must have exactly the fields'],
+    ['a block without its record', { ...list, blocks: [{ ots: {} }] }, 'chain.blocks[0] must'],
+  ])('refuses %s', (_, value, reason) => {
+    expect(() => listedRecords(jcsBytes(value))).toThrow(reason);
+  });
+
+  it('refuses a list that is not canonical', () => {
+    const spaced = new TextEncoder().encode(JSON.stringify(list, null, 1));
+    expect(() => listedRecords(spaced)).toThrow('canonical');
   });
 });
