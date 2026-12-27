@@ -1,0 +1,9 @@
+{
+  "id": "G-CHAIN",
+  "title": "Chain and website",
+  "order": 190,
+  "blocking": true,
+  "profiles": ["pr", "quick"],
+  "needs": ["build"],
+  "run": ["pnpm exec node gates/scripts/chain.ts"]
+}
