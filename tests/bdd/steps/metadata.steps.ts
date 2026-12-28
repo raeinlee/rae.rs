@@ -76,6 +76,8 @@ function expectedCopy(): Map<string, { title: string; description: string }> {
     ['/posts/', { title: site.posts.listTitle, description: site.meta.postsDescription }],
     ['/work/', { title: site.work.title, description: site.meta.workDescription }],
     ['/about/', { title: site.about.title, description: site.meta.aboutDescription }],
+    ['/chain/', { title: site.chain.title, description: site.meta.chainDescription }],
+    ['/key/', { title: site.key.title, description: site.meta.keyDescription }],
     ['/404.html', { title: site.notFound.title, description: site.meta.notFoundDescription }],
   ]);
   for (const post of publishedPosts()) {

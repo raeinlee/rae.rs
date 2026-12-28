@@ -5,3 +5,8 @@
 export function isoDay(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
+
+/** A Unix time as YYYY-MM-DDThh:mm:ssZ, in UTC. Throws a RangeError when no date can hold it. */
+export function isoSecond(seconds: number): string {
+  return new Date(seconds * 1000).toISOString().replace('.000Z', 'Z');
+}

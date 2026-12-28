@@ -1,0 +1,19 @@
+---
+// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
+// The label of a TEST chain (R-CRY-03), a trust signal: right under the heading of each page that
+// shows the chain or its key.
+import { loadSite } from '../lib/content/site.ts';
+
+const { testLabel } = loadSite().chain;
+---
+
+<p class="test-chain">{testLabel}</p>
+
+<style>
+  .test-chain {
+    padding: calc(var(--space) / 2) 0;
+    border-top: 1px solid var(--fg);
+    border-bottom: 1px solid var(--fg);
+    font-weight: 600;
+  }
+</style>

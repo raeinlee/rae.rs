@@ -18,6 +18,9 @@ let manifest: Download;
 let records: Buffer[] = [];
 let documents = new Map<string, Download>();
 
+/** The record files "the chain the site serves" downloaded, from genesis to the tip. */
+export const servedRecords = (): readonly Buffer[] => records;
+
 async function download(request: APIRequestContext, path: string): Promise<Download> {
   const response = await request.get(path, { maxRedirects: 0 });
   expect(response.status(), path).toBe(200);

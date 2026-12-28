@@ -9,6 +9,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { readImageHosts } from '../images/hosts.ts';
+import { CHAIN_STRINGS, type ChainCopy, type KeyCopy } from './chain-copy.ts';
 import { buildMode, LOG_KINDS, preparedRoot, sourceRootName } from './collections.ts';
 import { readPreviewList } from './drafts.ts';
 import type { LogKind } from './log.ts';
@@ -83,11 +84,16 @@ export interface Copy {
     postsDescription: string;
     workDescription: string;
     aboutDescription: string;
+    chainDescription: string;
+    keyDescription: string;
     notFoundDescription: string;
     personName: string;
   };
   /** The private preview (R-PUB-04): the words that mark a draft wherever it shows. */
   private: { draftMarker: string };
+  /** The chain page and the key page (R-CNT-02). */
+  chain: ChainCopy;
+  key: KeyCopy;
 }
 
 export interface Site extends Copy {
@@ -140,9 +146,12 @@ export const REQUIRED = [
   'meta.postsDescription',
   'meta.workDescription',
   'meta.aboutDescription',
+  'meta.chainDescription',
+  'meta.keyDescription',
   'meta.notFoundDescription',
   'meta.personName',
   'private.draftMarker',
+  ...CHAIN_STRINGS,
 ];
 
 /** The paths in REQUIRED that hold a list of links, each with a label and an address. */
