@@ -206,8 +206,10 @@ describe('clientImports', () => {
     ]);
   });
 
-  it('finds nothing in the site as it is today', () => {
-    expect(clientImports(ROOT)).toEqual({ packages: [], problems: [] });
+  it('ships no package but the two /verify/ needs (R-CRY-12, ADR-0138)', () => {
+    const { packages, problems } = clientImports(ROOT);
+    expect(problems).toEqual([]);
+    expect(['@noble/curves', '@noble/hashes']).toEqual(expect.arrayContaining(packages));
   });
 });
 
