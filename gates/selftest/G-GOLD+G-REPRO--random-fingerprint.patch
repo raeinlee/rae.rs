@@ -1,0 +1,16 @@
+Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-GOLD, G-REPRO.
+Math.random() in fingerprint rendering. Each unset cell is drawn as set half the time, so the same
+block hash no longer gives the same drawing, and two builds of /chain/ differ (P6, R-CRY-10).
+
+diff --git a/src/lib/chain/fingerprint.ts b/src/lib/chain/fingerprint.ts
+--- a/src/lib/chain/fingerprint.ts
++++ b/src/lib/chain/fingerprint.ts
+@@ -10,7 +10,7 @@
+ /** A row's set cells as path commands, one closed box for each run of neighbours. */
+ function rowRuns(row: string, y: number): string {
+   // The two-character cells of the text form, as one character each.
+-  const cells = row.replaceAll(SET, '1').replaceAll(UNSET, '0');
++  const cells = row.replaceAll(SET, '1').replaceAll(UNSET, () => (Math.random() < 0.5 ? '1' : '0'));
+   return [...cells.matchAll(/1+/g)]
+     .map(({ 0: run, index }) => `M${index} ${y}h${run.length}v1h-${run.length}z`)
+     .join('');
