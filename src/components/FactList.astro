@@ -1,0 +1,39 @@
+---
+// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
+// Labelled values of a block or a key: whole hashes, monospace and selectable (§5.5), which wrap
+// on a narrow screen. A message keeps its line breaks.
+interface Props {
+  facts: { label: string; value: string; time?: boolean; prose?: boolean; href?: string }[];
+}
+
+const { facts } = Astro.props;
+---
+
+<dl>
+  {facts.map(({ label, value, time, prose, href }) => (
+    <dt>{label}</dt>
+    <dd class:list={{ prose }}>{time ? <time datetime={value}>{value}</time> : href ? <a href={href}>{value}</a> : value}</dd>
+  ))}
+</dl>
+
+<style>
+  dl {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--size-small);
+  }
+
+  dt {
+    color: var(--muted);
+  }
+
+  dd {
+    margin: 0 0 calc(var(--space) / 2);
+  }
+
+  .prose {
+    font-family: var(--font-text);
+    font-size: var(--size-body);
+    white-space: pre-line;
+  }
+</style>

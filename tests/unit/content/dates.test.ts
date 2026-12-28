@@ -2,7 +2,7 @@
 // build machine's time zone or clock (P6).
 
 import { describe, expect, it } from 'vitest';
-import { isoDay } from '../../../src/lib/content/dates.ts';
+import { isoDay, isoSecond } from '../../../src/lib/content/dates.ts';
 
 describe('isoDay', () => {
   it('writes the day as YYYY-MM-DD, with zero-padded month and day', () => {
@@ -17,5 +17,16 @@ describe('isoDay', () => {
 
   it('refuses a date that is not a date', () => {
     expect(() => isoDay(new Date('not a date'))).toThrow(RangeError);
+  });
+});
+
+describe('isoSecond', () => {
+  it('writes a Unix time as a UTC date and time, to the second', () => {
+    expect(isoSecond(1_798_761_600)).toBe('2027-01-01T00:00:00Z');
+    expect(isoSecond(1_798_761_600 + 86_399)).toBe('2027-01-01T23:59:59Z');
+  });
+
+  it('refuses a time no calendar date can hold', () => {
+    expect(() => isoSecond(2 ** 53 - 1)).toThrow(RangeError);
   });
 });

@@ -1,0 +1,32 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter, not the template.
+// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
+// The public key (R-CNT-02, R-CRY-13): the key genesis names, and its fingerprint, the SHA-256 of
+// its bytes (ADR-0139). A TEST chain's key is labelled (R-CRY-03). A build without a chain has no
+// key to show, so the route has no path then.
+import FactList from '../../components/FactList.astro';
+import Page from '../../components/Page.astro';
+import TestChain from '../../components/TestChain.astro';
+import { loadLedger } from '../../lib/content/ledger.ts';
+import { loadSite } from '../../lib/content/site.ts';
+
+export function getStaticPaths() {
+  const { chain } = loadSite();
+  const ledger = loadLedger(chain.fingerprint);
+  return ledger ? [{ params: { index: undefined }, props: { ledger } }] : [];
+}
+
+const { ledger } = Astro.props;
+const { key: copy, meta } = loadSite();
+const facts = [
+  { label: copy.keyLabel, value: ledger.genesis.key },
+  { label: copy.hashLabel, value: ledger.genesis.keyHash },
+];
+---
+
+<Page title={copy.title} description={meta.keyDescription}>
+  <h1>{copy.heading}</h1>
+  {ledger.test && <TestChain />}
+  <p>{copy.intro}</p>
+  <FactList facts={facts} />
+</Page>

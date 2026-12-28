@@ -1,0 +1,84 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter, not the template.
+// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
+// The chain (R-CNT-02, R-CRY-10): every block, newest first, then genesis as the chain's identity
+// (§4.4.6). Each block has an anchor, /chain/#block-<height>. Everything a block brings to the page is
+// inside its data-block-h slot, which assembly relies on (§6.1). The TEST chain is labelled
+// (R-CRY-03). A build without a chain has no such page, so the route has no path then (ADR-0139).
+import FactList from '../../components/FactList.astro';
+import Page from '../../components/Page.astro';
+import TestChain from '../../components/TestChain.astro';
+import {
+  fillIn,
+  loadLedger,
+  type ShownBlock,
+  type ShownGenesis,
+} from '../../lib/content/ledger.ts';
+import { loadSite } from '../../lib/content/site.ts';
+
+export function getStaticPaths() {
+  const { chain } = loadSite();
+  const ledger = loadLedger(chain.fingerprint);
+  return ledger ? [{ params: { index: undefined }, props: { ledger } }] : [];
+}
+
+const { ledger } = Astro.props;
+const { chain: copy, meta } = loadSite();
+const facts = (block: ShownBlock | ShownGenesis) => [
+  { label: copy.hashLabel, value: block.hash },
+  { label: copy.timeLabel, value: block.time, time: true },
+  ...('code' in block
+    ? [{ label: copy.codeLabel, value: block.code }]
+    : [
+        { label: copy.messageLabel, value: block.message, prose: true },
+        { label: copy.keyLabel, value: block.key, href: '/key/' },
+      ]),
+];
+---
+
+<Page title={copy.title} description={meta.chainDescription}>
+  <h1>{copy.heading}</h1>
+  {ledger.test && <TestChain />}
+  <p>{copy.intro}</p>
+  <p>{copy.fingerprintNote}</p>
+  <ol>
+    {[...ledger.blocks, ledger.genesis].map((block) => (
+      <li id={`block-${block.height}`} data-block-h={block.height}>
+        <Fragment set:html={block.fingerprint} />
+        <div>
+          <h2>{fillIn(copy.block, { height: block.height })}</h2>
+          {block.height === 0 && <p class="identity">{copy.genesis}</p>}
+          <FactList facts={facts(block)} />
+        </div>
+      </li>
+    ))}
+  </ol>
+</Page>
+
+<style>
+  ol {
+    list-style: none;
+    margin: calc(var(--space) * 2) 0 0;
+    padding: 0;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr);
+    gap: var(--space);
+    padding: var(--space) 0;
+    border-top: 1px solid var(--rule);
+  }
+
+  /* 6 px a cell at the default text size, so every edge falls on a whole pixel. */
+  li :global(svg) {
+    display: block;
+    width: 6rem;
+    height: 6rem;
+  }
+
+  h2,
+  .identity {
+    margin-bottom: calc(var(--space) / 2);
+  }
+</style>
