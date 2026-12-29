@@ -4,11 +4,19 @@
 
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Browser, BrowserContext, Page, Request, Response } from '@playwright/test';
+import type { Browser, BrowserContext, Page, Request, Response, TestInfo } from '@playwright/test';
 import { test as base, createBdd } from 'playwright-bdd';
 
 /** No page of the site has this address. */
 export const UNKNOWN_ADDRESS = '/no-block-was-ever-mined-at-this-address/';
+
+/**
+ * Gives a scenario that opens `pages` pages the time for them, on a slow machine too. Playwright's
+ * 30 s for any scenario runs out as the site grows: in Firefox, a page in a context of its own
+ * takes about a second in CI.
+ */
+export const allowForPages = (testInfo: TestInfo, pages: number): void =>
+  testInfo.setTimeout(30_000 + pages * 3_000);
 
 /** The file a static build answers a path with: the path itself, or its folder's index.html. */
 function builtFile(dist: string, url: string): string | undefined {

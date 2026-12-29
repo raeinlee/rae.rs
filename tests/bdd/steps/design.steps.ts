@@ -7,7 +7,7 @@ import { expect, type Page } from '@playwright/test';
 import { pageRoutes } from '../../../gates/scripts/routes.ts';
 import { contrastRatio } from '../../../src/lib/design/contrast.ts';
 import { readThemes, type Theme } from '../../../src/lib/design/tokens.ts';
-import { Given, Then, UNKNOWN_ADDRESS, When } from './fixtures.ts';
+import { allowForPages, Given, Then, UNKNOWN_ADDRESS, When } from './fixtures.ts';
 
 const everyPage = () => [...pageRoutes('dist').map((route) => route.url), UNKNOWN_ADDRESS];
 
@@ -57,10 +57,12 @@ function declared(page: Page): Promise<DeclaredFont[]> {
 
 When(
   'I open every page of the site, and an address it does not serve, and note its fonts',
-  async ({ visitor }) => {
+  async ({ visitor, $testInfo }) => {
     loadedFonts.length = 0;
     declaredFonts.length = 0;
-    for (const url of everyPage()) {
+    const pages = everyPage();
+    allowForPages($testInfo, pages.length);
+    for (const url of pages) {
       const page = await visitor.open(url);
       origin = new URL(page.url()).origin;
       await page.evaluate(() => document.fonts.ready.then(() => undefined));

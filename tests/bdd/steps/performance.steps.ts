@@ -4,7 +4,7 @@
 
 import { expect, type Page, type Route, type TestInfo } from '@playwright/test';
 import { pageRoutes } from '../../../gates/scripts/routes.ts';
-import { Then, UNKNOWN_ADDRESS, type Visitor, When } from './fixtures.ts';
+import { allowForPages, Then, UNKNOWN_ADDRESS, type Visitor, When } from './fixtures.ts';
 import {
   anyMove,
   type Box,
@@ -73,7 +73,7 @@ async function watchLoad(visitor: Visitor, url: string, holdFonts: boolean): Pro
 async function watchEveryPage(visitor: Visitor, holdFonts: boolean, testInfo: TestInfo) {
   loads.clear();
   const pages = everyPage();
-  testInfo.setTimeout(30_000 + pages.length * 3_000);
+  allowForPages(testInfo, pages.length);
   for (const url of pages) loads.set(url, await watchLoad(visitor, url, holdFonts));
 }
 
@@ -146,9 +146,11 @@ const scripts = new Map<string, { island: boolean; scripts: string[] }>();
 
 When(
   'I open every page of the site, and an address it does not serve, and note its scripts',
-  async ({ visitor }) => {
+  async ({ visitor, $testInfo }) => {
     scripts.clear();
-    for (const url of everyPage()) {
+    const pages = everyPage();
+    allowForPages($testInfo, pages.length);
+    for (const url of pages) {
       const page = await visitor.open(url);
       scripts.set(url, {
         island: ISLAND_PAGES.includes(url) && (await page.locator(ISLAND).count()) > 0,
@@ -205,11 +207,13 @@ async function noteForeign(visitor: Visitor, url: string): Promise<void> {
 
 When(
   'I open every page of the site, and an address it does not serve, and scroll to its end',
-  async ({ visitor }) => {
+  async ({ visitor, $testInfo }) => {
     foreign.requests = [];
     foreign.hints = [];
     foreign.pages = 0;
-    for (const url of everyPage()) await noteForeign(visitor, url);
+    const pages = everyPage();
+    allowForPages($testInfo, pages.length);
+    for (const url of pages) await noteForeign(visitor, url);
   },
 );
 

@@ -4,7 +4,7 @@
 import { expect } from '@playwright/test';
 import { headerProblems, scriptPolicyProblems } from '../../../gates/scripts/headers.ts';
 import { findRoutes, pageRoutes } from '../../../gates/scripts/routes.ts';
-import { Then, UNKNOWN_ADDRESS, When } from './fixtures.ts';
+import { allowForPages, Then, UNKNOWN_ADDRESS, When } from './fixtures.ts';
 
 /** The headers of each address requested by "I request every address the site serves". */
 export const served = new Map<string, Record<string, string>>();
@@ -22,21 +22,26 @@ When('I request every address the site serves, and one it does not', async ({ re
   }
 });
 
-When('I open every page of the site, and an address it does not serve', async ({ visitor }) => {
-  opened.clear();
-  for (const url of everyPage()) {
-    const page = await visitor.open(url);
-    const origin = new URL(page.url()).origin;
-    const loaded = visitor.loaded;
-    opened.set(url, {
-      cookies: (await page.context().cookies()).length,
-      setCookie: loaded.flatMap((r) => (r.headers()['set-cookie'] ? [r.url()] : [])),
-      scripts: loaded
-        .filter((r) => r.request().resourceType() === 'script')
-        .flatMap((r) => (new URL(r.url()).origin === origin ? [] : [r.url()])),
-    });
-  }
-});
+When(
+  'I open every page of the site, and an address it does not serve',
+  async ({ visitor, $testInfo }) => {
+    opened.clear();
+    const pages = everyPage();
+    allowForPages($testInfo, pages.length);
+    for (const url of pages) {
+      const page = await visitor.open(url);
+      const origin = new URL(page.url()).origin;
+      const loaded = visitor.loaded;
+      opened.set(url, {
+        cookies: (await page.context().cookies()).length,
+        setCookie: loaded.flatMap((r) => (r.headers()['set-cookie'] ? [r.url()] : [])),
+        scripts: loaded
+          .filter((r) => r.request().resourceType() === 'script')
+          .flatMap((r) => (new URL(r.url()).origin === origin ? [] : [r.url()])),
+      });
+    }
+  },
+);
 
 Then('every response carries the required security headers', () => {
   expect(served.size).toBeGreaterThan(1);
@@ -56,9 +61,11 @@ Then("no response's content security policy allows inline scripts", () => {
   expect(problems).toEqual([]);
 });
 
-Then('a script written into any page does not run', async ({ visitor }) => {
+Then('a script written into any page does not run', async ({ visitor, $testInfo }) => {
   const ran: string[] = [];
-  for (const url of everyPage()) {
+  const pages = everyPage();
+  allowForPages($testInfo, pages.length);
+  for (const url of pages) {
     const page = await visitor.open(url);
     // An inline script runs as soon as it is added, unless the page's policy blocks it.
     const executed = await page.evaluate(() => {
