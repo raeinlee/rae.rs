@@ -3,7 +3,6 @@
 
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mirrorFiles } from '../../../src/lib/chain/mirrors.ts';
-import { loadSite } from '../../../src/lib/content/site.ts';
 import { manifestBytes } from '../../../src/lib/snapshot/manifest.ts';
 import { startVerify } from '../../../src/lib/verify/island.ts';
 import {
@@ -17,8 +16,8 @@ import {
   TWO,
 } from '../chain/test-chain.ts';
 import { FakeDocument, FakeElement } from '../islands/fake-page.ts';
+import { copy } from './mock-copy.ts';
 
-const { verify: copy } = loadSite();
 const files = new Map<string, Uint8Array>([
   ...mirrorFiles([GENESIS, ONE, TWO].map(seal), 250),
   ['manifest.json', manifestBytes(MANIFEST)],
