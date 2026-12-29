@@ -35,6 +35,15 @@ posts:
   dateLabel: "Sample date"
   tagsLabel: "Sample tags"
   empty: "Sample site: no tide notes yet."
+  verification:
+    heading: "Sample site: check this tide note"
+    hashLabel: "Sample content hash"
+    documentLabel: "Sample document"
+    blockLabel: "Sample block"
+    commandLabel: "Sample command"
+    proof: "Sample inclusion proof"
+    rootLabel: "Sample root"
+    stepsLabel: "Sample proof for leaf {index} of {size}"
 work:
   title: "Sample site — the keeper's work"
   heading: "Sample site: work at the fictional lighthouse"

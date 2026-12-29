@@ -2,10 +2,12 @@
 // biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter, not the template.
 // biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
 // A post page (R-CNT-02): title, date, tags and body. Maths and code are already HTML when the
-// site is built (R-CNT-07, ADR-0039), so the page ships no client JS. The block footer
-// (R-CNT-03) arrives in M2. In a private build, a draft carries the draft marker (R-PUB-04).
+// site is built (R-CNT-07, ADR-0039), so the page ships no client JS. A published
+// post ends with its verification section (R-CNT-03). In a private build, a draft has none, since
+// it isn't published, and carries the draft marker (R-PUB-04).
 import { getCollection, render } from 'astro:content';
 import Page from '../../components/Page.astro';
+import PostVerification from '../../components/PostVerification.astro';
 import { isoDay } from '../../lib/content/dates.ts';
 import { loadDrafts } from '../../lib/content/drafts.ts';
 import { publishedNewestFirst } from '../../lib/content/posts.ts';
@@ -54,5 +56,6 @@ const draft = loadDrafts().has('posts', post.id);
     <div class="post-body" lang={lang}>
       <Content />
     </div>
+    {!draft && <PostVerification id={post.id} />}
   </article>
 </Page>

@@ -14,6 +14,7 @@ import { CHAIN_STRINGS, type ChainCopy, type KeyCopy } from './chain-copy.ts';
 import { buildMode, LOG_KINDS, preparedRoot, sourceRootName } from './collections.ts';
 import { readPreviewList } from './drafts.ts';
 import type { LogKind } from './log.ts';
+import { VERIFICATION_STRINGS, type VerificationCopy } from './verification-copy.ts';
 
 export const SITE_FILE = 'site.yml';
 
@@ -54,6 +55,7 @@ export interface Copy {
     tagsLabel: string;
     /** The line shown where the posts would be when none is published (R-CNT-11). */
     empty: string;
+    verification: VerificationCopy;
   };
   /** The work list and work pages: titles, field labels, and the end of a running period. */
   work: {
@@ -130,6 +132,7 @@ export const REQUIRED = [
   'posts.dateLabel',
   'posts.tagsLabel',
   'posts.empty',
+  ...VERIFICATION_STRINGS,
   'work.title',
   'work.heading',
   'work.role',
