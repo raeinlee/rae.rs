@@ -2,11 +2,10 @@
 // the values are the protocol's.
 
 import { expect, it } from 'vitest';
-import { loadSite } from '../../../src/lib/content/site.ts';
 import type { Report } from '../../../src/lib/verify/check.ts';
 import { type Element, readCheckpoint, reportView } from '../../../src/lib/verify/view.ts';
+import { copy } from './mock-copy.ts';
 
-const { verify: copy } = loadSite();
 const hash = '0000'.padEnd(64, 'a');
 const report: Report = {
   mode: 'website',
