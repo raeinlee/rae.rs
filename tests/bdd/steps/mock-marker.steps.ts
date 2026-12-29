@@ -5,7 +5,7 @@ import { expect, type Page } from '@playwright/test';
 import { pageRoutes } from '../../../gates/scripts/routes.ts';
 import { loadSite } from '../../../src/lib/content/site.ts';
 import { contrastRatio } from '../../../src/lib/design/contrast.ts';
-import { Then, UNKNOWN_ADDRESS, When } from './fixtures.ts';
+import { allowForPages, Then, UNKNOWN_ADDRESS, When } from './fixtures.ts';
 
 /** WCAG 2.2 AA for text of this size (R-NFR-04). */
 const READABLE = 4.5;
@@ -71,7 +71,7 @@ When(
     seen.clear();
     const { mockMarker } = loadSite().footer;
     const urls = [...pageRoutes('dist').map((route) => route.url), UNKNOWN_ADDRESS];
-    $testInfo.setTimeout(30_000 + urls.length * 3_000);
+    allowForPages($testInfo, urls.length);
     for (const url of urls) {
       seen.set(url, await lookAtMarker(await visitor.open(url, { reuse: true }), mockMarker));
     }
