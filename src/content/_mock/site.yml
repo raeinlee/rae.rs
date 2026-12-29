@@ -50,6 +50,15 @@ posts:
   dateLabel: "Mock-mined on"
   tagsLabel: "Placeholder tags · 仮タグ"
   empty: "No placeholder block has been mined yet: 仮の記事はまだありません."
+  verification:
+    heading: "Check this mock block yourself: 仮の検証"
+    hashLabel: "Mock content hash, SHA-256"
+    documentLabel: "Mock document, byte for byte · 原文"
+    blockLabel: "Committed to by"
+    commandLabel: "Mock instructions for the distrustful: run this, and expect the hash above"
+    proof: "Mock inclusion proof, for readers who enjoy trees 🌳"
+    rootLabel: "Mock snapshot root"
+    stepsLabel: "Mock proof for leaf {index} (counting from 0) of {size}, from the leaf upward"
 work:
   title: "Mock ledger — work blocks that were never mined, listed with a title long enough to wrap"
   heading: "Placeholder work: 仮の仕事, newest imaginary period first"

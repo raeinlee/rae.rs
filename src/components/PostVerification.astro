@@ -1,0 +1,84 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter, not the template.
+// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
+// The verification section that ends every published post (R-CNT-03, R-CRY-11, ADR-0140): the
+// content hash, the document, the block and the command, with the root and the inclusion proof
+// closed below. A block's own hash and drawing stay on /chain/ (D-20). A TEST chain is labelled
+// before anything it says (R-CRY-03).
+import { fillIn } from '../lib/content/ledger.ts';
+import { loadPostProof } from '../lib/content/post-proof.ts';
+import { loadSite } from '../lib/content/site.ts';
+import FactList from './FactList.astro';
+import TestChain from './TestChain.astro';
+
+interface Props {
+  id: string;
+}
+
+const { path, hash, command, snapshot } = loadPostProof(Astro.props.id);
+const { posts, chain } = loadSite();
+const copy = posts.verification;
+const { index = 0, size = 0 } = snapshot ?? {};
+const facts = [
+  { label: copy.hashLabel, value: hash },
+  { label: copy.documentLabel, value: path, href: path },
+  ...(snapshot
+    ? [
+        {
+          label: copy.blockLabel,
+          value: fillIn(chain.block, { height: snapshot.height }),
+          href: `/chain/#block-${snapshot.height}`,
+        },
+      ]
+    : []),
+];
+---
+
+<section aria-labelledby="verification">
+  <h2 id="verification">{copy.heading}</h2>
+  {snapshot?.test && <TestChain />}
+  <FactList facts={facts} />
+  <p class="label">{copy.commandLabel}</p>
+  <pre><code>{command}</code></pre>
+  {snapshot && (
+    <details>
+      <summary>{copy.proof}</summary>
+      <FactList
+        facts={[
+          { label: copy.rootLabel, value: snapshot.root },
+          { label: fillIn(copy.stepsLabel, { index, size }), value: snapshot.proof },
+        ]}
+      />
+    </details>
+  )}
+</section>
+
+<style>
+  section {
+    margin-top: calc(var(--space) * 2);
+    padding-top: var(--space);
+    border-top: 1px solid var(--rule);
+  }
+
+  .label,
+  summary {
+    font-family: var(--font-mono);
+    font-size: var(--size-small);
+  }
+
+  .label {
+    margin: 0;
+    color: var(--muted);
+  }
+
+  /* The command wraps on a narrow screen, so all of it can be read. Copying it gives one line. */
+  pre {
+    margin: 0 0 var(--space);
+    white-space: pre-wrap;
+  }
+
+  summary {
+    margin-bottom: calc(var(--space) / 2);
+    cursor: pointer;
+  }
+</style>

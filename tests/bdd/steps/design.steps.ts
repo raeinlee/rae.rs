@@ -160,6 +160,8 @@ Then(
 interface Focused {
   /** The focused element's place among the page's focusable elements; -1 when it isn't one. */
   index: number;
+  /** Not a control, but a box whose contents scroll, which browsers also let Tab reach. */
+  scroller: boolean;
   outline: string;
   outlineWidth: number;
   outlineColour: string;
@@ -168,6 +170,9 @@ interface Focused {
 
 /** Per page: how many elements a keyboard can reach, and what each Tab press focused. */
 const walks = new Map<string, { reachable: number; focused: Focused[] }>();
+
+/** No page of the site has this many stops: a walk this long is stuck. */
+const MOST_STOPS = 200;
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
@@ -190,8 +195,12 @@ function focused(page: Page): Promise<Focused> {
     );
     const active = document.activeElement ?? document.body;
     const style = getComputedStyle(active);
+    const index = all.indexOf(active);
+    // Whether it overflows isn't asked: Chromium stops at one that does by a fraction of a pixel.
+    const scrolls = /auto|scroll/.test(style.overflowX);
     return {
-      index: all.indexOf(active),
+      index,
+      scroller: index === -1 && scrolls,
       outline: style.outlineStyle,
       outlineWidth: Number.parseFloat(style.outlineWidth),
       outlineColour: style.outlineColor,
@@ -199,6 +208,9 @@ function focused(page: Page): Promise<Focused> {
     };
   }, FOCUSABLE);
 }
+
+/** The stops that should be links and controls: all but the boxes that scroll. */
+const controls = (steps: Focused[]) => steps.filter((step) => !step.scroller);
 
 When(
   'I press Tab through every page of the site, and an address it does not serve',
@@ -210,7 +222,7 @@ When(
       const page = await visitor.open(url, { reuse: true });
       const count = await reachable(page);
       const steps: Focused[] = [];
-      for (let i = 0; i < count; i++) {
+      while (controls(steps).length < count && steps.length < MOST_STOPS) {
         await page.keyboard.press(key);
         steps.push(await focused(page));
       }
@@ -223,9 +235,19 @@ Then('focus reaches every link and control on each page, in page order', () => {
   expect(walks.size).toBeGreaterThan(1);
   expect([...walks.values()].every((w) => w.reachable > 0)).toBe(true);
   const wrong = [...walks].filter(
-    ([, w]) => w.focused.map((f) => f.index).join() !== [...Array(w.reachable).keys()].join(),
+    ([, w]) =>
+      controls(w.focused)
+        .map((f) => f.index)
+        .join() !== [...Array(w.reachable).keys()].join(),
   );
-  expect(wrong.map(([url, w]) => `${url}: ${w.focused.map((f) => f.index).join()}`)).toEqual([]);
+  expect(
+    wrong.map(
+      ([url, w]) =>
+        `${url}: ${controls(w.focused)
+          .map((f) => f.index)
+          .join()}`,
+    ),
+  ).toEqual([]);
 });
 
 const eachFocus = () => [...walks].flatMap(([url, w]) => w.focused.map((f) => ({ url, ...f })));
