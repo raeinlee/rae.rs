@@ -4,6 +4,7 @@
 - Date: 2026-12-26
 - Requirements: R-CRY-03, R-CRY-09, R-CRY-17, R-CNT-02, R-NFR-06
 - Whitepaper: 0.21.2, §4.3, §4.4.2, §4.4.6, §4.4.8, §4.6.1, §4.6.5; no change to it
+- Amended by: ADR-0141 (decision 3: one rule for each document, not one for every `.md` address)
 - Builds on: ADR-0109 (the content step), ADR-0071 (two Workers), ADR-0103 (the TEST key)
 
 ## Context
