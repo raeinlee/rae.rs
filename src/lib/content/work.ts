@@ -33,11 +33,14 @@ export function sortWork<T extends { id: string; data: WorkOrderFields }>(
 
 /** The organisation a page names: the org itself, or only its descriptor when it is redacted. */
 export function shownOrg(data: {
-  org: string;
+  org?: string | undefined;
   orgVisibility: 'named' | 'redacted';
   orgDescriptor?: string | undefined;
 }): string {
-  if (data.orgVisibility === 'named') return data.org;
+  if (data.orgVisibility === 'named') {
+    if (data.org === undefined) throw new Error('A named organisation needs its name');
+    return data.org;
+  }
   if (data.orgDescriptor === undefined) {
     throw new Error('A redacted organisation needs a descriptor');
   }

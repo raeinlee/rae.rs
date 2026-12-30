@@ -9,6 +9,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -22,6 +23,11 @@ import { probe } from './fs-probe.ts';
 const SAMPLE_SITE = 'tests/fixtures/sample-site';
 const POST = (fields: string, summary = 'A TEST summary.') =>
   `---\ntitle: TEST post\nsummary: ${summary}\ndate: 2026-01-15\n${fields}---\n\nBody.\n`;
+
+/** A redacted work entry. Its org's letter has a decomposed accent, as a Mac can write it. */
+const WORK = (fields: string, org = 'Test Guild of U\u0308') =>
+  `---\ntitle: TEST entry\norg: ${org}\norgDescriptor: A TEST guild\n${fields}` +
+  'period: { start: 2024-01 }\norder: 1\n---\n\nBody.\n';
 
 /** A project folder with the repository's mock tree, and the sample site as `store/`. */
 function project(store: Record<string, string> = {}): string {
@@ -100,6 +106,73 @@ describe('production: the content folder only', () => {
     expect(() => buildContent({ ...production, CONTENT_ROOT: 'none' }, project())).toThrow(
       /ENOENT/,
     );
+  });
+
+  it.each([
+    [
+      'its own fields',
+      { 'work/r.md': WORK('role: Keeper at TEST\u00a0GUILD of Ü\n') },
+      /own work entry[\s\S]*- store\/work\/r\.md: role$/,
+    ],
+    [
+      'its own body',
+      { 'work/r.md': `${WORK('role: Keeper\n')}\nAt the test guild of ü.\n` },
+      /own work entry[\s\S]*- store\/work\/r\.md: body$/,
+    ],
+    [
+      'its file name',
+      { 'work/test-guild-of-u.md': WORK('role: Keeper\n', 'Test Guild of U') },
+      /own work entry[\s\S]*- store\/work\/test-guild-of-u\.md: address$/,
+    ],
+    [
+      'a post',
+      { 'work/r.md': WORK('role: Keeper\n'), 'posts/a.md': POST('tags: [test guild of Ü]\n') },
+      /another document[\s\S]*- store\/posts\/a\.md: tags$/,
+    ],
+    [
+      'a log entry',
+      {
+        'work/r.md': WORK('role: Keeper\n'),
+        'log/a.yml': 'date: 2026-01-15\nkind: talk\ntitle: At TEST GUILD of Ü\n',
+      },
+      /another document[\s\S]*- store\/log\/a\.yml: title$/,
+    ],
+  ])(
+    'stops on a redacted name in %s, naming the file but not the name (R-CNT-08)',
+    (_, files, message) => {
+      const cwd = project(files);
+      const error = (() => {
+        try {
+          buildContent(production, cwd);
+        } catch (caught) {
+          return (caught as Error).message;
+        }
+        return '';
+      })();
+      expect(error).toMatch(message);
+      expect(error.replace('test-guild-of-u.md', '')).not.toMatch(/guild/i);
+      expect(existsSync(join(cwd, DOCUMENTS_ROOT))).toBe(false);
+    },
+  );
+
+  it('stops on a redacted name in site.yml', () => {
+    const cwd = project({ 'work/r.md': WORK('role: Keeper\n') });
+    const site = join(cwd, 'store', 'site.yml');
+    writeFileSync(site, `${readFileSync(site, 'utf8')}\nextra: Test Guild of Ü\n`);
+    expect(() => buildContent(production, cwd)).toThrow(/- store\/site\.yml: extra$/);
+  });
+
+  it('stops on a redacted work entry with no org, which it could not look for (R-CNT-08)', () => {
+    const cwd = project({ 'work/r.md': WORK('role: Keeper\n').replace(/^org: .*\n/m, '') });
+    expect(() => buildContent(production, cwd)).toThrow(/^store\/work\/r\.md has no org/);
+  });
+
+  it('builds a redacted entry that names its organisation nowhere else', () => {
+    const cwd = project({ 'work/r.md': WORK('role: Keeper\n') });
+    buildContent(production, cwd);
+    const document = readFileSync(join(cwd, DOCUMENTS_ROOT, 'work', 'r.md'), 'utf8');
+    expect(document).toContain('A TEST guild');
+    expect(document).not.toContain('Guild of');
   });
 
   it('never lists or reads drafts/: it only asks whether each published path is there', () => {

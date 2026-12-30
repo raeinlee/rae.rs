@@ -2,6 +2,7 @@
 
 - Status: Proposed in the S2.7 PR (`m2/s2.7-single-root`). Accepted when the owner merges it.
 - Date: 2026-12-14
+- Amended by: ADR-0142 (decision 3: Astro reads the documents)
 - Change: none to the whitepaper
 - Whitepaper: 0.17.0, §2.3, §4.3, §4.4.5, §4.6.1, R-PUB-05, R-CNT-01, R-CNT-04, R-CNT-10
 - Builds on: ADR-0072 (the publishable tree), ADR-0073 (build modes), ADR-0107 (projection),

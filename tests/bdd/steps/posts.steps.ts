@@ -1,6 +1,6 @@
 // Steps for features/site/posts.feature (R-CNT-02, R-CNT-07). The expected posts, titles, dates
-// and tags come from the post files the build read (its prepared content root, §4.6.1), and labels
-// from site.yml (§2.3), never from the steps. The drafts are the mock tree's drafts/, which a
+// and tags come from the documents the build published (§4.3), and labels from site.yml (§2.3), never
+// from the steps. The drafts are the mock tree's drafts/, which a
 // preview build never reads.
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect } from '@playwright/test';
 import { parse } from 'yaml';
-import { entryId, MOCK_TREE, preparedRoot } from '../../../src/lib/content/collections.ts';
+import { documentsRoot, entryId, MOCK_TREE } from '../../../src/lib/content/collections.ts';
 import { isoDay } from '../../../src/lib/content/dates.ts';
 import { loadSite } from '../../../src/lib/content/site.ts';
 import { Given, Then, When } from './fixtures.ts';
@@ -51,7 +51,7 @@ const postsIn = (dir: string) =>
 
 /** Every post the served site was built from: all of them are published. */
 export const publishedPosts = () =>
-  postsIn(fileURLToPath(new URL('posts/', preparedRoot(process.cwd()))));
+  postsIn(fileURLToPath(new URL('posts/', documentsRoot(process.cwd()))));
 
 /** Every draft post beside the tree the served site was built from: the mock tree's drafts/. */
 export const draftPosts = () => postsIn(join(MOCK_TREE, 'drafts', 'posts'));

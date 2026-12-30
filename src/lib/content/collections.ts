@@ -1,8 +1,9 @@
 // The three content collections and their schemas (R-CNT-01, ADR-0032). src/content.config.ts
 // hands these to Astro, which checks every entry when the site is built and stops the build,
-// naming the file and the field, when one breaks them. Every build reads one content root, which
+// naming the file and the field, when one breaks them. Every build has one content root, which
 // the content step (build.ts) fills for its mode before Astro runs (§4.6.1, ADR-0109): the
-// content folder in production and private builds, the mock tree in preview.
+// content folder in production and private builds, the mock tree in preview. Astro reads the
+// documents the projection makes of it (§4.3, ADR-0142).
 
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -24,9 +25,9 @@ const DEFAULT_CONTENT_ROOT = 'src/content';
 
 /** The mock tree, the only content a preview build reads (§2.3, §4.6.1). */
 export const MOCK_TREE = 'src/content/_mock';
-/** The build's one content root, which the content step fills and Astro reads (ADR-0109). */
+/** The build's one content root, which the content step fills and projects (ADR-0109). */
 export const PREPARED_ROOT = 'src/generated/content';
-/** The projection's documents of that root (§4.4.5), written for the steps that follow it. */
+/** The projection's documents of that root (§4.4.5), which Astro reads (§4.3, ADR-0142). */
 export const DOCUMENTS_ROOT = 'src/generated/documents';
 
 /** The environment variable that makes a build a production build (R-CNT-10, ADR-0019). */
@@ -89,32 +90,41 @@ export const postSchema = z.strictObject({
   mock: z.boolean().optional(),
 });
 
-export const workSchema = z
-  .strictObject({
-    title: text,
-    role: text,
-    org: text,
-    // Redacted unless the entry names the org (D-10).
-    orgVisibility: z.enum(['named', 'redacted']).default('redacted'),
-    orgDescriptor: text.optional(),
-    period: z.strictObject({ start: month, end: month.optional() }),
-    stack: z.array(text).default([]),
-    outcomes: z.array(text).max(OUTCOMES_MAX).default([]),
-    links: z.array(z.strictObject({ label: text, url: webAddress })).default([]),
-    featured: z.boolean().default(false),
-    order: z.int(),
-    mock: z.boolean().optional(),
-  })
-  .check((ctx) => {
-    const { orgVisibility, orgDescriptor } = ctx.value;
-    if (orgVisibility === 'redacted' && orgDescriptor === undefined) {
-      ctx.issues.push({
-        code: 'custom',
-        input: ctx.value,
-        path: ['orgDescriptor'],
-        message: 'is required when orgVisibility is "redacted"',
-      });
-    }
+const workFields = {
+  title: text,
+  role: text,
+  org: text,
+  // Redacted unless the entry names the org (D-10).
+  orgVisibility: z.enum(['named', 'redacted']).default('redacted'),
+  orgDescriptor: text.optional(),
+  period: z.strictObject({ start: month, end: month.optional() }),
+  stack: z.array(text).default([]),
+  outcomes: z.array(text).max(OUTCOMES_MAX).default([]),
+  links: z.array(z.strictObject({ label: text, url: webAddress })).default([]),
+  featured: z.boolean().default(false),
+  order: z.int(),
+  mock: z.boolean().optional(),
+};
+
+const DESCRIBED = {
+  path: ['orgDescriptor'],
+  error: 'is required when orgVisibility is "redacted"',
+};
+const isDescribed = (entry: { orgVisibility: string; orgDescriptor?: string | undefined }) =>
+  entry.orgVisibility === 'named' || entry.orgDescriptor !== undefined;
+
+export const workSchema = z.strictObject(workFields).refine(isDescribed, DESCRIBED);
+
+/**
+ * A published work entry (§4.4.5): a source's fields, with the org exactly when it is named. Pages
+ * read these, so a redacted name can't reach one (R-CNT-08, ADR-0142).
+ */
+export const workDocumentSchema = z
+  .strictObject({ ...workFields, org: text.optional() })
+  .refine(isDescribed, DESCRIBED)
+  .refine((entry) => (entry.orgVisibility === 'named') === (entry.org !== undefined), {
+    path: ['org'],
+    error: 'must be there exactly when orgVisibility is "named"',
   });
 
 export const logSchema = z.strictObject({
@@ -126,9 +136,9 @@ export const logSchema = z.strictObject({
   mock: z.boolean().optional(),
 });
 
-/** The glob patterns for a collection's entries in the content root: one folder, no deeper. */
-export function sources(collection: Collection): string[] {
-  return [`${collection}/*.${EXTENSIONS[collection][0]}`];
+/** The glob patterns for a collection's published documents: one folder, no deeper. */
+export function documentFiles(collection: Collection): string[] {
+  return [`${collection}/*.${collection === 'log' ? 'json' : 'md'}`];
 }
 
 /** An entry's id, which later becomes its address: its file name without folders or extension. */
@@ -153,6 +163,21 @@ export function preparedRoot(cwd: string): URL {
   return new URL(`${PREPARED_ROOT}/`, pathToFileURL(`${cwd}/`));
 }
 
+/** The published documents, under `cwd` (ADR-0142). */
+export function documentsRoot(cwd: string): URL {
+  return new URL(`${DOCUMENTS_ROOT}/`, pathToFileURL(`${cwd}/`));
+}
+
+/**
+ * The prepared file a published document was projected from, both relative to the build's folder.
+ * Any other path is left as it is.
+ */
+export function preparedPath(path: string): string {
+  const prefix = `${DOCUMENTS_ROOT}/`;
+  if (!path.startsWith(prefix)) return path;
+  return `${PREPARED_ROOT}/${path.slice(prefix.length).replace(/\.json$/, '.yml')}`;
+}
+
 /**
  * The folder the build's content root was filled from: the content folder in production and
  * private builds, or the mock tree.
@@ -162,12 +187,16 @@ export function sourceRootName(env: Env): string {
 }
 
 /**
- * A file's name as the owner knows it: a file of the build's content root, given relative to the
- * build's folder, is named by the file it was copied from. Any other path is left as it is.
+ * A file's name as the owner knows it: a file of the build's content root, or a document made of
+ * one, given relative to the build's folder, is named by the file it was copied from. Any other
+ * path is left as it is.
  */
 export function sourceName(path: string, env: Env): string {
   const prefix = `${PREPARED_ROOT}/`;
-  return path.startsWith(prefix) ? `${sourceRootName(env)}/${path.slice(prefix.length)}` : path;
+  const prepared = preparedPath(path);
+  return prepared.startsWith(prefix)
+    ? `${sourceRootName(env)}/${prepared.slice(prefix.length)}`
+    : path;
 }
 
 // The first block between two `---` lines: a Markdown file's frontmatter, which comes first. A

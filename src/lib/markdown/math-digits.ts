@@ -5,11 +5,12 @@
 //
 // Astro renders a Markdown entry's body without its frontmatter, trimmed, so a line in the text
 // rendered is not the line in the file. When the file is known, the lines are moved down by the
-// lines the file has before its body (ADR-0096).
+// lines the file has before its body (ADR-0096). Astro reads published documents, so the file is
+// the source a document was made of: the one the owner can open (ADR-0142).
 
 import { existsSync, readFileSync } from 'node:fs';
-import { isAbsolute, relative } from 'node:path';
-import { sourceName } from '../content/collections.ts';
+import { isAbsolute, relative, resolve } from 'node:path';
+import { preparedPath, sourceName } from '../content/collections.ts';
 
 interface Point {
   line: number;
@@ -48,10 +49,14 @@ export function mathDigitLines(tree: Node, text: string): number[] {
 
 const lineCount = (text: string) => text.trimEnd().split('\n').length;
 
-/** How many lines of the file at `path` come before `text`, which it ends with once trimmed. */
+/**
+ * How many lines of the file at `path` come before `text`, which it ends with once trimmed. A
+ * published document's lines are counted in the file it was made of.
+ */
 export function linesBefore(path: string, text: string): number {
-  if (!existsSync(path)) return 0;
-  const source = readFileSync(path, 'utf8');
+  const file = resolve(process.cwd(), preparedPath(relative(process.cwd(), path)));
+  if (!existsSync(file)) return 0;
+  const source = readFileSync(file, 'utf8');
   return Math.max(0, lineCount(source) - lineCount(text));
 }
 
