@@ -6,11 +6,13 @@
 //   journal/<height>/content/     the sources, as they were when the candidate was prepared
 //   journal/<height>/documents/   the published documents
 //   journal/<height>/state.json   {v, stage, height, prev, code, root}
+//
+// It runs in a process that can't reach the network (offline.ts).
 
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isGenesis } from '../../src/lib/chain/header.ts';
-import type { Block, Chain } from '../../src/lib/chain/verify.ts';
+import type { Block } from '../../src/lib/chain/verify.ts';
 import { writeDocuments } from '../../src/lib/content/build.ts';
 import { MOCK_TREE } from '../../src/lib/content/collections.ts';
 import { PreparationError, prepare } from '../../src/lib/content/prepare.ts';
@@ -23,7 +25,8 @@ const CONTENT = 'content';
 /** A publication's state.json. Later stages add theirs. */
 export interface Candidate {
   v: 1;
-  stage: 'prepared';
+  /** Rehearsed: the site was built from it (rehearse.ts). Neither stage has a signature. */
+  stage: 'prepared' | 'rehearsed';
   height: number;
   /** The hash of the ledger's tip. */
   prev: string;
@@ -31,12 +34,22 @@ export interface Candidate {
   root: string;
 }
 
+/** Writes a candidate's state.json, whole or not at all. */
+export function writeState(place: string, candidate: Candidate): void {
+  const file = join(place, 'state.json');
+  writeFileSync(`${file}.new`, JSON.stringify(candidate));
+  renameSync(`${file}.new`, file);
+}
+
+/** The folder in the store's journal for a block's publication. */
+export const placeOf = (store: string, height: number): string =>
+  join(store, 'journal', String(height));
+
 /** Prepares the store's next block, or returns undefined when nothing changed since the tip. */
-export function prepareCandidate(store: string, code: string, chain: Chain): Candidate | undefined {
-  const tip = chain.blocks.at(-1) as Block;
+export function prepareCandidate(store: string, code: string, tip: Block): Candidate | undefined {
   const height = tip.header.height + 1;
   const journal = join(store, 'journal');
-  const place = join(journal, String(height));
+  const place = placeOf(store, height);
   refuseStarted(place, height);
 
   const making = join(journal, `${height}.new`);
@@ -44,13 +57,13 @@ export function prepareCandidate(store: string, code: string, chain: Chain): Can
   rmSync(making, { recursive: true, force: true });
   try {
     const root = writeCandidate(join(store, CONTENT), making, height);
-    // Only a candidate that was prepared and never signed can be here (refuseStarted).
+    // Only a candidate that was never signed can be here (refuseStarted).
     rmSync(place, { recursive: true, force: true });
     if (!isGenesis(tip.header) && tip.header.root === root && tip.header.code === code) {
       return undefined;
     }
     const candidate = { v: 1, stage: 'prepared', height, prev: tip.hash, code, root } as const;
-    writeFileSync(join(making, 'state.json'), JSON.stringify(candidate));
+    writeState(making, candidate);
     renameSync(making, place);
     return candidate;
   } finally {
@@ -58,11 +71,11 @@ export function prepareCandidate(store: string, code: string, chain: Chain): Can
   }
 }
 
-/** A publication past preparing may have a signature: it is resumed or voided, never replaced. */
+/** A publication past rehearsing may have a signature: it is resumed or voided, never replaced. */
 function refuseStarted(place: string, height: number): void {
   if (!existsSync(place)) return;
   const { stage } = JSON.parse(readFileSync(join(place, 'state.json'), 'utf8'));
-  if (stage === 'prepared') return;
+  if (stage === 'prepared' || stage === 'rehearsed') return;
   throw new Error(`Block ${height} is already ${stage}: finish or void it first`);
 }
 

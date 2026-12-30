@@ -17,11 +17,13 @@ import {
   ADOPTED,
   bareLedger,
   blockFiles,
+  contentRootOf,
   git,
   testRecords,
   testStore,
 } from '../../fixtures/publication.ts';
-import { After, Given, Then, When } from './fixtures.ts';
+import { After, Given, Then, test, When } from './fixtures.ts';
+import { copyDir } from './site-build.ts';
 
 const POST = 'TEST-added';
 const postText = (title: string) =>
@@ -43,7 +45,8 @@ After(() => {
 
 function vpw(repository: string) {
   const args = ['scripts/vpw.ts', 'publish', store, '--ledger', repository];
-  const out = spawnSync(process.execPath, args, { encoding: 'utf8' });
+  // In a clean copy of the repository: the rehearsal builds the site there.
+  const out = spawnSync(process.execPath, args, { cwd: copyDir(), encoding: 'utf8' });
   return { status: out.status, output: `${out.stdout}${out.stderr}` };
 }
 
@@ -51,10 +54,7 @@ const prepared = (height: number) => join(store, 'journal', String(height));
 
 Given("a fictional store whose content and code equal the ledger's newest block", () => {
   ({ dir, store } = testStore());
-  // The state's root is what preparing the same content on an empty chain gives.
-  vpw(bareLedger(dir, blockFiles(testRecords([]))));
-  const { root } = JSON.parse(readFileSync(join(prepared(1), 'state.json'), 'utf8'));
-  rmSync(join(store, 'journal'), { recursive: true });
+  const root = contentRootOf(store);
   ledger = bareLedger(dir, blockFiles(testRecords([{ root, code: ADOPTED }])));
   tip = git(ledger, 'rev-parse', 'HEAD');
 });
@@ -68,6 +68,7 @@ Given('a post was added, and drafts\\/ holds a post nobody can read', () => {
 });
 
 When('the owner publishes', () => {
+  test.setTimeout(120_000);
   result = vpw(ledger);
 });
 
@@ -82,7 +83,7 @@ Then('no block is prepared and the ledger is unchanged', () => {
 });
 
 Then('the next block is prepared with the added post and without the draft', () => {
-  expect(result.output).toContain('Prepared block 2');
+  expect(result.output, result.output).toContain('Prepared block 2');
   const documents = join(prepared(2), 'documents/posts');
   expect(readFileSync(join(documents, 'added.md'), 'utf8')).toContain(POST);
   expect(existsSync(join(documents, 'hidden.md'))).toBe(false);
@@ -90,4 +91,17 @@ Then('the next block is prepared with the added post and without the draft', () 
 
 Then('the ledger is unchanged', () => {
   expect(git(ledger, 'rev-parse', 'HEAD')).toBe(tip);
+});
+
+Then('the site was rehearsed on the ledger with a placeholder for that block', () => {
+  expect(result.output, result.output).toContain('Rehearsed block 2');
+  const site = join(prepared(2), 'rehearsal');
+  const page = readFileSync(join(site, 'chain/index.html'), 'utf8');
+  for (const height of [0, 1, 2]) expect(page).toContain(`data-block-h="${height}"`);
+  const { header, sig } = JSON.parse(readFileSync(join(site, 'chain/2.json'), 'utf8'));
+  const { root, prev } = JSON.parse(readFileSync(join(prepared(2), 'state.json'), 'utf8'));
+  expect(header).toMatchObject({ height: 2, root, prev });
+  expect(sig).toMatch(/^0+$/);
+  expect(readFileSync(join(site, 'posts/added/index.html'), 'utf8')).toContain(POST);
+  expect(existsSync(join(site, 'posts/hidden/index.html'))).toBe(false);
 });

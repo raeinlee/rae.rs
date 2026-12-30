@@ -47,8 +47,14 @@ function git(args: string[]): Buffer {
   return execFileSync('git', args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
+export interface Ledger {
+  chain: Chain;
+  /** The records' bytes, from height 0. */
+  records: Uint8Array[];
+}
+
 /** The verified chain in the ledger repository at `url`, a path or an address. */
-export function readChain(url: string, pin: Pin | undefined): Chain {
+export function readLedger(url: string, pin: Pin | undefined): Ledger {
   const copy = mkdtempSync(join(tmpdir(), 'vpw-ledger-'));
   let records: Uint8Array[];
   try {
@@ -64,7 +70,7 @@ export function readChain(url: string, pin: Pin | undefined): Chain {
     const { height, step, reason } = result;
     throw new Error(`The ledger does not verify: block ${height}, ${step}: ${reason}`);
   }
-  return result.value;
+  return { chain: result.value, records };
 }
 
 /** Every record under blocks/, from height 0. Nothing else may be there, and no height missing. */
