@@ -31,9 +31,10 @@ function fixture() {
   return { cwd, store };
 }
 
-function io(status = 0) {
+function io(status = 0, warnings: string[] = []) {
   const printed: string[] = [];
   const builds: unknown[][] = [];
+  const warned: unknown[][] = [];
   const started: PreviewOptions[] = [];
   const stub: CliIo = {
     print: (line) => printed.push(line),
@@ -41,15 +42,27 @@ function io(status = 0) {
       builds.push(args);
       return status;
     },
+    warnings: (...args) => {
+      warned.push(args);
+      return warnings;
+    },
     start: async (options) => {
       started.push(options);
       return { port: 51234 } as Running;
     },
   };
-  return { stub, printed, builds, started };
+  return { stub, printed, builds, warned, started };
 }
 
 describe('pnpm preview:private', () => {
+  it('prints the warnings about hidden text just before the address', async () => {
+    const { cwd, store } = fixture();
+    const { stub, printed, warned } = io(0, ['TEST warning']);
+    await main([store], cwd, stub);
+    expect(warned).toEqual([[cwd, join(store, 'content')]]);
+    expect(printed).toEqual(['TEST warning', expect.stringContaining('Private preview on')]);
+  });
+
   it('builds the store in private mode, then serves the build under the base path in the file', async () => {
     const { cwd, store } = fixture();
     writeFileSync(join(store, BASE_FILE), `/${SECRET}/\n`, { mode: 0o600 });
