@@ -325,7 +325,7 @@ ADR-0003).
 | S5.5 Accept, deploy and live check | `m5/s5.5-accept-deploy` | G-BDD, G-UNIT | todo |
 | S5.6 Failure classes, voiding and resume | `m5/s5.6-failure-classes` | G-BDD | todo |
 | S5.7 Adoption and clean extracts | `m5/s5.7-adopt` | G-BDD, G-UNIT | todo |
-| S5.7a Private-preview warnings for text the page doesn't show | `m5/s5.7a-preview-warnings` | G-BDD, G-UNIT | todo (ADR-0121; before S5.13) |
+| S5.7a Private-preview warnings for text the page doesn't show | `m5/s5.7a-preview-warnings` | G-BDD, G-UNIT | in review (ADR-0121) |
 | S5.8 Publishing runbooks | `m5/s5.8-ops-docs` | none | todo |
 | S5.9 `signer/` and `ops/ledger-repo/` under the gauntlet (`gate-change`) | `gate-change/signer-gates` | G-UNIT, G-COV, G-MUT, G-SELF | todo |
 | S5.10 Signer: reading and showing the candidate | `m5/s5.10-signer-review` | G-UNIT, G-BDD | todo |

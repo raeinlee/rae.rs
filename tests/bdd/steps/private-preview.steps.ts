@@ -6,7 +6,15 @@
 // copy from the store's site.yml (§2.3).
 
 import { type ChildProcess, spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
 import { request } from 'node:http';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
@@ -275,4 +283,37 @@ When('the site is built in private mode by a process allowed to use the network'
 
 Then('the error says a private build runs only with network access denied', () => {
   expect(finishedBuild().output).toContain(NETWORK_REFUSAL);
+});
+
+// --- Text a page doesn't show (features/publication/hidden-text-warnings.feature, ADR-0121) ---
+
+const HIDDEN = 'scenario-hidden-words';
+const HIDDEN_TEXT = [
+  `[^scenario]: A footnote with ${HIDDEN}.`,
+  `\`\`\`js ${HIDDEN}\nlet tide;\n\`\`\``,
+  `[](https://example.com/${HIDDEN})`,
+];
+
+Given(
+  "that draft ends with a footnote nothing refers to, words after a code block's language and a link with no text",
+  () => {
+    appendFileSync(storePath(`content/drafts/${DRAFT_FILE}`), `\n${HIDDEN_TEXT.join('\n\n')}\n`);
+  },
+);
+
+const warnings = () =>
+  running()
+    .output.split('\n')
+    .filter((line) => line.startsWith('Warning: '));
+
+Then("the preview printed a warning for each, naming the draft's file and line", () => {
+  const file = storePath(`content/drafts/${DRAFT_FILE}`);
+  const lines = readFileSync(file, 'utf8').split('\n');
+  const starts = HIDDEN_TEXT.map((text) => lines.indexOf(text.split('\n')[0] as string) + 1);
+  const named = warnings().map((warning) => warning.split(': ')[1]);
+  expect(named).toEqual(starts.map((line) => `${file}, line ${line}`));
+});
+
+Then('no warning repeats the hidden text', () => {
+  expect(warnings().join('\n')).not.toContain(HIDDEN);
 });

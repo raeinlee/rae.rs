@@ -4,13 +4,14 @@
 //
 // It reads the base path from <store>/private-preview, making the file if there is none, builds
 // <store>/content with its drafts/ in private mode, with network access denied, and serves the
-// build on 127.0.0.1 under the base path. It prints the address without the base path, and where
-// the file is. The base path is never an argument, a variable or a printed word.
+// build on 127.0.0.1 under the base path. It prints warnings about text the pages don't show
+// (ADR-0121), the address without the base path, and where the file is. The base path is never an argument, a variable or a printed word.
 
 import { rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { BASE_FILE, BasePathError, ensureBasePath } from './base.ts';
 import { buildPrivate } from './build.ts';
+import { previewWarnings } from './hidden-text.ts';
 import { PREVIEW_HOST, type PreviewOptions, type Running, startPreview } from './server.ts';
 
 export const USAGE = 'Usage: pnpm preview:private <store> [--port <n>]';
@@ -20,6 +21,8 @@ export const DEFAULT_PORT = 4398;
 export interface CliIo {
   print(line: string): void;
   build(cwd: string, content: string): number;
+  /** What the build in `cwd`, made from `content`, publishes without showing it (ADR-0121). */
+  warnings(cwd: string, content: string): string[];
   start(options: PreviewOptions): Promise<Running>;
 }
 
@@ -27,6 +30,7 @@ export interface CliIo {
 export const defaultIo: CliIo = {
   print: (line) => console.log(line),
   build: (cwd, content) => buildPrivate(cwd, content),
+  warnings: previewWarnings,
   start: startPreview,
 };
 
@@ -67,12 +71,15 @@ export async function main(
     return 1;
   }
   const dist = join(cwd, 'dist');
-  if (io.build(cwd, join(store, 'content')) !== 0) {
+  const content = join(store, 'content');
+  if (io.build(cwd, content) !== 0) {
     rmSync(dist, { recursive: true, force: true });
     io.print('The private build failed: nothing is served.');
     return 1;
   }
   const running = await io.start({ dist, base, port: args.port });
+  // Last, so the build's own output doesn't push them out of sight.
+  for (const warning of io.warnings(cwd, content)) io.print(warning);
   io.print(
     `Private preview on http://${PREVIEW_HOST}:${running.port}, under the base path written in ${file}`,
   );

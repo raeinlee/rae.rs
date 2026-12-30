@@ -11,6 +11,9 @@ import type { Loader, LoaderContext } from 'astro/loaders';
 import { z } from 'astro/zod';
 import { parse } from 'yaml';
 import type { Mode } from './prepare.ts';
+import { PREPARED_ROOT } from './prepared-root.ts';
+
+export { PREPARED_ROOT };
 
 export const COLLECTIONS = ['posts', 'work', 'log'] as const;
 export type Collection = (typeof COLLECTIONS)[number];
@@ -25,8 +28,6 @@ const DEFAULT_CONTENT_ROOT = 'src/content';
 
 /** The mock tree, the only content a preview build reads (§2.3, §4.6.1). */
 export const MOCK_TREE = 'src/content/_mock';
-/** The build's one content root, which the content step fills and projects (ADR-0109). */
-export const PREPARED_ROOT = 'src/generated/content';
 /** The projection's documents of that root (§4.4.5), which Astro reads (§4.3, ADR-0142). */
 export const DOCUMENTS_ROOT = 'src/generated/documents';
 
