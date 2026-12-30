@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { markdownConfigDefaults, unified } from '@astrojs/markdown-remark';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PREPARED_ROOT } from '../../../src/lib/content/collections.ts';
+import { DOCUMENTS_ROOT } from '../../../src/lib/content/collections.ts';
 import { PLACEHOLDER_PATH } from '../../../src/lib/images/hosts.ts';
 import {
   IMAGE_BOX,
@@ -118,8 +118,8 @@ describe('refused images', () => {
 describe("the site's Markdown pipeline", () => {
   const project = (site: string) => {
     const cwd = mkdtempSync(join(tmpdir(), 'linked-images-site-'));
-    mkdirSync(join(cwd, PREPARED_ROOT), { recursive: true });
-    writeFileSync(join(cwd, PREPARED_ROOT, 'site.yml'), site);
+    mkdirSync(join(cwd, DOCUMENTS_ROOT), { recursive: true });
+    writeFileSync(join(cwd, DOCUMENTS_ROOT, 'site.json'), site);
     vi.spyOn(process, 'cwd').mockReturnValue(cwd);
   };
   const renderSite = async (source: string) => {

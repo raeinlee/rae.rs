@@ -3,8 +3,9 @@
 // content folder CONTENT_ROOT names in production, which never opens its drafts/; that folder
 // with its drafts/ in private, whose process must have no network access (ADR-0113); and the mock
 // tree in preview. The projection (§4.4.5) then turns each file into its document, so a build
-// stops on any source the projection refuses. Astro reads the content root; the documents are
-// written beside it for the steps that follow the projection (§4.3).
+// stops on any source the projection refuses. Then the redaction check looks for every redacted
+// organisation's name in those documents (R-CNT-08). Astro, and everything after this step, reads
+// the documents, never the sources (§4.3, ADR-0142).
 //
 // Errors name the file in the folder it came from, as the owner knows it.
 
@@ -22,6 +23,7 @@ import {
 } from './collections.ts';
 import { type Permission, requireNetworkDenied } from './network.ts';
 import { PREVIEW_FILE, PreparationError, prepare } from './prepare.ts';
+import { checkPublishedNames } from './published-names.ts';
 import { missingSite, SITE_FILE } from './site.ts';
 
 /**
@@ -45,8 +47,14 @@ export function buildContent(
     const tree = fileURLToPath(contentRoot(env, cwd));
     const paths = prepare({ mode, tree, mock: join(cwd, MOCK_TREE), target });
     if (!paths.includes(SITE_FILE)) throw missingSite(`${source}/${SITE_FILE}`);
-    for (const path of paths.filter((path) => path !== PREVIEW_FILE)) {
-      const document = projectSource(path, readFileSync(join(target, path)));
+    const projected = paths
+      .filter((path) => path !== PREVIEW_FILE)
+      .map((path) => {
+        const bytes = readFileSync(join(target, path));
+        return { path, source: bytes, document: projectSource(path, bytes) };
+      });
+    checkPublishedNames(projected, env);
+    for (const { document } of projected) {
       mkdirSync(dirname(join(documents, document.path)), { recursive: true });
       writeFileSync(join(documents, document.path), document.bytes);
     }

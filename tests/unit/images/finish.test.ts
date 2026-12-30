@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { parseHeadersFile } from '../../../gates/scripts/headers.ts';
-import { PREPARED_ROOT } from '../../../src/lib/content/collections.ts';
+import { DOCUMENTS_ROOT } from '../../../src/lib/content/collections.ts';
 import { imageHosts } from '../../../src/lib/content/site.ts';
 import { finishImages } from '../../../src/lib/images/finish.ts';
 import {
@@ -21,11 +21,11 @@ import {
 
 const PUBLIC_HEADERS = readFileSync('public/_headers', 'utf8');
 
-/** A built project: its prepared site.yml, and dist/ with the headers public/_headers gives. */
+/** A built project: its published site.json, and dist/ with the headers public/_headers gives. */
 function project(site: string | undefined): string {
   const cwd = mkdtempSync(join(tmpdir(), 'finish-images-'));
-  mkdirSync(join(cwd, PREPARED_ROOT), { recursive: true });
-  if (site !== undefined) writeFileSync(join(cwd, PREPARED_ROOT, 'site.yml'), site);
+  mkdirSync(join(cwd, DOCUMENTS_ROOT), { recursive: true });
+  if (site !== undefined) writeFileSync(join(cwd, DOCUMENTS_ROOT, 'site.json'), site);
   mkdirSync(join(cwd, 'dist'));
   writeFileSync(join(cwd, 'dist', '_headers'), PUBLIC_HEADERS);
   return cwd;

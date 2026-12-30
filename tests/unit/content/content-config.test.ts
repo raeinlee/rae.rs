@@ -5,9 +5,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CONTENT_ROOT_VARIABLE,
-  preparedRoot,
+  documentFiles,
+  documentsRoot,
   SITE_ENV_VARIABLE,
-  sources,
 } from '../../../src/lib/content/collections.ts';
 
 vi.mock('astro:content', () => ({ defineCollection: (config: unknown) => config }));
@@ -40,23 +40,23 @@ describe('content config', () => {
   it('gives each collection its schema and its folders', async () => {
     const collections = await loadConfig();
     // The config's own copy of the schemas: loadConfig reloads every module.
-    const { postSchema, workSchema, logSchema } = await import(
+    const { postSchema, workDocumentSchema, logSchema } = await import(
       '../../../src/lib/content/collections.ts'
     );
     expect(Object.keys(collections)).toEqual(['posts', 'work', 'log']);
     expect(collections.posts?.schema).toBe(postSchema);
-    expect(collections.work?.schema).toBe(workSchema);
+    expect(collections.work?.schema).toBe(workDocumentSchema);
     expect(collections.log?.schema).toBe(logSchema);
-    expect(collections.log?.loader.options.pattern).toEqual(sources('log'));
+    expect(collections.log?.loader.options.pattern).toEqual(documentFiles('log'));
   });
 
-  it("reads the build's prepared root in every mode, whatever CONTENT_ROOT says (ADR-0109)", async () => {
+  it('reads the published documents in every mode, whatever CONTENT_ROOT says (ADR-0142)', async () => {
     for (const collections of [
       await loadConfig(),
       await loadConfig('/elsewhere/content', 'production'),
     ]) {
-      expect(collections.posts?.loader.options.base.href).toBe(preparedRoot(process.cwd()).href);
-      expect(collections.posts?.loader.options.pattern).toEqual(sources('posts'));
+      expect(collections.posts?.loader.options.base.href).toBe(documentsRoot(process.cwd()).href);
+      expect(collections.posts?.loader.options.pattern).toEqual(documentFiles('posts'));
     }
   });
 

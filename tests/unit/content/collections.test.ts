@@ -10,6 +10,8 @@ import {
   contentRoot,
   contentRootName,
   DOCUMENTS_ROOT,
+  documentFiles,
+  documentsRoot,
   EXTENSIONS,
   entryId,
   isProduction,
@@ -20,12 +22,13 @@ import {
   OUTCOMES_MAX,
   PREPARED_ROOT,
   postSchema,
+  preparedPath,
   preparedRoot,
   SITE_ENV_VARIABLE,
   SUMMARY_MAX,
   sourceName,
   sourceRootName,
-  sources,
+  workDocumentSchema,
   workSchema,
   writtenDate,
 } from '../../../src/lib/content/collections.ts';
@@ -240,6 +243,25 @@ describe('work', () => {
   });
 });
 
+describe('published work entries (ADR-0142)', () => {
+  const { org: _org, ...withoutOrg } = work;
+  const redacted = { ...withoutOrg, orgVisibility: 'redacted', orgDescriptor: 'A studio' };
+
+  it('hold an org exactly when it is named, so no page can be given a redacted one (R-CNT-08)', () => {
+    expect(workDocumentSchema.parse(work).org).toBe('An org');
+    expect(workDocumentSchema.parse(redacted)).not.toHaveProperty('org');
+    expect(rejected(workDocumentSchema, { ...redacted, org: 'An org' })).toEqual(['org']);
+    expect(rejected(workDocumentSchema, withoutOrg)).toEqual(['org']);
+  });
+
+  it('follow every other rule of a source', () => {
+    const { orgDescriptor: _descriptor, ...undescribed } = redacted;
+    expect(rejected(workDocumentSchema, undescribed)).toEqual(['orgDescriptor']);
+    expect(rejected(workDocumentSchema, { ...work, title: '' })).toEqual(['title']);
+    expect(rejected(workDocumentSchema, { ...work, extra: 1 })).toEqual(['']);
+  });
+});
+
 describe('log', () => {
   it.each(LOG_KINDS)('accepts the kind "%s"', (kind) => {
     expect(rejected(logSchema, { ...log, kind })).toEqual([]);
@@ -339,9 +361,9 @@ describe('where entries come from', () => {
   });
 
   it("reads each collection from its own folder of the build's one content root (§4.6.1)", () => {
-    expect(sources('posts')).toEqual(['posts/*.md']);
-    expect(sources('work')).toEqual(['work/*.md']);
-    expect(sources('log')).toEqual(['log/*.yml']);
+    expect(documentFiles('posts')).toEqual(['posts/*.md']);
+    expect(documentFiles('work')).toEqual(['work/*.md']);
+    expect(documentFiles('log')).toEqual(['log/*.json']);
   });
 
   it('reads posts and work entries as Markdown only, and the log as .yml (R-CNT-01, ADR-0076)', () => {
@@ -378,6 +400,7 @@ describe("the build's one content root (§4.6.1, ADR-0109)", () => {
     expect(DOCUMENTS_ROOT).toBe('src/generated/documents');
     expect(MOCK_TREE).toBe('src/content/_mock');
     expect(preparedRoot('/repo').href).toBe('file:///repo/src/generated/content/');
+    expect(documentsRoot('/repo').href).toBe('file:///repo/src/generated/documents/');
   });
 
   it('reads the content folder in production, and only the mock tree in preview', () => {
@@ -393,6 +416,16 @@ describe("the build's one content root (§4.6.1, ADR-0109)", () => {
     expect(sourceName('src/generated/content/site.yml', {})).toBe('src/content/_mock/site.yml');
     expect(sourceName('src/generated/contents/a.md', {})).toBe('src/generated/contents/a.md');
     expect(sourceName('posts/a.md', production)).toBe('posts/a.md');
+  });
+
+  it('names a published document by the file it was projected from (ADR-0142)', () => {
+    const production = { SITE_ENV: 'production', CONTENT_ROOT: 'store' };
+    const documents = 'src/generated/documents';
+    expect(sourceName(`${documents}/posts/a.md`, production)).toBe('store/posts/a.md');
+    expect(sourceName(`${documents}/log/a.json`, production)).toBe('store/log/a.yml');
+    expect(sourceName(`${documents}/site.json`, {})).toBe('src/content/_mock/site.yml');
+    expect(preparedPath(`${documents}/log/a.json`)).toBe('src/generated/content/log/a.yml');
+    expect(preparedPath('other/a.json')).toBe('other/a.json');
   });
 });
 

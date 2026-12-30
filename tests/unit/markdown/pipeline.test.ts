@@ -18,7 +18,7 @@ import { pathToFileURL } from 'node:url';
 import { markdownConfigDefaults } from '@astrojs/markdown-remark';
 import { describe, expect, it, vi } from 'vitest';
 import { limit, readThresholds } from '../../../gates/scripts/thresholds.ts';
-import { MOCK_TREE, PREPARED_ROOT } from '../../../src/lib/content/collections.ts';
+import { DOCUMENTS_ROOT, MOCK_TREE, PREPARED_ROOT } from '../../../src/lib/content/collections.ts';
 import { contrastRatio } from '../../../src/lib/design/contrast.ts';
 import { readThemes, THEMES } from '../../../src/lib/design/tokens.ts';
 import { CODE_CLASSES, readClassRules } from '../../../src/lib/markdown/code-classes.ts';
@@ -77,8 +77,8 @@ describe('math', () => {
     // A post with an image reads its hosts from the build's site.yml, so the test prepares the mock
     // one itself and needs no earlier build.
     const cwd = mkdtempSync(join(tmpdir(), 'mock-posts-'));
-    mkdirSync(join(cwd, PREPARED_ROOT), { recursive: true });
-    cpSync(join(MOCK_TREE, 'site.yml'), join(cwd, PREPARED_ROOT, 'site.yml'));
+    mkdirSync(join(cwd, DOCUMENTS_ROOT), { recursive: true });
+    cpSync(join(MOCK_TREE, 'site.yml'), join(cwd, DOCUMENTS_ROOT, 'site.json'));
     const at = vi.spyOn(process, 'cwd').mockReturnValue(cwd);
     try {
       for (const [i, post] of posts.entries()) {
@@ -121,6 +121,29 @@ describe('inline math followed directly by a digit (R-CNT-07)', () => {
       await expect(render(body, pathToFileURL(file))).rejects.toThrow(`${file}:8:`);
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("names a published document's line as the owner's file has it (ADR-0142)", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'math-document-'));
+    const body = ['A first paragraph.', '', TWO_PRICES].join('\n');
+    const files = {
+      [`${PREPARED_ROOT}/posts/a.md`]: `---\ntitle: "T"\ndate: 2026-01-01\n---\n\n\n${body}\n\n`,
+      [`${DOCUMENTS_ROOT}/posts/a.md`]: `---\n{"title":"T"}\n---\n\n${body}\n`,
+    };
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(join(cwd, path, '..'), { recursive: true });
+      writeFileSync(join(cwd, path), text);
+    }
+    vi.stubEnv('SITE_ENV', '');
+    const at = vi.spyOn(process, 'cwd').mockReturnValue(cwd);
+    try {
+      const document = pathToFileURL(join(cwd, DOCUMENTS_ROOT, 'posts', 'a.md'));
+      await expect(render(body, document)).rejects.toThrow('src/content/_mock/posts/a.md:9:');
+    } finally {
+      at.mockRestore();
+      vi.unstubAllEnvs();
+      rmSync(cwd, { recursive: true, force: true });
     }
   });
 

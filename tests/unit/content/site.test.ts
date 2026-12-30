@@ -14,7 +14,6 @@ import {
   REQUIRED,
   SITE_FILE,
   type SiteFile,
-  siteDocuments,
 } from '../../../src/lib/content/site.ts';
 import { VERIFY_STRINGS } from '../../../src/lib/verify/copy.ts';
 
@@ -317,17 +316,17 @@ describe('chooseCopy', () => {
 describe('loadSite', () => {
   const yaml = (data: object) => JSON.stringify(data);
 
-  /** A project folder whose prepared content root holds the given site.yml, if any. */
+  /** A project folder whose published documents hold the given site.json, if any. */
   function project(text?: string): string {
     const cwd = mkdtempSync(join(tmpdir(), 'site-'));
-    const root = join(cwd, 'src', 'generated', 'content');
+    const root = join(cwd, 'src', 'generated', 'documents');
     mkdirSync(root, { recursive: true });
-    if (text !== undefined) writeFileSync(join(root, 'site.yml'), text);
+    if (text !== undefined) writeFileSync(join(root, 'site.json'), text);
     return cwd;
   }
   const production = { CONTENT_ROOT: 'store/', SITE_ENV: 'production' };
 
-  it("reads the copy from the build's prepared root, and marks every preview build", () => {
+  it("reads the copy from the build's published site.json, and marks every preview build", () => {
     const cwd = project(yaml({ mock: true, ...copy('mock') }));
     expect(loadSite({}, cwd)).toEqual({ ...copy('mock'), mock: true });
     expect(loadSite({ CONTENT_ROOT: 'store' }, cwd).mock).toBe(true);
@@ -338,22 +337,13 @@ describe('loadSite', () => {
     expect(loadSite(production, cwd)).toEqual({ ...copy('real'), mock: false });
   });
 
-  it('names a missing or broken site.yml by the file it was copied from', () => {
+  it('names a missing or broken site.json by the file it was projected from', () => {
     expect(() => loadSite(production, project())).toThrow(
       /^store\/site\.yml is missing, and every build needs/,
     );
     expect(() => loadSite({}, project('a: [unclosed'))).toThrow(
       'src/content/_mock/site.yml is not valid YAML',
     );
-  });
-
-  it('lists the site.yml the build read, for the redaction check (R-CNT-08)', () => {
-    expect(siteDocuments(production, project('a: 1\n'))).toEqual([
-      { filePath: 'store/site.yml', data: { a: 1 } },
-    ]);
-    expect(siteDocuments({}, project('just text\n'))).toEqual([]);
-    expect(siteDocuments({}, project(''))).toEqual([]);
-    expect(siteDocuments({}, project())).toEqual([]);
   });
 });
 

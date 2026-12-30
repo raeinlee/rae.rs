@@ -1,5 +1,5 @@
 // Steps for features/verification/post-section.feature (R-CNT-03, R-CRY-02, R-CRY-03, R-CRY-09,
-// R-CRY-11), on the served site. Hashes and the proof's check are worked out here with node:crypto
+// R-CRY-11) and page-matches-document.feature (R-CRY-01), on the served site. Hashes and the proof's check are worked out here with node:crypto
 // from §4.4.3, not with the site's own code, and from nothing but what a reader sees on the page.
 // Words come from site.yml (§2.3).
 
@@ -109,6 +109,8 @@ Then('the chain page opens at the newest block', async ({ visitor }) => {
 
 interface Shown {
   id: string;
+  /** The main heading's text exactly as the page holds it. */
+  heading: string | null;
   hash: string;
   root: string;
   index: number;
@@ -140,6 +142,7 @@ When('I open every published post and download its document', async ({ visitor, 
     expect(response.status(), id).toBe(200);
     shown.push({
       id,
+      heading: await page.getByRole('main').getByRole('heading', { level: 1 }).textContent(),
       hash: (await hashesUnder(page, copy.hashLabel)).join(),
       root: (await hashesUnder(page, copy.rootLabel)).join(),
       index: Number(place.index),
@@ -155,6 +158,15 @@ Then('the SHA-256 of each download is the content hash its page shows', () => {
   for (const { id, hash, download } of shown) {
     expect(hash, id).toBe(sha256(download).toString('hex'));
   }
+});
+
+Then("each page's heading is, character for character, the title in its document", () => {
+  // A document's second line is its fields, as JSON (§4.4.5).
+  const titles = shown.map(({ id, download }) => {
+    const { title } = JSON.parse(download.toString().split('\n')[1] ?? '') as { title: string };
+    return [id, title];
+  });
+  expect(shown.map(({ id, heading }) => [id, heading])).toEqual(titles);
 });
 
 /** The root that a proof's hashes lead to from the leaf at `index` of `size` (§4.4.3's PATH). */

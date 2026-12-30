@@ -64,6 +64,12 @@ describe('shownOrg', () => {
     expect(shownOrg({ org: 'Org', orgVisibility: 'redacted', orgDescriptor: 'Desc' })).toBe('Desc');
   });
 
+  it('refuses a named organisation without a name', () => {
+    expect(() => shownOrg({ orgVisibility: 'named', orgDescriptor: 'Desc' })).toThrow(
+      'A named organisation needs its name',
+    );
+  });
+
   it('refuses a redacted organisation without a descriptor rather than name it', () => {
     expect(() => shownOrg({ org: 'Org', orgVisibility: 'redacted' })).toThrow(
       'A redacted organisation needs a descriptor',

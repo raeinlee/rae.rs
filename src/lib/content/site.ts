@@ -1,9 +1,9 @@
-// Site copy (§2.3, OD-5): every string a visitor reads comes from site.yml in the build's one
-// content root, which the content step fills for the build's mode (ADR-0109): the owner's file in
-// production, the mock twin in preview, whose pages are all marked mock (R-CNT-10). A build stops,
-// naming the file it was copied from, when site.yml is missing or incomplete, or, in production,
-// marked mock (ADR-0033). Pages and tests read strings through this loader, never by hard-coding
-// them.
+// Site copy (§2.3, OD-5): every string a visitor reads comes from site.yml, read as the document
+// the build publishes, site.json (§4.3, ADR-0142). The content step makes it from the owner's file
+// in production, and from the mock twin in preview, whose pages are all marked mock (R-CNT-10). A
+// build stops, naming the file it was made from, when site.yml is missing or incomplete, or, in
+// production, marked mock (ADR-0033). Pages and tests read strings through this loader, never by
+// hard-coding them.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -11,12 +11,20 @@ import { parse } from 'yaml';
 import { readImageHosts } from '../images/hosts.ts';
 import { VERIFY_STRINGS, type VerifyCopy } from '../verify/copy.ts';
 import { CHAIN_STRINGS, type ChainCopy, type KeyCopy } from './chain-copy.ts';
-import { buildMode, LOG_KINDS, preparedRoot, sourceRootName } from './collections.ts';
+import {
+  buildMode,
+  documentsRoot,
+  LOG_KINDS,
+  preparedRoot,
+  sourceRootName,
+} from './collections.ts';
 import { readPreviewList } from './drafts.ts';
 import type { LogKind } from './log.ts';
 import { VERIFICATION_STRINGS, type VerificationCopy } from './verification-copy.ts';
 
 export const SITE_FILE = 'site.yml';
+/** Its published document (§4.4.3). */
+const SITE_DOCUMENT = 'site.json';
 
 /** A drawing's visible caption, and its description for readers who can't see it (ADR-0123). */
 interface SceneCopy {
@@ -250,29 +258,29 @@ export function chooseCopy(file: SiteFile, production: boolean): Copy {
 
 type Env = Record<string, string | undefined>;
 
-/** The build's site.yml: its data (undefined when absent), named by the file it was copied from. */
-function readSiteFile(env: Env, cwd: string): SiteFile {
+/** A form of the build's site.yml: its data (undefined when absent), named by the owner's file. */
+function readSiteFile(env: Env, url: URL): SiteFile {
   const name = `${sourceRootName(env)}/${SITE_FILE}`;
-  const url = new URL(SITE_FILE, preparedRoot(cwd));
-  const data = existsSync(url) ? parseYaml(name, readFileSync(url, 'utf8')) : undefined;
-  return { name, data };
+  return { name, data: existsSync(url) ? parseYaml(name, readFileSync(url, 'utf8')) : undefined };
 }
 
-/** The build's site.yml as a document for the redaction check (R-CNT-08), if it holds a mapping. */
-export function siteDocuments(
-  env: Env = process.env,
-  cwd: string = process.cwd(),
-): { filePath: string; data: object }[] {
-  const file = readSiteFile(env, cwd);
-  return file.data instanceof Object ? [{ filePath: file.name, data: file.data }] : [];
-}
+/** The site copy as the build publishes it. */
+const siteDocument = (env: Env, cwd: string) =>
+  readSiteFile(env, new URL(SITE_DOCUMENT, documentsRoot(cwd)));
+
+/**
+ * Whether the prepared site.yml is marked mock. Its document never says so (§4.4.5), and a
+ * production build must refuse it even when preparation didn't (R-CNT-10).
+ */
+const markedMock = (env: Env, cwd: string) =>
+  mockFlag(readSiteFile(env, new URL(SITE_FILE, preparedRoot(cwd))));
 
 /**
  * The owner's image hosts, site.yml's image_hosts (§4.8, ADR-0106): owner data, not copy. Fails,
  * naming the file it was copied from, when site.yml is missing or a host isn't a bare hostname.
  */
 export function imageHosts(env: Env = process.env, cwd: string = process.cwd()): string[] {
-  const file = readSiteFile(env, cwd);
+  const file = siteDocument(env, cwd);
   if (file.data === undefined) throw missingSite(file.name);
   return readImageHosts(valueAt(file.data, 'image_hosts'), file.name);
 }
@@ -280,7 +288,9 @@ export function imageHosts(env: Env = process.env, cwd: string = process.cwd()):
 /** The site copy of the build that `env` describes, run from `cwd`. */
 export function loadSite(env: Env = process.env, cwd: string = process.cwd()): Site {
   const mode = buildMode(env);
-  const copy = chooseCopy(readSiteFile(env, cwd), mode === 'production');
+  const file = siteDocument(env, cwd);
+  if (file.data instanceof Object) file.data = { ...file.data, mock: markedMock(env, cwd) };
+  const copy = chooseCopy(file, mode === 'production');
   const mock =
     mode === 'private'
       ? readPreviewList(mode, fileURLToPath(preparedRoot(cwd))).mock.length > 0
