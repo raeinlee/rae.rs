@@ -12,6 +12,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { ProjectedDocument } from '../snapshot/document.ts';
 import { ProjectionError, projectSource } from '../snapshot/project.ts';
 import {
   buildMode,
@@ -47,17 +48,7 @@ export function buildContent(
     const tree = fileURLToPath(contentRoot(env, cwd));
     const paths = prepare({ mode, tree, mock: join(cwd, MOCK_TREE), target });
     if (!paths.includes(SITE_FILE)) throw missingSite(`${source}/${SITE_FILE}`);
-    const projected = paths
-      .filter((path) => path !== PREVIEW_FILE)
-      .map((path) => {
-        const bytes = readFileSync(join(target, path));
-        return { path, source: bytes, document: projectSource(path, bytes) };
-      });
-    checkPublishedNames(projected, env);
-    for (const { document } of projected) {
-      mkdirSync(dirname(join(documents, document.path)), { recursive: true });
-      writeFileSync(join(documents, document.path), document.bytes);
-    }
+    writeDocuments(target, paths, documents, env);
     return paths;
   } catch (error) {
     if (error instanceof PreparationError || error instanceof ProjectionError) {
@@ -65,4 +56,29 @@ export function buildContent(
     }
     throw error;
   }
+}
+
+/**
+ * Projects the prepared root `target` and writes its documents under `documents`, unless one of
+ * them names a redacted organisation. Returns them. Publication prepares its candidate with this
+ * too (scripts/publish/candidate.ts), so both refuse the same content.
+ */
+export function writeDocuments(
+  target: string,
+  paths: readonly string[],
+  documents: string,
+  env: Record<string, string | undefined>,
+): ProjectedDocument[] {
+  const projected = paths
+    .filter((path) => path !== PREVIEW_FILE)
+    .map((path) => {
+      const bytes = readFileSync(join(target, path));
+      return { path, source: bytes, document: projectSource(path, bytes) };
+    });
+  checkPublishedNames(projected, env);
+  for (const { document } of projected) {
+    mkdirSync(dirname(join(documents, document.path)), { recursive: true });
+    writeFileSync(join(documents, document.path), document.bytes);
+  }
+  return projected.map(({ document }) => document);
 }

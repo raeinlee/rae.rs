@@ -318,7 +318,7 @@ ADR-0003).
 | S4.12 A missing document shows the not-found page (QA F1) | `m4/s4.12-missing-document` | G-BDD, G-HEADERS | done (PR #157, ADR-0141) |
 | S4.13 Pages from the published documents (QA F2) | `m4/s4.13-pages-from-documents` | G-BDD, G-UNIT, G-REDACT | in review (ADR-0142) |
 | S4.14 A link to `/verify/`, and its refinements (QA P1 to P4) | `m4/s4.14-verify-polish` | G-BDD, G-UNIT, G-JS, G-A11Y | todo |
-| S5.1 Resolve, prepare and the no-op | `m5/s5.1-resolve-prepare` | G-BDD, G-UNIT | todo |
+| S5.1 Resolve, prepare and the no-op | `m5/s5.1-resolve-prepare` | G-BDD, G-UNIT | in review (ADR-0144) |
 | S5.2 Rehearsal and the TEST signer | `m5/s5.2-rehearse` | G-BDD, G-UNIT | todo |
 | S5.3 Assembly | `m5/s5.3-assemble` | G-BDD, G-UNIT | todo |
 | S5.4 The `publish` profile (`gate-change`) | `gate-change/publish-profile` | the `publish` profile, G-SELF | todo |
