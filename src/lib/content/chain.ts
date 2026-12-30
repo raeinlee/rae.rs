@@ -4,9 +4,12 @@
 // A preview build carries the fixture chain: a TEST genesis, and block 1, which commits the mock
 // documents and is mined and signed with the TEST key while the site is built. Its code and time
 // are the commit's, never the clock's; a copy without git history has no commit to name, so there
-// both are fixed. Production and private builds will take their records from the ledger repository
-// (M5). Until then they serve their documents with no manifest and no chain, and never open the
-// TEST key.
+// both are fixed.
+//
+// A production build carries the records in the folder LEDGER_ROOT names, 0.json to the tip, which
+// the publication fills from the ledger repository (§4.6.2, ADR-0145). The tip must commit to the
+// documents being built. Without that folder, and in private builds, a build serves its documents
+// with no manifest and no chain. Neither mode ever opens the TEST key.
 
 import { execFileSync } from 'node:child_process';
 import {
@@ -19,10 +22,10 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import type { GenesisHeader, Header } from '../chain/header.ts';
+import type { GenesisHeader, Header, OrdinaryHeader } from '../chain/header.ts';
 import { blockHash, genesisFields, mine } from '../chain/mine.ts';
 import { mirrorFiles } from '../chain/mirrors.ts';
-import { recordBytes } from '../chain/record.ts';
+import { parseRecord, recordBytes } from '../chain/record.ts';
 import { signBlockHash } from '../chain/signature.ts';
 import { bytesToHex, hexToBytes } from '../crypto/hex.ts';
 import type { ProjectedDocument } from '../snapshot/document.ts';
@@ -33,6 +36,11 @@ import { buildMode, DOCUMENTS_ROOT } from './collections.ts';
 export const CHAIN_ROOT = 'src/generated/chain';
 /** The TEST key and the fixture chain's genesis, the only TEST material a build reads. */
 const TEST_CHAIN = 'tests/fixtures/chain';
+
+/** The environment variable naming the folder with the ledger's records, for production builds. */
+export const LEDGER_ROOT_VARIABLE = 'LEDGER_ROOT';
+/** The TEST key's public half (§4.4.11). A chain under it is a TEST chain, whatever built it. */
+export const TEST_PUBLIC_KEY = '3fb130ce3e1d2807bcbe9aa3dd4e9108115bfef5089e0896d0f30bd7b4e26147';
 
 type Env = Record<string, string | undefined>;
 type Genesis = Pick<GenesisHeader, 'time' | 'msg'>;
@@ -95,12 +103,45 @@ function fixtureChain(cwd: string, documents: ProjectedDocument[]): Map<string, 
   return mirrorFiles([first, tip].map(seal), time).set('manifest.json', manifestBytes(manifest));
 }
 
-/** Writes the chain the build's mode has, after the content step wrote the documents. */
+/** The folder with the ledger's records, for a production build that was given one. */
+const ledgerRoot = (env: Env): string | undefined =>
+  buildMode(env) === 'production' ? env[LEDGER_ROOT_VARIABLE] : undefined;
+
+/** Whether the build `env` describes has a chain to show. */
+export const hasChain = (env: Env): boolean =>
+  buildMode(env) === 'preview' || Boolean(ledgerRoot(env));
+
+/** Whether the chain the build in `cwd` wrote is a TEST chain, which every page must say. */
+export function isTestChain(cwd: string): boolean {
+  const { blocks } = JSON.parse(readFileSync(join(cwd, CHAIN_ROOT, 'chain.json'), 'utf8'));
+  return blocks[0].record.header.key === TEST_PUBLIC_KEY;
+}
+
+/** The ledger's chain over `documents`, which its tip must commit to. */
+function ledgerChain(folder: string, documents: ProjectedDocument[]): Map<string, Uint8Array> {
+  const height = readdirSync(folder).length - 1;
+  if (height < 1) throw new Error(`${folder} commits no content: a site needs block 1 or later`);
+  const records = Array.from(
+    { length: height + 1 },
+    (_, h) => new Uint8Array(readFileSync(join(folder, `${h}.json`))),
+  );
+  const { root, time } = parseRecord(records[height] as Uint8Array).header as OrdinaryHeader;
+  const manifest = buildManifest(height, documents);
+  if (manifest.root !== root) {
+    throw new Error(`block ${height} in ${folder} commits to other documents than this build's`);
+  }
+  return mirrorFiles(records, time).set('manifest.json', manifestBytes(manifest));
+}
+
+/** Writes the chain the build has, after the content step wrote the documents. */
 export function buildChain(env: Env, cwd: string): void {
   const target = join(cwd, CHAIN_ROOT);
   rmSync(target, { recursive: true, force: true });
-  if (buildMode(env) !== 'preview') return;
-  for (const [path, bytes] of fixtureChain(cwd, readDocuments(cwd))) {
+  if (!hasChain(env)) return;
+  const documents = readDocuments(cwd);
+  const folder = ledgerRoot(env);
+  const files = folder ? ledgerChain(folder, documents) : fixtureChain(cwd, documents);
+  for (const [path, bytes] of files) {
     mkdirSync(dirname(join(target, path)), { recursive: true });
     writeFileSync(join(target, path), bytes);
   }

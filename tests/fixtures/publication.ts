@@ -3,9 +3,10 @@
 // public TEST key, and all of it lives in a temporary folder. Nothing here is the owner's.
 
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { type Candidate, prepareCandidate } from '../../scripts/publish/candidate.ts';
 import type { Header, OrdinaryHeader } from '../../src/lib/chain/header.ts';
 import { blockHash, genesisFields, mine } from '../../src/lib/chain/mine.ts';
 import { recordBytes } from '../../src/lib/chain/record.ts';
@@ -53,6 +54,26 @@ export function testRecords(states: Pick<OrdinaryHeader, 'root' | 'code'>[]): Ui
     headers.push(mine({ v: 1, height, prev, time: GENESIS_TIME + height, root, code }));
   }
   return headers.map(seal);
+}
+
+/** The TEST signer: the record of a candidate, mined and signed with the TEST key. Tests only. */
+export function testSign({
+  height,
+  prev,
+  root,
+  code,
+}: Pick<Candidate, 'height' | 'prev' | 'root' | 'code'>): Uint8Array {
+  return seal(mine({ v: 1, height, prev, time: GENESIS_TIME + height, root, code }));
+}
+
+/** The root of a store's publishable content, by preparing it after genesis. */
+export function contentRootOf(store: string): string {
+  const copy = mkdtempSync(join(tmpdir(), 'publication-root-'));
+  cpSync(join(store, 'content'), join(copy, 'content'), { recursive: true });
+  const tip = { header: genesis, hash: bytesToHex(blockHash(genesis)) };
+  const { root } = prepareCandidate(copy, ADOPTED, tip) as Candidate;
+  rmSync(copy, { recursive: true });
+  return root;
 }
 
 export const someState = (code = ADOPTED) => ({ root: ZERO_ROOT, code });

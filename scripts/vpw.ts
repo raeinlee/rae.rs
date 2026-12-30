@@ -2,4 +2,4 @@
 
 import { run } from './publish/cli.ts';
 
-run(process.argv.slice(2), process.cwd(), (line) => console.log(line), process);
+run(process.argv.slice(2), process.cwd());

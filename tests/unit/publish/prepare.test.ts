@@ -11,12 +11,15 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { main, run, USAGE } from '../../../scripts/publish/cli.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { type Candidate, prepareCandidate } from '../../../scripts/publish/candidate.ts';
+import { defaultIo, main, run, USAGE } from '../../../scripts/publish/cli.ts';
+import { parseRecord } from '../../../src/lib/chain/record.ts';
 import {
   ADOPTED,
   bareLedger,
   blockFiles,
+  contentRootOf,
   testRecords,
   testStore,
 } from '../../fixtures/publication.ts';
@@ -25,22 +28,26 @@ const POST = 'content/posts/draft-canary.md';
 const POST_TEXT =
   '---\ntitle: TEST post\nsummary: A TEST summary.\ndate: 2026-01-15\n---\n\nBody.\n';
 
-function publish(argv: string[]) {
+/** Runs the command with preparation in this process and a stand-in for the site's build. */
+function publish(argv: string[], built = 0) {
   const printed: string[] = [];
-  const status = main(argv, process.cwd(), (line) => printed.push(line));
-  return { status, printed: printed.join('\n') };
+  const builds: string[] = [];
+  const status = main(argv, process.cwd(), {
+    print: (line) => printed.push(line),
+    prepare: prepareCandidate,
+    rehearse: (_, place) => {
+      builds.push(place);
+      return built;
+    },
+  });
+  return { status, printed: printed.join('\n'), builds };
 }
 
 const stateOf = (store: string, height: number) =>
   JSON.parse(readFileSync(join(store, `journal/${height}/state.json`), 'utf8'));
 
-/** The sample site's root, as preparing it on a genesis-only ledger records it. */
-let root: string;
-beforeAll(() => {
-  const { dir, store } = testStore();
-  publish(['publish', store, '--ledger', bareLedger(dir, blockFiles(testRecords([])))]);
-  root = stateOf(store, 1).root;
-});
+/** The sample site's root. */
+const root = contentRootOf(testStore().store);
 
 /** A store whose ledger's tip is the sample site as it stands, made by `code`. */
 function published(code = ADOPTED) {
@@ -52,9 +59,10 @@ function published(code = ADOPTED) {
 describe('nothing changed', () => {
   it('ends the run and leaves no candidate', () => {
     const { store, args } = published();
-    const { status, printed } = publish(args);
+    const { status, printed, builds } = publish(args);
     expect(status).toBe(0);
     expect(printed).toContain('Nothing to publish');
+    expect(builds).toEqual([]);
     expect(readdirSync(join(store, 'journal'))).toEqual([]);
   });
 
@@ -77,7 +85,7 @@ describe('something changed', () => {
     expect(printed).toContain('block 2');
     expect(stateOf(store, 2)).toEqual({
       v: 1,
-      stage: 'prepared',
+      stage: 'rehearsed',
       height: 2,
       prev: expect.stringMatching(/^0000[0-9a-f]{60}$/),
       code: ADOPTED,
@@ -119,6 +127,48 @@ describe('something changed', () => {
   });
 });
 
+describe('the rehearsal', () => {
+  it('builds the candidate where it waits in the journal, and says so', () => {
+    const { store, args } = published('b'.repeat(40));
+    const { printed, builds } = publish(args);
+    expect(builds).toEqual([join(store, 'journal/2')]);
+    expect(printed).toContain('Rehearsed block 2');
+  });
+
+  it("gives the build the ledger's records and a placeholder of the next block's shape", () => {
+    const { store, args } = published('b'.repeat(40));
+    publish(args);
+    const at = (height: number) => join(store, `journal/2/ledger/${height}.json`);
+    const [tip, next] = [1, 2].map((height) => parseRecord(readFileSync(at(height))));
+    const { prev, code, root } = stateOf(store, 2) as Candidate;
+    expect(readdirSync(join(store, 'journal/2/ledger')).sort()).toEqual([
+      '0.json',
+      '1.json',
+      '2.json',
+    ]);
+    expect(next?.header).toEqual({
+      v: 1,
+      height: 2,
+      prev,
+      time: tip?.header.time,
+      nonce: 0,
+      root,
+      code,
+    });
+    expect(next?.sig).toBe('0'.repeat(128));
+  });
+
+  it('stops when the site does not build, and the next run may prepare again', () => {
+    const { store, args } = published('b'.repeat(40));
+    const { status, printed } = publish(args, 1);
+    expect([status, stateOf(store, 2).stage]).toEqual([1, 'prepared']);
+    expect(printed).toContain('did not build');
+    publish(args);
+    expect(stateOf(store, 2).stage).toBe('rehearsed');
+    expect(publish(args).status).toBe(1);
+  });
+});
+
 describe('refusals leave no candidate', () => {
   it('names a file outside the publishable tree', () => {
     const { store, args } = published();
@@ -156,7 +206,7 @@ describe('the command', () => {
     [['publish', '--ledger', 'x']],
     [['publish', 'store', 'other', '--ledger', 'x']],
   ])('prints its usage for %j', (argv) => {
-    expect(publish(argv)).toEqual({ status: 2, printed: USAGE });
+    expect(publish(argv)).toEqual({ status: 2, printed: USAGE, builds: [] });
   });
 
   // In this process: the scenarios start the command in its own (publish.feature).
@@ -176,7 +226,7 @@ describe('the command', () => {
 
   it('sets the exit status', () => {
     const proc = { exitCode: 0 };
-    run(['publish'], process.cwd(), () => {}, proc);
+    run(['publish'], process.cwd(), { ...defaultIo, print: () => {} }, proc);
     expect(proc.exitCode).toBe(2);
   });
 });

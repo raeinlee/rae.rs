@@ -9,7 +9,10 @@ import { join } from 'node:path';
 
 type Env = Record<string, string | undefined>;
 
-/** Node's flags for the private build: the permission model, without --allow-net. */
+/**
+ * Node's flags for a build that reads the owner's content, private or rehearsed: the permission
+ * model, without --allow-net.
+ */
 export function privateBuildFlags(cwd: string): string[] {
   return [
     '--permission',

@@ -1,7 +1,7 @@
 // What /chain/ and /key/ show (whitepaper §4.4.4, §4.4.6, R-CRY-03, R-CRY-10, ADR-0139): the chain
 // the build wrote, read back from its /chain.json, newest block first, with genesis apart. The
-// build verifies nothing (R-CRY-06); G-CHAIN does. Only a preview build has a chain before the
-// ledger exists (M5, ADR-0135), and that one is always the TEST chain.
+// build verifies nothing (R-CRY-06); G-CHAIN does. A build without a chain shows none (ADR-0135,
+// ADR-0145).
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,8 +10,7 @@ import type { GenesisHeader, Header, OrdinaryHeader } from '../chain/header.ts';
 import { blockHash } from '../chain/mine.ts';
 import { sha256Hex } from '../crypto/hash.ts';
 import { bytesToHex, hexToBytes } from '../crypto/hex.ts';
-import { CHAIN_ROOT } from './chain.ts';
-import { buildMode } from './collections.ts';
+import { CHAIN_ROOT, hasChain, isTestChain } from './chain.ts';
 import { isoSecond } from './dates.ts';
 
 interface Shown {
@@ -74,7 +73,7 @@ export function loadLedger(
   env: Record<string, string | undefined> = process.env,
   cwd: string = process.cwd(),
 ): (ShownChain & { test: boolean }) | undefined {
-  if (buildMode(env) !== 'preview') return undefined;
+  if (!hasChain(env)) return undefined;
   const file = readFileSync(join(cwd, CHAIN_ROOT, 'chain.json'));
-  return { test: true, ...shownChain(file, label) };
+  return { test: isTestChain(cwd), ...shownChain(file, label) };
 }

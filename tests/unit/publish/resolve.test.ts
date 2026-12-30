@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { readChain, readPin, readRecords, readRelease } from '../../../scripts/publish/resolve.ts';
+import { readLedger, readPin, readRecords, readRelease } from '../../../scripts/publish/resolve.ts';
 import {
   ADOPTED,
   bareLedger,
@@ -41,8 +41,10 @@ describe('the adopted version', () => {
 describe("the ledger's chain", () => {
   it('is read from the repository and verified', () => {
     const dir = temporary();
-    const ledger = bareLedger(dir, blockFiles(testRecords([someState(), someState()])));
-    expect(readChain(ledger, undefined).blocks.map(({ header }) => header.height)).toEqual([
+    const records = testRecords([someState(), someState()]);
+    const ledger = bareLedger(dir, blockFiles(records));
+    expect(readLedger(ledger, undefined).records).toEqual(records);
+    expect(readLedger(ledger, undefined).chain.blocks.map(({ header }) => header.height)).toEqual([
       0, 1, 2,
     ]);
   });
@@ -60,17 +62,17 @@ describe("the ledger's chain", () => {
     const text = new TextDecoder().decode(files['blocks/1.json']);
     files['blocks/1.json'] = new TextEncoder().encode(text.replace(ADOPTED, 'b'.repeat(40)));
     const ledger = bareLedger(temporary(), files);
-    expect(() => readChain(ledger, undefined)).toThrow(/ledger.*block 1.*work/);
+    expect(() => readLedger(ledger, undefined)).toThrow(/ledger.*block 1.*work/);
   });
 
   it('is refused when a height is missing', () => {
     const { 'blocks/1.json': _, ...files } = blockFiles(testRecords([someState(), someState()]));
-    expect(() => readChain(bareLedger(temporary(), files), undefined)).toThrow(/blocks\/1\.json/);
+    expect(() => readLedger(bareLedger(temporary(), files), undefined)).toThrow(/blocks\/1\.json/);
   });
 
   it('is refused when blocks/ holds another file', () => {
     const files = { ...blockFiles(testRecords([])), 'blocks/notes.txt': 'x' };
-    expect(() => readChain(bareLedger(temporary(), files), undefined)).toThrow(
+    expect(() => readLedger(bareLedger(temporary(), files), undefined)).toThrow(
       /blocks\/notes\.txt/,
     );
   });
@@ -78,14 +80,14 @@ describe("the ledger's chain", () => {
   it('is refused when it is not the pinned chain', () => {
     const ledger = bareLedger(temporary(), blockFiles(testRecords([])));
     const pin = { genesis: '0'.repeat(64), key: '0'.repeat(64) };
-    expect(() => readChain(ledger, pin)).toThrow(/pin/);
+    expect(() => readLedger(ledger, pin)).toThrow(/pin/);
   });
 
   it('is refused when the repository is empty or absent', () => {
     const dir = temporary();
     git(dir, 'init', '--quiet', '--bare', 'empty.git');
-    expect(() => readChain(join(dir, 'empty.git'), undefined)).toThrow(/ledger/);
-    expect(() => readChain(join(dir, 'absent.git'), undefined)).toThrow(/ledger/);
+    expect(() => readLedger(join(dir, 'empty.git'), undefined)).toThrow(/ledger/);
+    expect(() => readLedger(join(dir, 'absent.git'), undefined)).toThrow(/ledger/);
   });
 });
 
