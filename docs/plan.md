@@ -331,7 +331,7 @@ ADR-0003).
 | S5.10 Signer: reading and showing the candidate | `m5/s5.10-signer-review` | G-UNIT, G-BDD | todo |
 | S5.11 Signer: authorization and durable history | `m5/s5.11-signer-history` | G-UNIT, G-MUT, G-BDD | todo |
 | S5.12 Signer: fail-closed recovery | `m5/s5.12-signer-recovery` | G-UNIT, G-MUT, G-BDD | todo |
-| S5.12a Python reference verifier (was S2.17) | `m5/s5.12a-reference-verifier` | local `pytest` (CI from S5.12c) | todo |
+| S5.12a Python reference verifier (was S2.17) | `m5/s5.12a-reference-verifier` | local `pytest` (CI from S5.12c) | in review (ADR-0146) |
 | S5.12b Python fixtures and cross-checks (was S2.18) | `m5/s5.12b-cross-fixtures` | G-KAT | todo |
 | S5.12c The reference verifier in G-KAT and G-CHAIN (`gate-change`; was part of S4.3a) | `gate-change/reference-verifier` | G-KAT, G-CHAIN, G-SELF | todo |
 | S5.13 Signer install and genesis rehearsal | `m5/s5.13-signer-install` | none (owner dry run) | todo |
