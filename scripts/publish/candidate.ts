@@ -25,13 +25,18 @@ const CONTENT = 'content';
 /** A publication's state.json. Later stages add theirs. */
 export interface Candidate {
   v: 1;
-  /** Rehearsed: the site was built from it (rehearse.ts). Neither stage has a signature. */
-  stage: 'prepared' | 'rehearsed';
+  /**
+   * Rehearsed: the site was built from it (rehearse.ts). Authorized: the owner signed its block.
+   * Assembled: the site to deploy is ready (assemble.ts).
+   */
+  stage: 'prepared' | 'rehearsed' | 'authorized' | 'assembled';
   height: number;
   /** The hash of the ledger's tip. */
   prev: string;
   code: string;
   root: string;
+  /** The hash of the assembled site (slots.ts), from then on. */
+  tree?: string;
 }
 
 /** Writes a candidate's state.json, whole or not at all. */

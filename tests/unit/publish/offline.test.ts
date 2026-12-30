@@ -14,7 +14,12 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { prepareOffline, rehearseOffline } from '../../../scripts/publish/offline.ts';
+import {
+  assembleOffline,
+  prepareOffline,
+  referenceVerify,
+  rehearseOffline,
+} from '../../../scripts/publish/offline.ts';
 import { answer, step } from '../../../scripts/publish/prepare-step.ts';
 import type { Block } from '../../../src/lib/chain/verify.ts';
 import { ADOPTED, testStore } from '../../fixtures/publication.ts';
@@ -126,5 +131,45 @@ describe('the rehearsal', () => {
     const { cwd, store } = place();
     expect(rehearseOffline(cwd, store, () => ({ status: null }))).toBe(1);
     expect(existsSync(join(store, 'rehearsal'))).toBe(false);
+  });
+
+  it('is built again for the assembly, beside the rehearsal', () => {
+    const { cwd, store } = place();
+    mkdirSync(join(store, 'rehearsal'));
+    const status = assembleOffline(cwd, store, (_, flags) => {
+      expect(denied(flags)).toBe(true);
+      mkdirSync(join(cwd, 'dist'));
+      return { status: 0 };
+    });
+    expect(status).toBe(0);
+    expect(readdirSync(store).sort()).toEqual(['rehearsal', 'site']);
+  });
+});
+
+describe('the reference verifier', () => {
+  const said =
+    (status: number | null, stdout = '') =>
+    () => ({ status, stdout, stderr: '' });
+
+  it.each([
+    ['without a pin', false],
+    ['with the pin, once there is one', true],
+  ])('judges the site %s', (_, pinned) => {
+    const cwd = mkdtempSync(join(tmpdir(), 'reference-'));
+    const pin = join(cwd, 'chain.pin.json');
+    if (pinned) writeFileSync(pin, '{}');
+    const tool = join(cwd, 'tools/reference-verifier');
+    referenceVerify(cwd, '/site', (command, args) => {
+      expect(command).toBe(join(tool, '.venv/bin/python'));
+      const expected = ['-I', join(tool, 'verify.py'), 'website', '/site'];
+      expect(args).toEqual(pinned ? [...expected, '--pin', pin] : expected);
+      return said(0)();
+    });
+  });
+
+  it('accepts nothing when it refuses, could not check, or is not installed', () => {
+    expect(() => referenceVerify('.', '/site', said(3, 'INVALID'))).toThrow('INVALID');
+    expect(() => referenceVerify('.', '/site', said(2, 'COULD NOT CHECK'))).toThrow('COULD NOT');
+    expect(() => referenceVerify('.', '/site', said(null))).toThrow('README.md');
   });
 });

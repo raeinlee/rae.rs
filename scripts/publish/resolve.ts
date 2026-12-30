@@ -12,7 +12,7 @@ import { type Chain, type Pin, verifyChain } from '../../src/lib/chain/verify.ts
 /** Where the store records the adopted version (§2.5). */
 const RELEASE_FILE = 'release.json';
 /** The pin, at the root of the code (§4.4.6). */
-const PIN_FILE = 'chain.pin.json';
+export const PIN_FILE = 'chain.pin.json';
 
 /** Reads a small JSON file with `check`. Any fault names the file. */
 function readJson<T>(file: string, check: (value: unknown) => T): T {

@@ -20,6 +20,7 @@ import {
   contentRootOf,
   git,
   testRecords,
+  testSign,
   testStore,
 } from '../../fixtures/publication.ts';
 import { After, Given, Then, test, When } from './fixtures.ts';
@@ -104,4 +105,41 @@ Then('the site was rehearsed on the ledger with a placeholder for that block', (
   expect(sig).toMatch(/^0+$/);
   expect(readFileSync(join(site, 'posts/added/index.html'), 'utf8')).toContain(POST);
   expect(existsSync(join(site, 'posts/hidden/index.html'))).toBe(false);
+});
+
+// features/publication/assembly.feature (R-PUB-01, R-PUB-03)
+
+let differing = '';
+
+Given('the next block was rehearsed and signed', () => {
+  test.setTimeout(120_000);
+  writeFileSync(join(store, 'content/posts/added.md'), postText(POST));
+  const out = vpw(ledger);
+  expect(out.output, out.output).toContain('Rehearsed block 2');
+  const state = JSON.parse(readFileSync(join(prepared(2), 'state.json'), 'utf8'));
+  writeFileSync(join(dir, 'record.json'), testSign(state));
+});
+
+Given('one word of one page is not what the build with the signed block makes', () => {
+  differing = 'posts/added/index.html';
+  const page = join(prepared(2), 'rehearsal', differing);
+  writeFileSync(page, readFileSync(page, 'utf8').replace('Scenario body', 'Another body'));
+});
+
+When('the owner assembles the publication', () => {
+  test.setTimeout(120_000);
+  const record = join(dir, 'record.json');
+  const args = ['scripts/vpw.ts', 'assemble', store, '--ledger', ledger, '--record', record];
+  const out = spawnSync(process.execPath, args, { cwd: copyDir(), encoding: 'utf8' });
+  result = { status: out.status, output: `${out.stdout}${out.stderr}` };
+});
+
+Then('the command stops and names that page, and no other file', () => {
+  expect(result.status, result.output).toBe(1);
+  expect(result.output.match(/^ {2}- .*$/gm)).toEqual([`  - ${differing}`]);
+});
+
+Then('the publication is not assembled', () => {
+  const state = JSON.parse(readFileSync(join(prepared(2), 'state.json'), 'utf8'));
+  expect(state.stage).toBe('authorized');
 });
