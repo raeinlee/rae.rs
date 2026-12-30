@@ -1,6 +1,6 @@
 // The protocol fixtures (R-CRY-18, G-KAT): the TypeScript implementation regenerates them byte
-// for byte, and its verifier accepts them. From M5 the Python implementation must give the same
-// bytes from the same cases.json. All of it is TEST material.
+// for byte, and its verifier accepts them. The Python implementation gives the same bytes from the
+// same cases.json (tests/cross-check/). All of it is TEST material.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
