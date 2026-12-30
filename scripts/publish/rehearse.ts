@@ -14,6 +14,20 @@ import type { Ledger } from './resolve.ts';
 
 const NO_SIGNATURE = new Uint8Array(64);
 
+/** The placeholder for a candidate's block after `tip`. */
+export function placeholderOf({ height, prev, root, code }: Candidate, tip: Block): Uint8Array {
+  const { time } = tip.header;
+  return recordBytes({ v: 1, height, prev, time, nonce: 0, root, code }, NO_SIGNATURE);
+}
+
+/** Writes the records a build in `place` takes its chain from. */
+export function writeLedger(place: string, records: readonly Uint8Array[]): void {
+  const folder = join(place, 'ledger');
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(folder);
+  for (const [h, record] of records.entries()) writeFileSync(join(folder, `${h}.json`), record);
+}
+
 /** Rehearses the candidate in the store's journal. `build` builds it in place. */
 export function rehearse(
   store: string,
@@ -21,16 +35,9 @@ export function rehearse(
   { chain, records }: Ledger,
   build: (place: string) => number,
 ): void {
-  const { height, prev, root, code } = candidate;
-  const { time } = (chain.blocks.at(-1) as Block).header;
-  const placeholder = recordBytes({ v: 1, height, prev, time, nonce: 0, root, code }, NO_SIGNATURE);
+  const { height } = candidate;
   const place = placeOf(store, height);
-  const folder = join(place, 'ledger');
-  rmSync(folder, { recursive: true, force: true });
-  mkdirSync(folder);
-  for (const [h, record] of [...records, placeholder].entries()) {
-    writeFileSync(join(folder, `${h}.json`), record);
-  }
+  writeLedger(place, [...records, placeholderOf(candidate, chain.blocks.at(-1) as Block)]);
   if (build(place) !== 0)
     throw new Error(`The site did not build: block ${height} goes no further`);
   writeState(place, { ...candidate, stage: 'rehearsed' });

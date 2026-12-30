@@ -320,7 +320,7 @@ ADR-0003).
 | S4.14 A link to `/verify/`, and its refinements (QA P1 to P4) | `m4/s4.14-verify-polish` | G-BDD, G-UNIT, G-JS, G-A11Y | todo |
 | S5.1 Resolve, prepare and the no-op | `m5/s5.1-resolve-prepare` | G-BDD, G-UNIT | in review (ADR-0144) |
 | S5.2 Rehearsal and the TEST signer | `m5/s5.2-rehearse` | G-BDD, G-UNIT | in review (ADR-0145) |
-| S5.3 Assembly | `m5/s5.3-assemble` | G-BDD, G-UNIT | todo |
+| S5.3 Assembly | `m5/s5.3-assemble` | G-BDD, G-UNIT | in review (ADR-0147) |
 | S5.4 The `publish` profile (`gate-change`) | `gate-change/publish-profile` | the `publish` profile, G-SELF | todo |
 | S5.5 Accept, deploy and live check | `m5/s5.5-accept-deploy` | G-BDD, G-UNIT | todo |
 | S5.6 Failure classes, voiding and resume | `m5/s5.6-failure-classes` | G-BDD | todo |

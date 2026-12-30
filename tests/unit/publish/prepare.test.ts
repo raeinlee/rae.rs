@@ -33,6 +33,7 @@ function publish(argv: string[], built = 0) {
   const printed: string[] = [];
   const builds: string[] = [];
   const status = main(argv, process.cwd(), {
+    ...defaultIo,
     print: (line) => printed.push(line),
     prepare: prepareCandidate,
     rehearse: (_, place) => {
@@ -205,6 +206,11 @@ describe('the command', () => {
     [['publish', 'store', '--ledger']],
     [['publish', '--ledger', 'x']],
     [['publish', 'store', 'other', '--ledger', 'x']],
+    [['publish', 'store', '--ledger', 'x', '--record', 'y']],
+    [['assemble', 'store', '--ledger', 'x']],
+    [['assemble', 'store', '--ledger', 'x', '--record']],
+    [['assemble', 'store', '--ledger', 'x', '--other', 'y']],
+    [['assemble', 'store', '--ledger', 'x', '--record', 'y', 'z']],
   ])('prints its usage for %j', (argv) => {
     expect(publish(argv)).toEqual({ status: 2, printed: USAGE, builds: [] });
   });
