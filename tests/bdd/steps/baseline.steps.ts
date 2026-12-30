@@ -1,4 +1,4 @@
-// Steps for features/site/baseline.feature. Expected copy comes from site.yml (§2.3, OD-5).
+// Steps for features/site/baseline.feature and missing-document.feature. Expected copy comes from site.yml (§2.3, OD-5).
 
 import { expect } from '@playwright/test';
 import { pageRoutes } from '../../../gates/scripts/routes.ts';
@@ -20,6 +20,10 @@ When('I open the home page', async ({ visitor }) => {
 
 When('I request an address that does not exist', async ({ visitor }) => {
   await visitor.open(UNKNOWN_ADDRESS);
+});
+
+When('I open {string}, a document that does not exist', async ({ visitor }, address: string) => {
+  await visitor.open(address);
 });
 
 When('I open every page of the site', async ({ visitor }) => {
