@@ -25,3 +25,6 @@ test-results/
 
 # ignore temporary files
 .pnpm-store
+# The reference verifier's Python caches and environment
+__pycache__/
+/tools/reference-verifier/.venv/
