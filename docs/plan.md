@@ -59,9 +59,12 @@ every PR costs a CI round, a review and a rebase of the others (ADR-0133).
 | 3 | S4.3a, S4.3b: G-CHAIN, G-HEADERS, G-MOCK, G-REPRO; `/verify/` in G-LH; the verifier's step 4 (`gate-change`) | `gate-change/verifiable-site-gates` | PR 1 | done (PR #149) |
 | 4 | S4.9, S4.10: `/verify/` in its three modes | `m4/s4.9-verify` | PR 1, and a `gate-change` to one G-DEPS test | done (PR #152) |
 | 5 | S4.4, S4.5: the fingerprint, `/chain/` and `/key/`. Review point 1, with PR 4 | `m4/s4.5-chain-pages` | PR 3 | done (PR #151) |
-| 6 | S4.6, S4.7: the post verification section. Review point 2 | `m4/s4.6-verification-section` | PR 5: G-LINK fails a link to a missing `/chain/` | in review |
-| 7 | S4.11: M4 QA run | `m4/s4.11-qa` | PRs 1 to 6, and a green nightly started after the last merges | todo |
-| 8 | Enforce M4 in G-TRACE (`gate-change`) | `gate-change/enforce-m4` | PR 7 and its fixes | todo |
+| 6 | S4.6, S4.7: the post verification section. Review point 2 | `m4/s4.6-verification-section` | PR 5: G-LINK fails a link to a missing `/chain/` | done (PR #153) |
+| 7 | S4.11: M4 QA run | `m4/s4.11-qa` | PRs 1 to 6, and a green nightly started after the last merges | in review: two failed requirements ("M4 QA result", below) |
+| 7a | S4.12: a missing `.md` address shows the not-found page (QA F1) | `m4/s4.12-missing-document` | PR 7 | todo |
+| 7b | S4.13: pages are built from the published documents (QA F2) | `m4/s4.13-pages-from-documents` | PR 7; before M4 closes (owner, 2026-12-30) | todo |
+| 7c | S4.14: a link to `/verify/` from each post, and three refinements of `/verify/` (QA P1 to P4) | `m4/s4.14-verify-polish` | PR 7b, which changes the same pages. PR 8 doesn't wait for it | todo |
+| 8 | Enforce M4 in G-TRACE (`gate-change`) | `gate-change/enforce-m4` | PR 7 and its fixes (7a, 7b) | todo |
 
 - **At most two PRs in CI at once.** An ordinary PR takes 7 of the account's 20 jobs, a `gate-change` PR 14, and
   each merge starts 7 more on `master`. Past 20 they queue.
@@ -72,6 +75,29 @@ every PR costs a CI round, a review and a rebase of the others (ADR-0133).
 - **PRs 1 and 2 report `pnpm build`'s time before and after.** Almost every CI job repeats the build.
 - **The mock site isn't capped** (owner, 2026-12-26). The fixture chain has one block, so it adds few pages. Add
   no mock pages for M4 unless a scenario needs one.
+
+### M4 QA result
+
+The verifier checked `master` at `1d48cbb` on its preview and wrote `docs/qa/M4.md`: two failed requirements, and
+every M4 exit criterion met. Neither failure affects a hash, a signature or a verdict of `/verify/`. The nightly on that
+commit (run 52735036264) is green: G-SELF caught 46 of 46 patches, and none of G-MUT's 1,559 mutants survived.
+
+| From the report | What failed | Slice |
+|---|---|---|
+| F1, R-CNT-02 | A missing address ending in `.md` answers 404 as plain text, so a browser shows the not-found page's HTML source | S4.12 |
+| F2, R-CRY-01 | Pages are built from the sources, not from the published documents. The title with decomposed accents differs from its document, though it looks the same | S4.13 |
+
+Not run: the Python reference verifier, which doesn't exist until M5 (R-CRY-18). The report lists the other checks not
+run, such as real Safari, a phone and a screen reader.
+
+The owner decided the rest on 2026-12-30. None of it fails a requirement:
+
+| From the report | What | Decision |
+|---|---|---|
+| P1 | No page links to `/verify/` | link it from each post's verification section (S4.14); the owner writes the real link text |
+| P2, P3, P4 | On `/verify/`: Enter in a field does nothing, nothing says so when its script can't load, and only the first of several dropped files is checked | fix all three (S4.14) |
+| P5 | R-CNT-03 says `/chain/#h`; the site uses `/chain/#block-<h>` (ADR-0139) | correct the text in a `spec-change` that the owner opens |
+| P6 | The `/verify/` scenarios lack the `@R-CNT-02` tag | add it with the next change to those files |
 
 ## M3 review order
 
@@ -169,7 +195,7 @@ scenarios for its later parts.
 
 | R-ID | Due | Slices |
 |---|---|---|
-| R-CRY-01 Published documents | M2 | S2.5, S2.13, S4.1, S2.20, S2.21 |
+| R-CRY-01 Published documents | M2 | S2.5, S2.13, S4.1, S2.20, S2.21, S4.13 |
 | R-CRY-02 Content hash | M2 | S2.13, S4.7, S2.20 |
 | R-CRY-04 Proof of work | M2 | S2.14, S4.5, S2.20 |
 | R-CRY-05 Genesis | M2 | S2.14, S5.5, S5.13, S2.20 |
@@ -197,7 +223,7 @@ scenarios for its later parts.
 M1 requirements whose wording changed in v0.10.0 get new scenarios here: R-CNT-01 (Markdown only,
 no `draft` field; S2.4, S2.7), R-CNT-04 and R-CNT-10 (drafts as a location, a single root; S2.7),
 R-CNT-08 (no `org` in a redacted entry's document; S2.5, S2.8), R-CNT-02 (the new routes; S4.1,
-S4.5, S4.9) and R-NFR-06 (both Worker configurations; S4.2, S4.3b).
+S4.5, S4.9, S4.12) and R-NFR-06 (both Worker configurations; S4.2, S4.3b).
 
 At each milestone's close the owner appends it to `trace.enforcedMilestones` (Owner actions,
 ADR-0003).
@@ -283,12 +309,15 @@ ADR-0003).
 | S4.3b G-HEADERS, G-MOCK, G-REPRO (`gate-change`) | `gate-change/verifiable-site-gates` | G-HEADERS, G-MOCK, G-REPRO, G-SELF | done (PR #149, ADR-0136) |
 | S4.4 Fingerprint | in S4.5's PR | G-GOLD, G-UNIT, G-MUT | done (PR #151, ADR-0139) |
 | S4.5 `/chain/` and `/key/` | `m4/s4.5-chain-pages` | G-BDD, G-LH, G-A11Y | done (PR #151, ADR-0139) |
-| S4.6 Post verification section | `m4/s4.6-verification-section` | G-BDD, G-UNIT | in review (ADR-0140) |
-| S4.7 Verification-section scenarios | in S4.6's PR | G-BDD | in review (ADR-0140) |
+| S4.6 Post verification section | `m4/s4.6-verification-section` | G-BDD, G-UNIT | done (PR #153, ADR-0140) |
+| S4.7 Verification-section scenarios | in S4.6's PR | G-BDD | done (PR #153, ADR-0140) |
 | S4.8 OG images | `m4/s4.8-og-images` | G-BDD, G-DEPS, G-REDACT | done (PR #146, ADR-0134) |
 | S4.9 `/verify/`: document mode, no-JS procedure | `m4/s4.9-verify` | G-BDD, G-JS, G-NOJS, G-A11Y | done (PR #152, ADR-0137) |
 | S4.10 `/verify/`: website and checkpoint modes | in S4.9's PR | G-BDD, G-JS | done (PR #152, ADR-0137) |
-| S4.11 M4 QA run | `m4/s4.11-qa` | none | todo |
+| S4.11 M4 QA run | `m4/s4.11-qa` | none | in review |
+| S4.12 A missing document shows the not-found page (QA F1) | `m4/s4.12-missing-document` | G-BDD, G-HEADERS | todo |
+| S4.13 Pages from the published documents (QA F2) | `m4/s4.13-pages-from-documents` | G-BDD, G-UNIT, G-REDACT | todo |
+| S4.14 A link to `/verify/`, and its refinements (QA P1 to P4) | `m4/s4.14-verify-polish` | G-BDD, G-UNIT, G-JS, G-A11Y | todo |
 | S5.1 Resolve, prepare and the no-op | `m5/s5.1-resolve-prepare` | G-BDD, G-UNIT | todo |
 | S5.2 Rehearsal and the TEST signer | `m5/s5.2-rehearse` | G-BDD, G-UNIT | todo |
 | S5.3 Assembly | `m5/s5.3-assemble` | G-BDD, G-UNIT | todo |
@@ -358,10 +387,10 @@ report is in `docs/qa/M<n>.md`.
 | M3 | G-BENCH passes, and the home, about and 404 pages meet their R-NFR-02 budgets | S3.10. **Met:** 0.409 ms median (limit 8); 2.35, 3.35 and 3.16 kB (limits 12, 14 and 10), run 51766062037 |
 | M3 | The strict-tier code meets every strict rule, with G-MUT at its limit for `ec` | S3.1, S3.2, S3.8, S3.9. **Met:** `ec` 100 (limit 90), nightly run 51769087964 |
 | M3 | The light-tier code is accepted by its smoke scenarios and preview evidence, and meets G-LH, G-JS and G-A11Y | S3.3 to S3.9. **Met:** run 51766062037, `docs/preview/m3/` and `docs/qa/M3.md`. G-LH left out `/about/`, which was measured by hand ("M3 QA result"); the gate covers it since PR 9 (ADR-0131) |
-| M4 | `curl -s <preview>/posts/<slug>.md \| sha256sum` equals the hash the post page shows | S4.7 (scenario), S4.11 (on the preview) |
-| M4 | The hash of each `/chain/<h>.json` header starts with `0000` | S4.1, S4.5 |
-| M4 | G-CHAIN is green, and red on its patches | S4.3a |
-| M4 | `/verify/` accepts a document and the whole site, and rejects a one-byte change, a re-mined header and a forged record, within its JS budget; with JS off it shows the command-line procedure | S4.9, S4.10 |
+| M4 | `curl -s <preview>/posts/<slug>.md \| sha256sum` equals the hash the post page shows | S4.7 (scenario), S4.11 (on the preview). **Met:** all 9 posts, `docs/qa/M4.md` |
+| M4 | The hash of each `/chain/<h>.json` header starts with `0000` | S4.1, S4.5. **Met:** blocks 0 and 1, `docs/qa/M4.md` |
+| M4 | G-CHAIN is green, and red on its patches | S4.3a. **Met:** run 52728645866 and nightly run 52735036264 |
+| M4 | `/verify/` accepts a document and the whole site, and rejects a one-byte change, a re-mined header and a forged record, within its JS budget; with JS off it shows the command-line procedure | S4.9, S4.10. **Met:** in three engines, 19.18 kB (limit 35), `docs/qa/M4.md` |
 | M5 | Both implementations' fixtures are byte-identical; each accepts the other's and rejects every adversarial case (moved from M2, ADR-0099) | S2.16, S5.12a to S5.12c |
 | M5 | Every failure class in §4.6.3 has a passing scenario: retry, void before acceptance, refusal after acceptance, fixing forward | S5.6 |
 | M5 | A no-op publishes nothing; a resume is byte-identical; code changes only through adoption; assembly can't differ from the rehearsal unnoticed | S5.1, S5.6, S5.7, S5.3 |
@@ -686,6 +715,28 @@ document stays in whitepaper §2.3, without a gate.
   `.claude/agents/verifier.md`. The leaf is `SHA-256(0x00 ‖ contentHash ‖ UTF-8(path))`, the root is
   the header's `root`, the file is `/chain/<h>.json`, and posts and a chain exist from M4, not M2.
 
+### S4.12 A missing document shows the not-found page
+
+- **R-IDs:** R-CNT-02. **Gates:** G-BDD, G-HEADERS. Found by M4's QA (F1).
+- **Failing test first,** in a new feature file, because `not-found-status.feature` is locked: a browser that opens
+  `/posts/no-such-post.md` gets status 404 and sees the not-found heading. Today the 404 is `text/plain`.
+- **Keeps:** documents that exist are still served as `text/plain; charset=utf-8` (R-CRY-09).
+
+### S4.13 Pages from the published documents
+
+- **R-IDs:** R-CRY-01, and §4.3 ("Astro reads only the projection's output"). **Gates:** G-BDD, G-UNIT, G-REDACT.
+  Found by M4's QA (F2); ADR-0109 left it to a later slice, and none had it.
+- **Failing test first,** in a new feature file, because `post-section.feature` is locked: every post's heading is,
+  character for character, the title in its document. It fails today on `decomposed-accents`.
+- **Keeps:** the build's redaction checks, which need a redacted entry's `org`. Its document never holds it (ADR-0109).
+
+### S4.14 A link to `/verify/`, and its refinements
+
+- **R-IDs:** R-CNT-03, R-CRY-12. **Gates:** G-BDD, G-UNIT, G-JS, G-A11Y. From M4's QA (P1 to P4), chosen by the owner.
+- **Adds:** a link to `/verify/` in each post's verification section; Enter in the height or hash field starts the check;
+  a visible message when the script of `/verify/` can't load; a visible note when more than one file is dropped.
+- **Copy:** every new text comes from `site.yml`. This slice writes mock text only; the owner writes the real text.
+
 ### S5.1 Resolve, prepare and the no-op
 
 - **R-IDs:** R-PUB-01, R-PUB-05. **Gates:** G-BDD, G-UNIT.
@@ -909,7 +960,13 @@ S4.5), and a post shows its hash and proof in its verification section (S4.6, S4
 
 ## Spec conflicts
 
-None open; resolved entries follow.
+Open:
+
+- **The block link's address** (ADR-0139, confirmed by M4's QA). R-CNT-03 says `/chain/#h`; the site uses
+  `/chain/#block-<h>`, because G-HTML rejects an `id` that starts with a digit. The gate wins; the text needs a
+  `spec-change`, which the owner opens (decided 2026-12-30).
+
+Resolved:
 
 - **`client:load`** (found in M3's PR 9; resolved by whitepaper 0.21.2, ADR-0127). §4.5 said `/verify/` and
   `/search/` load with a directive that G-DEPS rejects. They load plain script files, as the scenes do.
