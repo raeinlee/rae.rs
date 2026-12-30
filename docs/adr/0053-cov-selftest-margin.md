@@ -28,3 +28,13 @@ G-COV passed, and G-SELF reported the patch missed (found on the `gate/mut-fresh
 - Same PR: `G-VIS--text-color.patch` no longer applied after S1.5b changed the page head
   (`b17b038`), so G-SELF reported it broken in CI. It is re-made against the current
   `Page.astro`, adding the same light-theme text colour after `<title>`.
+
+## Amended 2026-12-30: a larger patch
+
+`src/lib/` reached the margin above: at master `69b6762` it has 937 branches. With the patch applied it
+scored 98.01% branches, so G-COV passed and the nightly reported the patch missed (runs 52536344783 and
+52712872862). As decided above, the patch gets more untested code, and nothing else changes.
+
+- The function now leaves 99 of 100 branches and 50 of 51 statements unrun. Measured at `69b6762`:
+  `src/lib/` 96.71% lines and 90.45% branches, so G-COV fails.
+- The branch margin holds until `src/lib/` has about 4,850 branches, about 5 times today's.

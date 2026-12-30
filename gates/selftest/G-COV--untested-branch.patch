@@ -1,38 +1,79 @@
 Self-test patch (whitepaper §6.4, ADR-0002). Must be caught by: G-COV.
 Stand-in (docs/plan.md): untested branches in src/lib/. The new function is tested with one score
-only, so 19 of its 20 branches and 10 of its 11 statements never run. G-COV judges src/lib/ as a
-whole, so the untested code must be large enough to pull it below 98% (ADR-0053): at the 2026-12-04
-size (258 statements, 115 branches) it falls to 95.72% lines and 85.92% branches.
+only, so 99 of its 100 branches and 50 of its 51 statements never run. G-COV judges src/lib/ as a
+whole, so the untested code must be large enough to pull it below 98% (ADR-0053): at the 2026-12-30
+size (937 branches) it falls to 96.71% lines
+and 90.45% branches. It is caught until src/lib/ has about 4,850 branches.
 
 diff --git a/src/lib/selftest/untested-branch.ts b/src/lib/selftest/untested-branch.ts
 new file mode 100644
-index 0000000..6754a11
+index 0000000..6079190
 --- /dev/null
 +++ b/src/lib/selftest/untested-branch.ts
-@@ -0,0 +1,14 @@
+@@ -0,0 +1,54 @@
 +// Self-test (gates/selftest): its test only reaches the first branch, so src/lib/ coverage drops.
-+export function grade(score: number): string {
-+  if (score >= 95) return 'A+';
-+  if (score >= 90) return 'A';
-+  if (score >= 85) return 'B+';
-+  if (score >= 80) return 'B';
-+  if (score >= 75) return 'C+';
-+  if (score >= 70) return 'C';
-+  if (score >= 65) return 'D+';
-+  if (score >= 60) return 'D';
-+  if (score >= 50) return 'E';
-+  if (score >= 0) return 'F';
-+  return 'invalid';
++export function level(score: number): string {
++  if (score >= 100) return 'level 50';
++  if (score >= 98) return 'level 49';
++  if (score >= 96) return 'level 48';
++  if (score >= 94) return 'level 47';
++  if (score >= 92) return 'level 46';
++  if (score >= 90) return 'level 45';
++  if (score >= 88) return 'level 44';
++  if (score >= 86) return 'level 43';
++  if (score >= 84) return 'level 42';
++  if (score >= 82) return 'level 41';
++  if (score >= 80) return 'level 40';
++  if (score >= 78) return 'level 39';
++  if (score >= 76) return 'level 38';
++  if (score >= 74) return 'level 37';
++  if (score >= 72) return 'level 36';
++  if (score >= 70) return 'level 35';
++  if (score >= 68) return 'level 34';
++  if (score >= 66) return 'level 33';
++  if (score >= 64) return 'level 32';
++  if (score >= 62) return 'level 31';
++  if (score >= 60) return 'level 30';
++  if (score >= 58) return 'level 29';
++  if (score >= 56) return 'level 28';
++  if (score >= 54) return 'level 27';
++  if (score >= 52) return 'level 26';
++  if (score >= 50) return 'level 25';
++  if (score >= 48) return 'level 24';
++  if (score >= 46) return 'level 23';
++  if (score >= 44) return 'level 22';
++  if (score >= 42) return 'level 21';
++  if (score >= 40) return 'level 20';
++  if (score >= 38) return 'level 19';
++  if (score >= 36) return 'level 18';
++  if (score >= 34) return 'level 17';
++  if (score >= 32) return 'level 16';
++  if (score >= 30) return 'level 15';
++  if (score >= 28) return 'level 14';
++  if (score >= 26) return 'level 13';
++  if (score >= 24) return 'level 12';
++  if (score >= 22) return 'level 11';
++  if (score >= 20) return 'level 10';
++  if (score >= 18) return 'level 9';
++  if (score >= 16) return 'level 8';
++  if (score >= 14) return 'level 7';
++  if (score >= 12) return 'level 6';
++  if (score >= 10) return 'level 5';
++  if (score >= 8) return 'level 4';
++  if (score >= 6) return 'level 3';
++  if (score >= 4) return 'level 2';
++  if (score >= 2) return 'level 1';
++  return 'level 0';
 +}
 diff --git a/tests/unit/selftest/untested-branch.test.ts b/tests/unit/selftest/untested-branch.test.ts
 new file mode 100644
-index 0000000..f46de1b
+index 0000000..c64f5be
 --- /dev/null
 +++ b/tests/unit/selftest/untested-branch.test.ts
 @@ -0,0 +1,6 @@
 +import { expect, it } from 'vitest';
-+import { grade } from '../../../src/lib/selftest/untested-branch.ts';
++import { level } from '../../../src/lib/selftest/untested-branch.ts';
 +
-+it('grades 99 as A+', () => {
-+  expect(grade(99)).toBe('A+');
++it('puts 100 at level 50', () => {
++  expect(level(100)).toBe('level 50');
 +});
