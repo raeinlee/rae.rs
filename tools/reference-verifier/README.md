@@ -68,6 +68,31 @@ result invalid. If the entry file itself is missing (`chain.json`, `manifest.jso
 It follows no redirects and no symbolic links. It refuses records over 1 MiB, documents, manifests
 and `/chain.json` over 16 MiB, and chains over 100,000 blocks.
 
+## Make TEST fixtures
+
+`generate.py` makes a chain and its manifests from a list of states. It was written from §4.4 alone,
+like the verifier, so that its files can be compared byte for byte with the TypeScript
+implementation's.
+
+**It only ever signs with the TEST key** of §4.4.11, whose seed is public. It makes that key from its
+public text, and stops if the key file holds any other seed or a public key that doesn't match.
+
+```sh
+.venv/bin/python -I generate.py CASES KEY OUT
+```
+
+- `CASES`: `{"label", "genesis": {"time", "msg"}, "states": [{"name", "time", "code", "documents":
+  [{"path", "text"}]}]}`. Each state is one block, from height 1. Documents can be in any order, and
+  a state can have none. `text` is hashed exactly as given: the rules of §4.4.5 are not applied.
+- `KEY`: `{"label", "seed", "publicKey"}`, in hex.
+- `OUT`: a directory to create. It must not exist.
+
+It writes `OUT/blocks/<h>.json` for every height from 0, and `OUT/manifests/<h>.json` from 1. The same
+input always gives the same bytes. The labels and names are not written anywhere. The exit code is 0,
+or 2 with a message when it refuses the input.
+
+`OUT` has a ledger's layout, so `verify.py chain OUT --ledger` checks its chain.
+
 ## Tests
 
 ```sh
