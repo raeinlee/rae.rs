@@ -1,0 +1,9 @@
+{
+  "id": "G-CANARY",
+  "title": "Planted draft and name stay out",
+  "order": 5,
+  "blocking": true,
+  "profiles": ["publish"],
+  "exclusive": true,
+  "run": ["pnpm exec node gates/scripts/canary.ts"]
+}
