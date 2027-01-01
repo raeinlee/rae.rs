@@ -14,7 +14,6 @@ import {
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import {
-  ADOPTED,
   bareLedger,
   blockFiles,
   contentRootOf,
@@ -23,8 +22,8 @@ import {
   testSign,
   testStore,
 } from '../../fixtures/publication.ts';
+import { adoptCode } from './adopted-code.ts';
 import { After, Given, Then, test, When } from './fixtures.ts';
-import { copyDir } from './site-build.ts';
 
 const POST = 'TEST-added';
 const postText = (title: string) =>
@@ -33,6 +32,8 @@ const postText = (title: string) =>
 let dir = '';
 let store = '';
 let ledger = '';
+/** The store's clean extract of the code it adopted. */
+let home = '';
 let tip = '';
 let drafts: string | undefined;
 let result = { status: null as number | null, output: '' };
@@ -46,8 +47,8 @@ After(() => {
 
 function vpw(repository: string) {
   const args = ['scripts/vpw.ts', 'publish', store, '--ledger', repository];
-  // In a clean copy of the repository: the rehearsal builds the site there.
-  const out = spawnSync(process.execPath, args, { cwd: copyDir(), encoding: 'utf8' });
+  // From the adopted code's clean extract: the rehearsal builds the site there.
+  const out = spawnSync(process.execPath, args, { cwd: home, encoding: 'utf8' });
   return { status: out.status, output: `${out.stdout}${out.stderr}` };
 }
 
@@ -55,8 +56,10 @@ const prepared = (height: number) => join(store, 'journal', String(height));
 
 Given("a fictional store whose content and code equal the ledger's newest block", () => {
   ({ dir, store } = testStore());
-  const root = contentRootOf(store);
-  ledger = bareLedger(dir, blockFiles(testRecords([{ root, code: ADOPTED }])));
+  const adopted = adoptCode(store, join(dir, 'public-code'));
+  home = adopted.home;
+  const state = { root: contentRootOf(store), code: adopted.code };
+  ledger = bareLedger(dir, blockFiles(testRecords([state])));
   tip = git(ledger, 'rev-parse', 'HEAD');
 });
 
@@ -130,7 +133,7 @@ When('the owner assembles the publication', () => {
   test.setTimeout(120_000);
   const record = join(dir, 'record.json');
   const args = ['scripts/vpw.ts', 'assemble', store, '--ledger', ledger, '--record', record];
-  const out = spawnSync(process.execPath, args, { cwd: copyDir(), encoding: 'utf8' });
+  const out = spawnSync(process.execPath, args, { cwd: home, encoding: 'utf8' });
   result = { status: out.status, output: `${out.stdout}${out.stderr}` };
 });
 

@@ -2,4 +2,4 @@
 
 import { run } from './publish/cli.ts';
 
-run(process.argv.slice(2), process.cwd());
+await run(process.argv.slice(2), process.cwd());

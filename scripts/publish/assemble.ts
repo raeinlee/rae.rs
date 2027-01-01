@@ -18,6 +18,8 @@ import type { Ledger } from './resolve.ts';
 import { differences, readSite, treeHash } from './slots.ts';
 
 export interface AssembleIo {
+  /** The commit of the code that builds. */
+  code: string;
   /** Builds the site in the journal's folder `place`; returns the exit status. */
   build(place: string): number;
   /** Has the reference verifier judge the site in `site`; throws unless it accepts it. */
@@ -25,7 +27,7 @@ export interface AssembleIo {
 }
 
 /** The store's candidate for the block after the tip, once it was rehearsed. */
-function readCandidate(place: string, tip: Block): Candidate {
+function readCandidate(place: string, tip: Block, code: string): Candidate {
   const height = tip.header.height + 1;
   const file = join(place, 'state.json');
   if (!existsSync(file)) throw new Error(`Block ${height} was not prepared: publish first`);
@@ -35,6 +37,12 @@ function readCandidate(place: string, tip: Block): Candidate {
   }
   if (candidate.prev !== tip.hash) {
     throw new Error(`The ledger changed since block ${height} was prepared`);
+  }
+  // Another version may have been adopted since. Its build would not be what the block says.
+  if (candidate.code !== code) {
+    throw new Error(
+      `Block ${height} was prepared with the code ${candidate.code}, and ${code} is adopted: adopt the first again to finish it`,
+    );
   }
   return candidate;
 }
@@ -72,7 +80,7 @@ export function assemble(
   const tip = ledger.chain.blocks.at(-1) as Block;
   const height = tip.header.height + 1;
   const place = placeOf(store, height);
-  const candidate = readCandidate(place, tip);
+  const candidate = readCandidate(place, tip, io.code);
   const chain = checkRecord(record, candidate, ledger, pin);
   keepRecord(place, record);
   const authorized: Candidate = { ...candidate, stage: 'authorized' };
