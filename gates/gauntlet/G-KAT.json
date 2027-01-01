@@ -5,5 +5,9 @@
   "blocking": true,
   "profiles": ["pr", "quick"],
   "uses": ["vitest"],
-  "run": ["pnpm exec node gates/scripts/vitest-gate.ts kat"]
+  "run": [
+    "pnpm exec node gates/scripts/vitest-gate.ts kat",
+    "pnpm exec node gates/scripts/reference-tests.ts"
+  ],
+  "needs": ["python"]
 }

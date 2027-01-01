@@ -1,0 +1,17 @@
+Self-test patch (whitepaper §6.4, ADR-0151). Must be caught by: G-KAT.
+One byte changes in a fixture of the Python reference verifier: the root of §4.4.11's worked example.
+No TypeScript test reads it, so only running the verifier's own tests finds the change.
+
+diff --git a/tools/reference-verifier/tests/test_worked_examples.py b/tools/reference-verifier/tests/test_worked_examples.py
+index e7398bf..589379e 100644
+--- a/tools/reference-verifier/tests/test_worked_examples.py
++++ b/tools/reference-verifier/tests/test_worked_examples.py
+@@ -34,7 +34,7 @@ DOCS = {
+ }
+ LEAVES = [leaf for _, _, leaf in DOCS.values()]
+ NODE_01 = "70d267266cad10bb176477a7a1694cf175dec07eb53ad1f82275d2eac9bf79a1"
+-ROOT = "8ed2ba3cf647abcd8b585c6d50ef206c9a58bc095688ae6fcae5a2303447c179"
++ROOT = "9ed2ba3cf647abcd8b585c6d50ef206c9a58bc095688ae6fcae5a2303447c179"
+ HEADER_0 = (
+     '{"height":0,"key":"' + PUBLIC_KEY + '","msg":"TEST genesis for the protocol v1 worked examples. '
+     'This is not the owner\'s chain.","nonce":460,"prev":"' + "0" * 64 + '",'

@@ -107,6 +107,15 @@ jobs:
         with:
           cache: true
 
+      # The reference verifier's pinned hashes cover CPython 3.13, and the runner's own Python is
+      # another version. G-KAT and G-CHAIN, and their self-test patches, run only on the bare runner;
+      # the gates install the packages themselves (gates/scripts/python-env.ts, ADR-0151).
+      - name: Set up Python, for the reference verifier
+        if: ${{ !matrix.in_image }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
       # Browsers: the one copy gauntlet.yml's bdd-chromium job saves. Never saved here (ADR-0132).
       # .cache/tools: `rest`'s other downloads, keyed as in the gauntlet, whose `rest` cache it shares.
       # .cache/state: Stryker's incremental state. `rest` starts without one, so results of files no
