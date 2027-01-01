@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import { authorize } from './authorize.ts';
 import { genesis } from './genesis.ts';
 import { init } from './init.ts';
+import { recover } from './recover.ts';
 import type { Folders, Io } from './seal.ts';
 import { visible } from './text.ts';
 import { voidBlock } from './void.ts';
@@ -11,13 +12,16 @@ import { voidBlock } from './void.ts';
 export const USAGE = `Usage: vpw-sign init      --home <folder>
        vpw-sign genesis   --home <folder> --exchange <folder> --message <file>
        vpw-sign authorize --home <folder> --exchange <folder>
-       vpw-sign void      --home <folder> --exchange <folder>`;
+       vpw-sign void      --home <folder> --exchange <folder>
+       vpw-sign recover   --home <folder> --exchange <folder> [--pending <file>]`;
 
-type Values = Folders & { message: string };
+type Values = Folders & { message: string; pending?: string };
 
 interface Command {
-  /** The options it needs. It takes no others. */
+  /** The options it needs. */
   needs: (keyof Values)[];
+  /** The options it can do without. It takes no others. */
+  takes?: (keyof Values)[];
   run(values: Values, io: Io): Promise<number>;
 }
 
@@ -26,11 +30,14 @@ const COMMANDS = new Map<string | undefined, Command>([
   ['genesis', { needs: ['home', 'exchange', 'message'], run: genesis }],
   ['authorize', { needs: ['home', 'exchange'], run: authorize }],
   ['void', { needs: ['home', 'exchange'], run: voidBlock }],
+  ['recover', { needs: ['home', 'exchange'], takes: ['pending'], run: recover }],
 ]);
 
-/** The options given, or undefined unless they are exactly those the command needs. */
-function optionsOf({ needs }: Command, args: string[]): Values | undefined {
-  const options = Object.fromEntries(needs.map((name) => [name, { type: 'string' as const }]));
+/** The options given, or undefined unless the command takes them all and misses none. */
+function optionsOf({ needs, takes = [] }: Command, args: string[]): Values | undefined {
+  const options = Object.fromEntries(
+    [...needs, ...takes].map((name) => [name, { type: 'string' as const }]),
+  );
   try {
     const { values } = parseArgs({ args, options });
     return needs.every((name) => name in values) ? (values as unknown as Values) : undefined;

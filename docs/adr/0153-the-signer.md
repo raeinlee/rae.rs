@@ -57,8 +57,9 @@ be written from it.
 a reader sees the whole file or none. Its mode is `640`. Voiding block h deletes it. Nothing else is written
 there.
 
-**When the signer writes it:** after the owner approves; and again, without a question, whenever
-`vpw-sign authorize` is run while block h is pending and the claims still name its height and its `prev`.
+**When the signer writes it:** after the owner approves; when a recovery completes a surviving record; and
+again, without a question, whenever `vpw-sign authorize` is run while block h is pending and the claims still
+name its height and its `prev` (for genesis, `vpw-sign genesis`).
 
 **How acceptance reaches the signer:** the next candidate's `tip` is the pending block.
 
@@ -83,6 +84,8 @@ there.
 | `seed` | the 32-byte seed as 64 hex characters and a line feed; mode `600`, checked |
 | `history.log` | the history (§4.4.9) |
 | `states/<H>/` | the documents of the last accepted block and of the pending one |
+| `recovery.log` | the typed attestations, one `JCS` line each: `{"attestation", "t", "tip":{"H","height"}}` |
+| `history.log.old-<t>` | an unreadable history that a recovery replaced |
 
 5. **All folders are arguments.** None is written in the code. The commands are below. Approvals come from a
    terminal only: with a pipe on either side, the signer refuses. Exit status: 0 done, 1 stopped or declined, 2 a
@@ -93,6 +96,7 @@ there.
    signer/vpw-sign.ts genesis   --home <folder> --exchange <folder> --message <file>
    signer/vpw-sign.ts authorize --home <folder> --exchange <folder>
    signer/vpw-sign.ts void      --home <folder> --exchange <folder>
+   signer/vpw-sign.ts recover   --home <folder> --exchange <folder> [--pending <file>]
    ```
 
 6. **A copy in `states/` counts only if its root is the block's.** If it is missing or differs, the signer says
@@ -113,11 +117,26 @@ there.
     with hidden characters visible, and asks for block 0's height like any other block. It is authorized,
     written, voided and accepted like any other block. It works only on a history with no accepted block.
 
+### Recovery
+
+13. **The full hash and the time of the public tip come from `tip.record`,** because the owner types only a prefix.
+    The record must be valid under the signer's own key. The owner then types the height and at least the first
+    8 characters of the hash, read on another device. The signer shows neither before they are typed.
+14. **A surviving record** is given with `--pending <file>`. It must be the valid next block after that tip. If the
+    unreadable history still holds such a record, the signer finds it itself, and no attestation is accepted in
+    its place. The owner types `complete <h>` or `void <h>`.
+15. **The recovered history** starts with the tip's `authorized` and `accepted` lines, so later checks are the same.
+    It is written whole and renamed into place, after the attestation is durable. The old file is kept under
+    another name, unless it holds the surviving record: no second copy of that may stay behind.
+16. **`recover` works only on a history that is missing, unreadable or empty.** If a valid history no longer
+    matches the ledger (an old backup), the owner moves the file away first.
+
 ## Consequences
 
 - S5.5 writes the candidate and reads the record. S5.6's void must delete every copy of a voided record that `vpw`
   made, and must stop if the record reached the ledger: the signer can't know that and only says so.
 - `site.json` and each front matter are one line, so an edit in them shows as that whole line, before and after.
+- After a recovery, the first review shows every document as added.
 - Node's permission flags, which deny a build the network, can't be used here: they also switch off `fsync`, and
   the history needs it more. Instead, a test allows the signer's code only Node's file, path, terminal and
   argument modules and `@noble`, so nothing in it can open a connection.

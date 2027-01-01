@@ -66,7 +66,7 @@ interface State {
 }
 
 /** Throws unless the block may follow the last accepted one. */
-function checkLink({ header }: Block, tip: Block): void {
+export function checkLink({ header }: Block, tip: Block): void {
   const names = [`block ${header.height}`, `block ${tip.header.height}`];
   if (header.prev !== tip.H) throw new Error(names.join(' does not follow '));
   if (header.time < tip.header.time) throw new Error(names.join(' is earlier than '));
