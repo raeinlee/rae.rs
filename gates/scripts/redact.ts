@@ -13,7 +13,8 @@
 // and anything else, with the text of PNG metadata chunks too (OG images, S2.10). Before
 // comparing, both the name and each file's text are normalized, so the name is found behind
 // HTML character references, JSON and JavaScript escapes, percent-encoding, letter case, and
-// spaces, hyphens, underscores or line breaks between its words.
+// spaces, hyphens, underscores or line breaks between its words. A page is also read as its reader
+// sees it, so bold, a link or an invisible character inside the name doesn't hide it (ADR-0150).
 //
 // The gate never prints a redacted name. Its output and result name the work entry instead.
 
@@ -202,6 +203,30 @@ export function normalize(text: string): string {
     .trim();
 }
 
+/**
+ * Normalized text as a reader sees it (ADR-0150): no invisible characters, one kind of apostrophe
+ * and quotation mark, and capitals, which write ß and SS alike.
+ */
+const asSeen = (normalized: string): string =>
+  normalized
+    .replace(/\p{Default_Ignorable_Code_Point}/gu, '')
+    .replace(/ +/g, ' ')
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .toUpperCase();
+
+/** The TeX beside a formula, which the page doesn't show. */
+const TEX = /<annotation\b[^>]*>[\s\S]*?<\/annotation>/gi;
+/** A tag. A quoted attribute may hold a ">". */
+const TAG = /<\/?([a-z][a-z0-9-]*)(?:"[^"]*"|'[^']*'|[^'">])*>/gi;
+/** Elements that sit inside a line, MathML's included, so they don't part the letters around them. */
+const INLINE =
+  /^(?:a|abbr|b|code|del|em|i|ins|kbd|mark|q|s|small|span|strong|sub|sup|u|semantics|m(?!ain|arquee|enu|eta)[a-z]+)$/i;
+
+/** A page's text without its tags: nothing in place of an inline one, a space for any other. */
+const pageText = (html: string): string =>
+  html.replace(TEX, '').replace(TAG, (_, name: string) => (INLINE.test(name) ? '' : ' '));
+
 // ---------------------------------------------------------------------------------------------
 // PNG metadata.
 
@@ -258,9 +283,21 @@ export interface Leak {
   entry: string;
 }
 
-/** Every reading of a file a name could hide in: as UTF-8, as Latin-1, and its PNG metadata. */
-function readings(bytes: Buffer): string[] {
-  return [bytes.toString('utf8'), bytes.toString('latin1'), ...pngTexts(bytes)].map(normalize);
+/**
+ * Every reading of a file a name could hide in: as UTF-8, as Latin-1, its PNG metadata, and a
+ * page's text. A zero-width space counts as a space, and in a page's text as nothing too.
+ */
+function readings(file: string, bytes: Buffer): string[] {
+  const text = bytes.toString('utf8');
+  const page = file.endsWith('.html') ? pageText(text) : '';
+  const all = [
+    text,
+    bytes.toString('latin1'),
+    ...pngTexts(bytes),
+    page,
+    page.replace(/\u200B/g, ''),
+  ];
+  return all.map((reading) => asSeen(normalize(reading)));
 }
 
 /** Searches every file in `dir`'s dist/ for the names; `label` follows each file it names. */
@@ -268,9 +305,9 @@ function findLeaks(dir: string, orgs: RedactedOrg[], label: string) {
   const files = filesUnder(join(dir, 'dist'));
   const leaks: Leak[] = [];
   for (const file of files) {
-    const texts = readings(readFileSync(join(dir, 'dist', file)));
+    const texts = readings(file, readFileSync(join(dir, 'dist', file)));
     for (const org of orgs) {
-      const needle = normalize(org.name);
+      const needle = asSeen(normalize(org.name));
       if (texts.some((t) => t.includes(needle)))
         leaks.push({ file: `dist/${file}${label}`, entry: org.entry });
     }

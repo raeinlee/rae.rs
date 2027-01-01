@@ -266,6 +266,27 @@ describe('redactGate', () => {
     ],
     ['PNG metadata', 'og/a.png', png([['zTXt', ztxt('Example Studio & S\xf6hne')]])],
     ['PNG international text', 'og/b.png', png([['iTXt', itxt(NAME, true)]])],
+    [
+      'a page, with one word in bold',
+      'a.html',
+      '<p>Example <strong>Studio</strong> &amp; Söhne</p>',
+    ],
+    ['a page, with part of a word in bold', 'a.html', '<p>Ex<b>ample</b> Studio &amp; Söhne</p>'],
+    [
+      'a page, with one word linked',
+      'a.html',
+      '<p>Example <a href="/a" title="1 > 0">Studio</a> &amp; Söhne</p>',
+    ],
+    ['a page, with one word as code', 'a.html', '<p>Example <code>Studio</code> &amp; Söhne</p>'],
+    [
+      'a page, with one word as maths',
+      'a.html',
+      '<p>Example <math><semantics><mrow><mi>S</mi><mi>tudio</mi></mrow><annotation encoding="application/x-tex">Studio</annotation></semantics></math> &amp; Söhne</p>',
+    ],
+    ['a page, across a line break tag', 'a.html', '<p>Example<br>Studio &amp; Söhne</p>'],
+    ['a page, with a soft hyphen', 'a.html', '<p>Exam&shy;ple Studio &amp; Söhne</p>'],
+    ['a page, with a zero-width space', 'a.html', '<p>Exam\u200Bple Studio &amp; Söhne</p>'],
+    ['capitals, where one letter becomes two', 'a.json', '{"a":"EXAMPLE STUDIO & SÖHNE"}'],
     ['a file Cloudflare reads', '_headers', `/x\n  X-Org: ${NAME}\n`],
   ];
 
@@ -279,6 +300,23 @@ describe('redactGate', () => {
       ]);
     });
   }
+
+  it('finds a name whose ß is written SS, and one whose apostrophe the page turned curly', () => {
+    for (const [name, page] of [
+      ['Große Straße', '<p>GROSSE STRASSE</p>'],
+      ["Example's Studio", '<p>Example’s Studio</p>'],
+      ['The "Example" Studio', '<p>The “Example” Studio</p>'],
+    ] as const) {
+      const files = { 'tests/fixtures/sample-site/work/studio.md': entry(name) };
+      expect(run(project({ ...files, 'dist/index.html': page })).code).toBe(1);
+    }
+  });
+
+  it('does not join the words of separate blocks, or read tags in a file that is not a page', () => {
+    const files = { 'tests/fixtures/sample-site/work/studio.md': entry('Studio') };
+    const dist = { 'dist/index.html': '<p>Stu</p><p>dio</p>', 'dist/a.js': 'stu<b>dio' };
+    expect(run(project({ ...files, ...dist })).code).toBe(0);
+  });
 
   it('never prints a redacted name, in its output or its result', () => {
     const root = project({ ...work, 'dist/index.html': `<p>${NAME}</p>` });
