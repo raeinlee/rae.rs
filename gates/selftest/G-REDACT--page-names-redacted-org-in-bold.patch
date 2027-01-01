@@ -1,0 +1,30 @@
+Self-test patch (whitepaper §6.4, ADR-0002, ADR-0150). Must be caught by: G-REDACT.
+A new page lists the org of every mock work entry with its first letter in bold, so the page's
+source never holds the whole name, but its reader sees it (R-CNT-08; M4's recheck, F3).
+
+diff --git a/src/pages/selftest-redacted-bold.astro b/src/pages/selftest-redacted-bold.astro
+new file mode 100644
+index 0000000..f325d1d
+--- /dev/null
++++ b/src/pages/selftest-redacted-bold.astro
+@@ -0,0 +1,20 @@
++---
++// biome-ignore-all lint/correctness/noUnusedImports: ADR-0008 Biome reads only the frontmatter, not the template.
++// biome-ignore-all lint/correctness/noUnusedVariables: ADR-0008 Biome reads only the frontmatter, not the template.
++// Self-test (gates/selftest): a page that names the org of a redacted work entry with its first
++// letter in bold. G-REDACT must fail (§6.4, R-CNT-08, ADR-0150).
++import Page from '../components/Page.astro';
++import { loadSite } from '../lib/content/site.ts';
++
++const { home } = loadSite();
++const entries = Object.values(
++  import.meta.glob<{ frontmatter: { org: string } }>('../content/_mock/work/*.md', { eager: true }),
++);
++---
++
++<Page title={home.title}>
++  <h1>{home.heading}</h1>
++  <ul>
++    {entries.map(({ frontmatter: { org } }) => <li><strong>{[...org][0]}</strong>{[...org].slice(1).join('')}</li>)}
++  </ul>
++</Page>
