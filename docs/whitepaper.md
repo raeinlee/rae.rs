@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.21.3 |
-| Date | 2026-12-28 |
+| Version | 0.21.4 |
+| Date | 2027-01-01 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.21.4: R-CNT-03 gives the block link's address as the site has it, `/chain/#block-<h>` (ADR-0139). No requirement, gate or threshold changes.
 - 0.21.3: G-LH also measures `/verify/`, with the settings and limits it already has (§6.1, ADR-0136). No requirement or threshold changes.
 - 0.21.2: A check earns its place, and CI time is a budget (§2.1, ADR-0133). `/verify/` and `/search/` load plain script files, as the three scenes do, instead of an Astro directive that G-DEPS rejects (§4.5, ADR-0127). M4's gate change no longer lists new G-KAT vectors, because they landed in M2 (§6.1, §8). No requirement, gate or threshold changes.
 - 0.21.1: G-LH also measures `/about/`, with the settings and limits it already has (§6.1, ADR-0131). R-ASC-04 and §4.5 describe how the three scenes load as ADR-0127 decided: plain script files loaded with the page, whose motion waits until the drawing is on screen. They no longer name an Astro directive that G-DEPS rejects. The scenes' required behavior and every limit are unchanged.
@@ -320,7 +321,7 @@ Every collection item MAY set `mock: true`. Mock items live only under `src/cont
 
 Every address that is not a route above answers with the not-found page and status 404. No address serves the not-found page with status 200, its own addresses (`/404`, `/404.html`) included. No ADR can accept a 200 here (OD-10, ADR-0028).
 
-**R-CNT-03 Post verification section.** Every published post ends with a verification section, headed from `site.yml`, showing: its content hash, a link to its published document, the snapshot root and its inclusion proof inside `<details>`, "block h" (worded in `site.yml`) linking to `/chain/#h`, and a command for verifying it yourself, labelled from `site.yml`:
+**R-CNT-03 Post verification section.** Every published post ends with a verification section, headed from `site.yml`, showing: its content hash, a link to its published document, the snapshot root and its inclusion proof inside `<details>`, "block h" (worded in `site.yml`) linking to `/chain/#block-<h>`, and a command for verifying it yourself, labelled from `site.yml`:
 
 ```sh
 curl -s https://<domain>/posts/<slug>.md | sha256sum

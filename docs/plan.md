@@ -96,7 +96,7 @@ The owner decided the rest on 2026-12-30. None of it fails a requirement:
 |---|---|---|
 | P1 | No page links to `/verify/` | link it from each post's verification section (S4.14); the owner writes the real link text |
 | P2, P3, P4 | On `/verify/`: Enter in a field does nothing, nothing says so when its script can't load, and only the first of several dropped files is checked | fix all three (S4.14) |
-| P5 | R-CNT-03 says `/chain/#h`; the site uses `/chain/#block-<h>` (ADR-0139) | correct the text in a `spec-change` that the owner opens |
+| P5 | R-CNT-03 says `/chain/#h`; the site uses `/chain/#block-<h>` (ADR-0139) | corrected in PR 8 (whitepaper 0.21.4) |
 | P6 | The `/verify/` scenarios lack the `@R-CNT-02` tag | add it with the next change to those files |
 
 ## M3 review order
@@ -960,14 +960,13 @@ S4.5), and a post shows its hash and proof in its verification section (S4.6, S4
 
 ## Spec conflicts
 
-Open:
-
-- **The block link's address** (ADR-0139, confirmed by M4's QA). R-CNT-03 says `/chain/#h`; the site uses
-  `/chain/#block-<h>`, because G-HTML rejects an `id` that starts with a digit. The gate wins; the text needs a
-  `spec-change`, which the owner opens (decided 2026-12-30).
+Open: none.
 
 Resolved:
 
+- **The block link's address** (ADR-0139, confirmed by M4's QA; resolved by whitepaper 0.21.4). R-CNT-03 said
+  `/chain/#h`; the site uses `/chain/#block-<h>`, because G-HTML rejects an `id` that starts with a digit.
+  The text now says what the site does.
 - **`client:load`** (found in M3's PR 9; resolved by whitepaper 0.21.2, ADR-0127). §4.5 said `/verify/` and
   `/search/` load with a directive that G-DEPS rejects. They load plain script files, as the scenes do.
 - **`client:visible`** (found in S3.4, ADR-0127; resolved by whitepaper 0.21.1 and the `spec-change` that
