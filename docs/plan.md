@@ -42,6 +42,11 @@ failures, fixed in S2.20 to S2.22 and confirmed by its recheck (`docs/qa/M2.md`)
 the merged `master` (run 51093439802, G-SELF 37 of 37), and G-TRACE enforces M2 (PR #127, green on
 `master` in run 51225757744). The reference verifier lands in M5 (step 4).
 
+**M4 is closed (2027-01-01).** The QA run found two failed requirements, fixed in S4.12 and S4.13 and confirmed by
+a fresh recheck (`docs/qa/M4.md`). The nightly passed on the commit the recheck used, `54df2d2` (run 52764031619,
+G-SELF 46 of 46, no surviving mutant), and G-TRACE enforces M4 since PR 8 of the M4 build order. The recheck's F3, an older
+gap in redaction (R-CNT-08, due at M1), is fixed in S4.15 and S4.16. S4.14 stays open and blocks nothing.
+
 **M3 is closed.** Every PR of the M3 build order below is merged. The QA run found no failed requirement, so
 there was no fix slice (`docs/qa/M3.md`; "M3 QA result", below). The nightly passed on the commit it checked (run
 51769087964, G-SELF 41 of 41), and G-TRACE enforces M3 since PR 9, the last of them. What stays open blocks
@@ -62,9 +67,11 @@ every PR costs a CI round, a review and a rebase of the others (ADR-0133).
 | 6 | S4.6, S4.7: the post verification section. Review point 2 | `m4/s4.6-verification-section` | PR 5: G-LINK fails a link to a missing `/chain/` | done (PR #153) |
 | 7 | S4.11: M4 QA run | `m4/s4.11-qa` | PRs 1 to 6, and a green nightly started after the last merges | done (PR #156): two failed requirements ("M4 QA result", below) |
 | 7a | S4.12: a missing `.md` address shows the not-found page (QA F1) | `m4/s4.12-missing-document` | PR 7 | done (PR #157) |
-| 7b | S4.13: pages are built from the published documents (QA F2) | `m4/s4.13-pages-from-documents` | PR 7; before M4 closes (owner, 2026-12-30) | in review |
+| 7b | S4.13: pages are built from the published documents (QA F2) | `m4/s4.13-pages-from-documents` | PR 7; before M4 closes (owner, 2026-12-30) | done (PR #158) |
 | 7c | S4.14: a link to `/verify/` from each post, and three refinements of `/verify/` (QA P1 to P4) | `m4/s4.14-verify-polish` | PR 7b, which changes the same pages. PR 8 doesn't wait for it | todo |
-| 8 | Enforce M4 in G-TRACE (`gate-change`) | `gate-change/enforce-m4` | PR 7 and its fixes (7a, 7b) | todo |
+| 7d | S4.15: a redacted name with formatting inside it stops the build (recheck F3) | `m4/s4.15-redacted-name-markup` | nothing. PR 8 doesn't wait for it, but S7.3 does | done (PR #168) |
+| 7e | S4.16: G-REDACT finds such a name too (`gate-change`) | `gate-change/redact-markup` | nothing. S7.3 waits for it | done (PR #169) |
+| 8 | Enforce M4 in G-TRACE (`gate-change`) | `gate-change/enforce-m4` | PR 7 and its fixes (7a, 7b) | done (this PR) |
 
 - **At most two PRs in CI at once.** An ordinary PR takes 7 of the account's 20 jobs, a `gate-change` PR 14, and
   each merge starts 7 more on `master`. Past 20 they queue.
@@ -89,6 +96,10 @@ commit (run 52735036264) is green: G-SELF caught 46 of 46 patches, and none of G
 
 Not run: the Python reference verifier, which doesn't exist until M5 (R-CRY-18). The report lists the other checks not
 run, such as real Safari, a phone and a screen reader.
+
+**Recheck (2026-12-30, on `54df2d2`).** F1 and F2 are fixed. It also found F3: a redacted organisation's name with
+formatting inside it, such as one word in bold, is published, and neither the build nor G-REDACT notices. F3 is older
+than M4 and belongs to R-CNT-08. S4.15 and S4.16 fix it.
 
 The owner decided the rest on 2026-12-30. None of it fails a requirement:
 
@@ -316,23 +327,25 @@ ADR-0003).
 | S4.10 `/verify/`: website and checkpoint modes | in S4.9's PR | G-BDD, G-JS | done (PR #152, ADR-0137) |
 | S4.11 M4 QA run | `m4/s4.11-qa` | none | done (PR #156) |
 | S4.12 A missing document shows the not-found page (QA F1) | `m4/s4.12-missing-document` | G-BDD, G-HEADERS | done (PR #157, ADR-0141) |
-| S4.13 Pages from the published documents (QA F2) | `m4/s4.13-pages-from-documents` | G-BDD, G-UNIT, G-REDACT | in review (ADR-0142) |
+| S4.13 Pages from the published documents (QA F2) | `m4/s4.13-pages-from-documents` | G-BDD, G-UNIT, G-REDACT | done (PR #158, ADR-0142) |
 | S4.14 A link to `/verify/`, and its refinements (QA P1 to P4) | `m4/s4.14-verify-polish` | G-BDD, G-UNIT, G-JS, G-A11Y | todo |
-| S5.1 Resolve, prepare and the no-op | `m5/s5.1-resolve-prepare` | G-BDD, G-UNIT | in review (ADR-0144) |
-| S5.2 Rehearsal and the TEST signer | `m5/s5.2-rehearse` | G-BDD, G-UNIT | in review (ADR-0145) |
-| S5.3 Assembly | `m5/s5.3-assemble` | G-BDD, G-UNIT | in review (ADR-0147) |
+| S4.15 A redacted name with formatting inside it stops the build (recheck F3) | `m4/s4.15-redacted-name-markup` | G-BDD, G-UNIT, G-MUT | done (PR #168, ADR-0149) |
+| S4.16 G-REDACT finds such a name (recheck F3, `gate-change`) | `gate-change/redact-markup` | G-REDACT, G-SELF | done (PR #169, ADR-0150) |
+| S5.1 Resolve, prepare and the no-op | `m5/s5.1-resolve-prepare` | G-BDD, G-UNIT | done (PR #159, ADR-0144) |
+| S5.2 Rehearsal and the TEST signer | `m5/s5.2-rehearse` | G-BDD, G-UNIT | done (PR #163, ADR-0145) |
+| S5.3 Assembly | `m5/s5.3-assemble` | G-BDD, G-UNIT | done (PR #164, ADR-0147) |
 | S5.4 The `publish` profile (`gate-change`) | `gate-change/publish-profile` | the `publish` profile, G-SELF | todo |
 | S5.5 Accept, deploy and live check | `m5/s5.5-accept-deploy` | G-BDD, G-UNIT | todo |
 | S5.6 Failure classes, voiding and resume | `m5/s5.6-failure-classes` | G-BDD | todo |
 | S5.7 Adoption and clean extracts | `m5/s5.7-adopt` | G-BDD, G-UNIT | todo |
-| S5.7a Private-preview warnings for text the page doesn't show | `m5/s5.7a-preview-warnings` | G-BDD, G-UNIT | in review (ADR-0121) |
+| S5.7a Private-preview warnings for text the page doesn't show | `m5/s5.7a-preview-warnings` | G-BDD, G-UNIT | done (PR #160, ADR-0121) |
 | S5.8 Publishing runbooks | `m5/s5.8-ops-docs` | none | todo |
 | S5.9 `signer/` and `ops/ledger-repo/` under the gauntlet (`gate-change`) | `gate-change/signer-gates` | G-UNIT, G-COV, G-MUT, G-SELF | todo |
 | S5.10 Signer: reading and showing the candidate | `m5/s5.10-signer-review` | G-UNIT, G-BDD | todo |
 | S5.11 Signer: authorization and durable history | `m5/s5.11-signer-history` | G-UNIT, G-MUT, G-BDD | todo |
 | S5.12 Signer: fail-closed recovery | `m5/s5.12-signer-recovery` | G-UNIT, G-MUT, G-BDD | todo |
-| S5.12a Python reference verifier (was S2.17) | `m5/s5.12a-reference-verifier` | local `pytest` (CI from S5.12c) | in review (ADR-0146) |
-| S5.12b Python fixtures and cross-checks (was S2.18) | `m5/s5.12b-cross-fixtures` | G-KAT | in review |
+| S5.12a Python reference verifier (was S2.17) | `m5/s5.12a-reference-verifier` | local `pytest` (CI from S5.12c) | done (PR #161, ADR-0146) |
+| S5.12b Python fixtures and cross-checks (was S2.18) | `m5/s5.12b-cross-fixtures` | G-KAT | done (PR #165) |
 | S5.12c The reference verifier in G-KAT and G-CHAIN (`gate-change`; was part of S4.3a) | `gate-change/reference-verifier` | G-KAT, G-CHAIN, G-SELF | todo |
 | S5.13 Signer install and genesis rehearsal | `m5/s5.13-signer-install` | none (owner dry run) | todo |
 | S5.14 Ledger repository: verification and append-only | `m5/s5.14-ledger-template` | G-BDD, G-UNIT | todo |
@@ -919,6 +932,22 @@ document stays in whitepaper §2.3, without a gate.
 
 - **Gates:** none. The verifier runs §6.6 against production, and `verify.py` from a clean
   environment that holds only `tools/reference-verifier/`. `docs/qa/M7.md`.
+
+### S4.15 A redacted name with formatting inside it stops the build
+
+- **R-IDs:** R-CNT-08. **Gates:** G-BDD, G-UNIT, G-MUT. Found by M4's recheck (F3). Before S7.3.
+- **Failing test first,** in a new feature file, because `redaction-elsewhere.feature` is locked: a post that names a
+  redacted organisation with one word in bold stops the build, and the error names the file, never the name.
+- **Adds:** the build searches the text a reader sees, as well as the source: bold, links, code and line breaks inside
+  a name no longer hide it. The forms listed beside F3 in the report are in scope too where they look like the name:
+  invisible characters, and ß written as SS.
+- **Keeps:** every match the build finds today.
+
+### S4.16 G-REDACT finds such a name (`gate-change`)
+
+- **R-IDs:** R-CNT-08. **Gates:** G-REDACT, G-SELF. Found by M4's recheck (F3). Before S7.3.
+- **Adds:** the same reading of each built page, and a self-test patch that publishes a name with one word in bold.
+- **A separate PR,** because a `gate-change` PR may not change `src/` (§6.3).
 
 ## Coverage check
 
