@@ -342,7 +342,7 @@ ADR-0003).
 | S5.8 Publishing runbooks | `m5/s5.8-ops-docs` | none | todo |
 | S5.9 `signer/` and `ops/ledger-repo/` under the gauntlet (`gate-change`) | `gate-change/signer-and-verifier-gates` | G-UNIT, G-COV, G-MUT, G-DEPS, G-SELF | done (this PR, ADR-0151) |
 | S5.10 Signer: reading and showing the candidate | `m5/s5.10-signer` | G-UNIT, G-BDD | done (this PR, ADR-0153) |
-| S5.11 Signer: authorization and durable history | `m5/s5.11-signer-history` | G-UNIT, G-MUT, G-BDD | todo |
+| S5.11 Signer: authorization and durable history | `m5/s5.10-signer` | G-UNIT, G-MUT, G-BDD | done (this PR, ADR-0153) |
 | S5.12 Signer: fail-closed recovery | `m5/s5.12-signer-recovery` | G-UNIT, G-MUT, G-BDD | todo |
 | S5.12a Python reference verifier (was S2.17) | `m5/s5.12a-reference-verifier` | local `pytest` (CI from S5.12c) | done (PR #161, ADR-0146) |
 | S5.12b Python fixtures and cross-checks (was S2.18) | `m5/s5.12b-cross-fixtures` | G-KAT | done (PR #165) |

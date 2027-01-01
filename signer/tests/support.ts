@@ -1,7 +1,7 @@
 // What the signer's tests share. Everything here is TEST material: the seed is the public one of
 // whitepaper §4.4.11, and every folder is a temporary one.
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { ed25519 } from '@noble/curves/ed25519.js';
@@ -85,3 +85,54 @@ export function putCandidate(
   for (const [path, bytes] of Object.entries(documents))
     put(join(folder, 'documents', path), bytes);
 }
+
+/** A Signer home with the TEST seed and a history of these lines (none: a new chain). */
+export function signerHome(...lines: string[]): string {
+  const home = join(temporaryFolder(), 'home');
+  mkdirSync(home, { mode: 0o700 });
+  writeFileSync(join(home, 'seed'), `${bytesToHex(TEST_SEED)}\n`, { mode: 0o600 });
+  writeFileSync(join(home, 'history.log'), lines.map((line) => `${line}\n`).join(''));
+  return home;
+}
+
+/** History lines for the worked example's blocks (§4.4.9). */
+export const AUTHORIZED_0 = jcs({
+  height: 0,
+  H: GENESIS_H,
+  status: 'authorized',
+  t: 10,
+  record: GENESIS_RECORD,
+});
+export const ACCEPTED_0 = jcs({ height: 0, H: GENESIS_H, status: 'accepted', t: 11 });
+export const AUTHORIZED_1 = jcs({
+  height: 1,
+  H: BLOCK_1_H,
+  status: 'authorized',
+  t: 12,
+  record: BLOCK_1_RECORD,
+});
+export const ERASED_1 = jcs({ height: 1, H: BLOCK_1_H, status: 'authorized', t: 12 });
+export const ACCEPTED_1 = jcs({ height: 1, H: BLOCK_1_H, status: 'accepted', t: 13 });
+export const VOIDED_1 = jcs({ height: 1, H: BLOCK_1_H, status: 'voided', t: 13 });
+
+/** The signer's world in a test: answers typed in advance, a fixed clock and the TEST seed. */
+export function testIo(...answers: string[]) {
+  const shown: string[] = [];
+  const asked: string[] = [];
+  const io = {
+    time: BLOCK_1_TIME,
+    print: (line: string) => void shown.push(line),
+    ask: async (question: string) => {
+      asked.push(question);
+      const answer = answers.shift();
+      if (answer === undefined) throw new Error(`no answer for: ${question}`);
+      return answer;
+    },
+    now: () => io.time,
+    newSeed: () => TEST_SEED,
+  };
+  return { io, shown, asked };
+}
+
+/** Everything in a file, as text. */
+export const readText = (...path: string[]): string => readFileSync(join(...path), 'utf8');

@@ -33,3 +33,12 @@ export const visible = (text: string): string =>
     const code = (character.codePointAt(0) as number).toString(16).toUpperCase();
     return `<U+${code.padStart(4, '0')}>`;
   });
+
+/** Runs `read`; a failure names the file, with nothing hidden in the name. */
+export function naming<T>(name: string, read: () => T): T {
+  try {
+    return read();
+  } catch (error) {
+    throw new Error(`${visible(name)}: ${(error as Error).message}`);
+  }
+}
