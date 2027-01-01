@@ -1,0 +1,28 @@
+Self-test patch (whitepaper §6.4, ADR-0151). Must be caught by: G-MUT.
+The signer is mutated. New code in signer/ has a test that calls it and checks no result: coverage
+stays full, and only mutation testing sees that the test doesn't bite. The file fails its own floor
+(ADR-0119), however large signer/ grows.
+
+diff --git a/signer/src/selftest-next-height.ts b/signer/src/selftest-next-height.ts
+new file mode 100644
+index 0000000..99a3f5e
+--- /dev/null
++++ b/signer/src/selftest-next-height.ts
+@@ -0,0 +1,4 @@
++// Self-test (gates/selftest): correct, but its test checks no result.
++export function isNextHeight(height: number, tip: number): boolean {
++  return height === tip + 1;
++}
+diff --git a/signer/tests/selftest-next-height.test.ts b/signer/tests/selftest-next-height.test.ts
+new file mode 100644
+index 0000000..854ae81
+--- /dev/null
++++ b/signer/tests/selftest-next-height.test.ts
+@@ -0,0 +1,7 @@
++import { it } from 'vitest';
++import { isNextHeight } from '../src/selftest-next-height.ts';
++
++it('accepts only the height after the tip', () => {
++  isNextHeight(8, 7);
++  isNextHeight(9, 7);
++});

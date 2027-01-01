@@ -214,6 +214,7 @@ const SPEC: Record<string, SpecLimit> = {
   'mutation.snapshot': { value: 90, direction: 'min' },
   'mutation.chain': { value: 90, direction: 'min' },
   'mutation.ec': { value: 90, direction: 'min' },
+  'mutation.signer': { value: 90, direction: 'min' },
   'mutation.ascii': { value: 80, direction: 'min' },
   'mutation.bloom': { value: 80, direction: 'min' },
   'mutation.other': { value: 80, direction: 'min' },

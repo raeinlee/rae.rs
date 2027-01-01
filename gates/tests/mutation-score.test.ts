@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  AREAS,
+  AREA_FOLDERS,
   type Area,
   type AreaScore,
   areaOf,
@@ -61,6 +61,8 @@ describe('areaOf', () => {
     ['src/lib/ec/curve.ts', 'ec'],
     ['src/lib/content/redaction.ts', 'other'],
     ['src/lib/content/prepare.ts', 'other'],
+    ['signer/src/history.ts', 'signer'],
+    ['signer/vpw-sign.mjs', 'signer'],
   ])('puts %s in %s', (file, area) => {
     expect(areaOf(file)).toBe(area);
   });
@@ -76,23 +78,38 @@ describe('areaOf', () => {
     'src/lib/snapshots/x.ts',
     'src/pages/x.ts',
     'src/library/crypto/x.ts',
+    'signer/tests/history.test.ts',
+    'signer/tests/helpers.ts',
+    'signer/src/history.test.ts',
+    'signers/x.ts',
+    'ops/ledger-repo/check.ts',
   ])('puts %s, which is not mutated, in no area', (file) => {
     expect(areaOf(file)).toBeNull();
   });
 });
 
 describe('what Stryker mutates (ADR-0126)', () => {
-  it('is exactly the four protocol folders and the two privacy files, all of which exist', () => {
+  it('is exactly the four protocol folders, the signer without its tests, and the two privacy files', () => {
     const { mutate } = JSON.parse(readFileSync(join(ROOT, STRYKER_CONFIG), 'utf8'));
     expect(mutate).toEqual([
-      ...AREAS.map((area) => `src/lib/${area}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}`),
+      ...Object.values(AREA_FOLDERS).map((f) => `${f}**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}`),
       ...PRIVACY_FILES,
       '!src/lib/**/*.d.{ts,mts,cts}',
+      '!signer/**/*.d.{ts,mts,cts}',
+      '!signer/tests/**',
+      '!signer/**/*.test.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
     ]);
-    expect(AREAS).toEqual(['crypto', 'snapshot', 'chain', 'ec']);
+    expect(AREA_FOLDERS).toEqual({
+      crypto: 'src/lib/crypto/',
+      snapshot: 'src/lib/snapshot/',
+      chain: 'src/lib/chain/',
+      ec: 'src/lib/ec/',
+      signer: 'signer/',
+    });
     expect(PRIVACY_FILES).toEqual(['src/lib/content/redaction.ts', 'src/lib/content/prepare.ts']);
-    // A renamed folder or file would silently leave mutation testing.
-    for (const path of [...AREAS.map((area) => `src/lib/${area}`), ...PRIVACY_FILES])
+    // A renamed folder or file would silently leave mutation testing. signer/ comes with S5.10.
+    const { signer: _, ...folders } = AREA_FOLDERS;
+    for (const path of [...Object.values(folders), ...PRIVACY_FILES])
       expect(existsSync(join(ROOT, path)), path).toBe(true);
   });
 });
@@ -195,7 +212,7 @@ describe('scoreProblems', () => {
     ).toEqual([]);
   });
 
-  it('fails crypto, snapshot, chain and ec below 90, and the privacy files below 80', () => {
+  it('fails crypto, snapshot, chain, ec and the signer below 90, and the privacy files below 80', () => {
     expect(
       scoreProblems(
         [
@@ -203,6 +220,7 @@ describe('scoreProblems', () => {
           score('snapshot', 89.5),
           score('chain', 50),
           score('ec', 89),
+          score('signer', 89.9),
           score('other', 79),
         ],
         thresholds,
@@ -212,6 +230,7 @@ describe('scoreProblems', () => {
       'src/lib/snapshot/: mutation score 89.5 is below 90 (mutation.snapshot).',
       'src/lib/chain/: mutation score 50 is below 90 (mutation.chain).',
       'src/lib/ec/: mutation score 89 is below 90 (mutation.ec).',
+      'signer/: mutation score 89.9 is below 90 (mutation.signer).',
       'src/lib/content/redaction.ts and src/lib/content/prepare.ts: mutation score 79 is below 80 (mutation.other).',
     ]);
   });
@@ -535,6 +554,44 @@ describe('mutationGate', () => {
     expect(s.output()).toContain(
       'src/lib/chain/pow.ts:1: "Stryker disable all" has no entry in gates/equivalent-mutants.md (§2.4).',
     );
+  });
+
+  it('fails on such a comment in signer/ too, and an entry covers it', () => {
+    const files = {
+      'signer/src/history.ts': '// Stryker disable next-line all: why ADR-0006\nexport {};\n',
+    };
+    const both = report({
+      'src/lib/chain/pow.ts': [['Killed']],
+      'signer/src/history.ts': [['Killed']],
+    });
+    const s = setup({ files, report: both });
+    expect(mutationGate(s.io)).toBe(1);
+    expect(s.result().problems).toEqual([
+      'signer/src/history.ts:1: "Stryker disable all" has no entry in gates/equivalent-mutants.md (§2.4).',
+    ]);
+    const md = `${EQUIVALENT}\n### signer/src/history.ts: all\nWhy every mutant is equivalent.\n`;
+    const covered = { ...files, 'gates/equivalent-mutants.md': md };
+    expect(mutationGate(setup({ files: covered, report: both }).io)).toBe(0);
+  });
+
+  it('fails when signer/ holds code and Stryker scored none of it, and passes while it holds none', () => {
+    const code = 'export const a = 1;\n';
+    const unscored = 'signer/ holds code, but Stryker gave it no score.';
+    const s = setup({ files: { 'signer/vpw-sign.mjs': code } });
+    expect(mutationGate(s.io)).toBe(1);
+    expect(s.result().problems).toEqual([unscored]);
+    const ignored = setup({
+      files: { 'signer/src/a.ts': code },
+      report: report({ 'src/lib/chain/pow.ts': [['Killed']], 'signer/src/a.ts': [['Ignored']] }),
+    });
+    mutationGate(ignored.io);
+    expect(ignored.result().problems).toEqual([unscored]);
+    const none = {
+      'signer/README.md': '# TEST\n',
+      'signer/tests/a.test.ts': code,
+      'signer/src/types.d.ts': 'export {};\n',
+    };
+    expect(mutationGate(setup({ files: none }).io)).toBe(0);
   });
 
   it('passes a Stryker disable comment with an entry', () => {

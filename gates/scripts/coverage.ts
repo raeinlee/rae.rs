@@ -6,8 +6,10 @@
 // Runs every test project of gates/vitest.config.ts with V8 coverage, then checks lines,
 // branches and functions against gates/thresholds.json: coverage.lib.* for src/lib/** and
 // coverage.repo.* for the whole scope (gates/scripts/coverage-scope.ts). Every file in scope
-// must have coverage data, so a file can't escape by never being loaded. It judges coverage
-// only: G-UNIT judges whether the tests pass.
+// must have coverage data, so a file can't escape by never being loaded. signer/ and
+// ops/ledger-repo/ must each meet coverage.repo.* on their own too, so that untested code there
+// can't hide behind the size of the repo (ADR-0151). It judges coverage only: G-UNIT judges
+// whether the tests pass.
 //
 // With --shared (ADR-0014) it runs nothing: the gauntlet's "vitest" shared step
 // (gates/scripts/vitest-shared.ts) ran every project with coverage, exactly as this gate does, and
@@ -16,7 +18,7 @@
 import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COVERAGE_DIRS, inCoverageScope, LIB_PREFIX } from './coverage-scope.ts';
+import { COVERAGE_DIRS, inCoverageScope, LIB_PREFIX, OWN_FOLDERS } from './coverage-scope.ts';
 import { repoFiles } from './source-files.ts';
 import { limit, meets, readThresholds, type Thresholds } from './thresholds.ts';
 import { type GateIo, type GateOptions, runVitest } from './vitest-gate.ts';
@@ -40,7 +42,7 @@ export type Percentages = Record<Metric, number>;
 export interface CoverageResult {
   lib: Percentages & { files: number };
   repo: Percentages & { files: number };
-  /** Library files below a coverage.lib limit, for the log. */
+  /** Files below their area's limit, in the library and in the folders judged alone, for the log. */
   weakest: { file: string; percentages: Percentages }[];
   problems: string[];
 }
@@ -69,6 +71,19 @@ function belowLimits(area: 'lib' | 'repo', measured: Percentages, thresholds: Th
   );
 }
 
+/** What is wrong with one area: each metric below its limit. */
+function areaProblems(
+  label: string,
+  area: 'lib' | 'repo',
+  measured: Percentages,
+  thresholds: Thresholds,
+): string[] {
+  return belowLimits(area, measured, thresholds).map((metric) => {
+    const needed = limit(thresholds, `coverage.${area}.${metric}`).value;
+    return `${label}: ${metric} ${round(measured[metric])}% is below ${needed}%.`;
+  });
+}
+
 /** Judges a coverage summary against the scope's files and the thresholds. */
 export function evaluateCoverage(
   root: string,
@@ -91,14 +106,18 @@ export function evaluateCoverage(
     repo: { files: scope.length, ...percentages(measured(scope)) },
   };
   for (const { key, label } of AREAS) {
-    for (const metric of belowLimits(key, result[key], thresholds)) {
-      const needed = limit(thresholds, `coverage.${key}.${metric}`).value;
-      problems.push(`${label}: ${metric} ${round(result[key][metric])}% is below ${needed}%.`);
-    }
+    problems.push(...areaProblems(label, key, result[key], thresholds));
   }
-  const weakest = libFiles
-    .map((file) => ({ file, percentages: percentages(measured([file])) }))
-    .filter(({ percentages: p }) => belowLimits('lib', p, thresholds).length > 0);
+  const weak = (area: 'lib' | 'repo', files: string[]) =>
+    files
+      .map((file) => ({ file, percentages: percentages(measured([file])) }))
+      .filter(({ percentages: p }) => belowLimits(area, p, thresholds).length > 0);
+  const weakest = weak('lib', libFiles);
+  for (const folder of OWN_FOLDERS) {
+    const files = scope.filter((file) => file.startsWith(folder));
+    problems.push(...areaProblems(folder, 'repo', percentages(measured(files)), thresholds));
+    weakest.push(...weak('repo', files));
+  }
   return { ...result, weakest, problems };
 }
 

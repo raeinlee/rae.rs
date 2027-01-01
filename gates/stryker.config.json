@@ -11,9 +11,13 @@
     "src/lib/snapshot/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
     "src/lib/chain/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
     "src/lib/ec/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+    "signer/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
     "src/lib/content/redaction.ts",
     "src/lib/content/prepare.ts",
-    "!src/lib/**/*.d.{ts,mts,cts}"
+    "!src/lib/**/*.d.{ts,mts,cts}",
+    "!signer/**/*.d.{ts,mts,cts}",
+    "!signer/tests/**",
+    "!signer/**/*.test.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
   ],
   "coverageAnalysis": "perTest",
   "incremental": true,
