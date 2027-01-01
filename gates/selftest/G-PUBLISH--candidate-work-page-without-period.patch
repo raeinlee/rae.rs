@@ -1,0 +1,17 @@
+Self-test patch (whitepaper §6.4, ADR-0002, ADR-0152). Must be caught by: G-PUBLISH, by G-CANDIDATE in it.
+A work entry's page no longer shows its period, so the owner would sign a text no reader of the
+page can see (§6.1, text containment).
+
+diff --git a/src/pages/work/[slug].astro b/src/pages/work/[slug].astro
+index 1899502..c4bd363 100644
+--- a/src/pages/work/[slug].astro
++++ b/src/pages/work/[slug].astro
+@@ -34,8 +34,6 @@ const { Content } = await render(entry);
+       <dd>{data.role}</dd>
+       <dt>{work.org}</dt>
+       <dd>{shownOrg(data)}</dd>
+-      <dt>{work.period}</dt>
+-      <dd><Period period={data.period} /></dd>
+       {data.stack.length > 0 && (
+         <>
+           <dt>{work.stack}</dt>

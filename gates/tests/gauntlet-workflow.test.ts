@@ -105,7 +105,7 @@ describe('the gauntlet workflow', () => {
     expect(byGroup.lighthouse).toEqual(['G-LH']);
     for (const name of BDD_JOBS) expect(byGroup[name]).toEqual(['G-BDD']);
     expect(byGroup.a11y).toEqual(['G-A11Y']);
-    expect(byGroup.pages).toEqual(['G-FIT', 'G-NOJS']);
+    expect(byGroup.pages).toEqual(['G-FIT', 'G-NOJS', 'G-PUBLISH']);
     for (const name of ['a11y', 'pages'])
       expect(groups.find((g) => g.group === name)?.in_image, name).toBe(true);
     for (const name of SELFTEST_JOBS) expect(byGroup[name]).toEqual(['G-SELF']);
@@ -145,7 +145,7 @@ describe('the gauntlet workflow', () => {
     expect(env).toMatchObject({ [BDD_ENGINES]: expr('matrix.bdd_engines') });
   });
 
-  it("splits G-SELF by its patches: G-BDD's in one job per engine, G-LH and G-A11Y alone, G-NOJS with G-FIT, and a catch-all", () => {
+  it("splits G-SELF by its patches: G-BDD's in one job per engine, G-LH and G-A11Y alone, G-NOJS with G-FIT and G-PUBLISH, and a catch-all", () => {
     const chosen = Object.fromEntries(
       groups.filter(isSelftest).map((g) => [g.group, selectionOf(g)]),
     );
@@ -155,8 +155,8 @@ describe('the gauntlet workflow', () => {
       'selftest-bdd-webkit': { only: ['G-BDD'], engines: ['webkit'] },
       'selftest-lh': { only: ['G-LH'] },
       'selftest-a11y': { only: ['G-A11Y'] },
-      'selftest-pages': { only: ['G-NOJS', 'G-FIT'] },
-      'selftest-rest': { except: ['G-BDD', 'G-LH', 'G-A11Y', 'G-NOJS', 'G-FIT'] },
+      'selftest-pages': { only: ['G-NOJS', 'G-FIT', 'G-PUBLISH'] },
+      'selftest-rest': { except: ['G-BDD', 'G-LH', 'G-A11Y', 'G-NOJS', 'G-FIT', 'G-PUBLISH'] },
     });
   });
 

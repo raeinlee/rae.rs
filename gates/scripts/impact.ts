@@ -70,9 +70,9 @@ export interface Job {
 
 /**
  * Every job the gauntlet workflow can start (ADR-0059, ADR-0060, ADR-0061, ADR-0089, ADR-0090,
- * ADR-0091): G-LH alone; G-BDD one job per engine; G-A11Y alone; G-NOJS and G-FIT together;
- * every other pr gate in rest, so a new gate lands there; and G-SELF's patches in seven jobs.
- * Jobs with `in_image` run in the CI image.
+ * ADR-0091): G-LH alone; G-BDD one job per engine; G-A11Y alone; G-NOJS, G-FIT and G-PUBLISH
+ * (ADR-0152) together; every other pr gate in rest, so a new gate lands there; and G-SELF's
+ * patches in seven jobs. Jobs with `in_image` run in the CI image.
  */
 export const JOBS: Job[] = [
   { group: 'lighthouse', in_image: true, select: '--only G-LH' },
@@ -83,8 +83,8 @@ export const JOBS: Job[] = [
     bdd_engines: e,
   })),
   { group: 'a11y', in_image: true, select: '--only G-A11Y' },
-  { group: 'pages', in_image: true, select: '--only G-NOJS,G-FIT' },
-  { group: 'rest', select: '--except G-LH,G-BDD,G-A11Y,G-NOJS,G-FIT,G-SELF' },
+  { group: 'pages', in_image: true, select: '--only G-NOJS,G-FIT,G-PUBLISH' },
+  { group: 'rest', select: '--except G-LH,G-BDD,G-A11Y,G-NOJS,G-FIT,G-PUBLISH,G-SELF' },
   ...ALL_ENGINES.map((e) => ({
     group: `selftest-bdd-${e}`,
     in_image: true,
@@ -98,12 +98,12 @@ export const JOBS: Job[] = [
     group: 'selftest-pages',
     in_image: true,
     select: '--only G-SELF',
-    selftest_only: 'G-NOJS,G-FIT',
+    selftest_only: 'G-NOJS,G-FIT,G-PUBLISH',
   },
   {
     group: 'selftest-rest',
     select: '--only G-SELF',
-    selftest_except: 'G-BDD,G-LH,G-A11Y,G-NOJS,G-FIT',
+    selftest_except: 'G-BDD,G-LH,G-A11Y,G-NOJS,G-FIT,G-PUBLISH',
   },
 ];
 

@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.21.5 |
+| Version | 0.21.6 |
 | Date | 2027-01-01 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.21.6: §6.1 says what each check of the publication gate covers: accessibility on the changed pages and every list page, home and 404 (owner decision Q12 in `docs/plan.md`), what the canary plants and where, and that only this machine's own addresses are in reach. G-PUBLISH runs that gate on the sample site in engineering CI, with two self-test patches (§6.4). No requirement or threshold changes (ADR-0152).
 - 0.21.5: The signer and the verifiers come under the gates (ADR-0151). G-UNIT, G-COV and G-DEPS reach `signer/` and `ops/ledger-repo/`, each of which meets G-COV's whole-repo limit on its own too, and G-MUT mutates `signer/` at 90. The Python reference verifier runs in G-KAT and G-CHAIN. G-CHAIN checks the pin on any chain but a TEST chain. §2.1, §6.1, §6.4 and §10 follow. No requirement changes and no threshold is lowered; `mutation.signer` is new.
 - 0.21.4: R-CNT-03 gives the block link's address as the site has it, `/chain/#block-<h>` (ADR-0139). No requirement, gate or threshold changes.
 - 0.21.3: G-LH also measures `/verify/`, with the settings and limits it already has (§6.1, ADR-0136). No requirement or threshold changes.
@@ -1249,6 +1250,7 @@ All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate
 | G-NOJS | Works without JS | Playwright, JS disabled | Main content visible on every route | PR |
 | G-CHAIN | Chain and website | the TypeScript verifier and the reference verifier (R-CRY-18), over the built site | Both verifiers accept the built site and its chain by §4.4.7 (R-CRY-06, R-CRY-17), with the pin once it exists, and agree on every result. A chain under the TEST key, which every engineering build carries, is never the pinned one, so the pin isn't applied to it. A reference verifier that gives no verdict fails the gate (ADR-0151) | PR |
 | G-MOCK | No mock in production | script over a production build | A production build of the sample content under `tests/` has 0 mock items, 0 mock strings and doesn't use the fixtures ledger. The repository holds no real content; the publication gate checks the owner's real candidate (R-CNT-10, §4.6). | PR |
+| G-PUBLISH | Publication gate on the sample site | the `publish` profile | Every check of the publication gate's rehearsal stage (below) passes on a rehearsed first publication of the sample content under `tests/` (ADR-0152) | PR |
 | G-BOUNDARY | Editorial boundary | script over the tree being merged | No file under `src/content/` outside `src/content/_mock/`, and every content file under `_mock/` is marked `mock: true`: the repository holds no real content, whoever committed it (§2.3, ADR-0074). Replaces G-HUMAN | PR |
 | G-REDACT | Redaction | script over `dist/` | 0 occurrences of redacted org names | PR |
 | G-REPRO | Reproducible build | script | Two clean builds produce identical output; on Linux, one of them runs with no network | PR + push + daily |
@@ -1261,16 +1263,16 @@ All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate
 
 **A green nightly run comes first.** Before the first real publication (§8, M7), the latest `nightly` run on `master` MUST be green, G-MUT and G-SELF included, and MUST cover the commit the owner adopts (§4.6.4); it can be started by hand from the Actions tab. Mutation testing blocks no PR, so this is what holds a weak test back from publication (ADR-0126).
 
-**The publication gate (`publish` profile).** It runs in the Owner account, during `vpw publish` (§4.6.2), with no network access. Every check in it also runs in engineering CI on the sample site, so G-SELF proves it. Each real run also plants a canary: a draft in `drafts/` and a redacted name, which must appear nowhere in the output.
+**The publication gate (`publish` profile).** It runs in the Owner account, during `vpw publish` (§4.6.2), with no network access: its browser checks reach this machine's own addresses and no others. Every check of its rehearsal stage also runs in engineering CI on the sample site (G-PUBLISH), so G-SELF proves it. Each run also plants a canary: a draft and a redacted name, new each time, in a copy of the candidate's sources. That copy is prepared and built by the same steps, and neither may appear in its output. The owner's `content/` is never written.
 
 - **Rehearsal, before signing.** The candidate is built with the ledger's records plus a placeholder block of the same shape at the next height. Then:
   - the schema, projection idempotence and the Markdown checks (§4.4.5);
   - the canary; the draft, mock and TEST-key checks;
   - G-REDACT, with the redacted names from the store;
   - gitleaks over the candidate's documents;
-  - text containment: committed text is rendered;
+  - text containment: committed text is rendered, on the document's own page;
   - G-HTML and G-LINK, `/chain*` included;
-  - G-FIT and G-A11Y in Chromium, at 375 and 1280 px, light and dark;
+  - G-FIT on every page, and G-A11Y on the changed pages and every list page, home and 404, in Chromium, at 375 and 1280 px, light and dark. A page is unchanged only if its document is the previous block's, and neither the code nor `site.json` changed. In doubt, and on a first publication, G-A11Y checks every page too (ADR-0152);
   - G-JS;
   - G-LH on the home page and one changed post, 3 runs each, judged on the median (D-29).
 - **Assembly, after signing.**
@@ -1342,10 +1344,12 @@ Gates are code too, so they get tested. `gates/selftest/` holds known-bad patche
 | Add `@ts-ignore` without an ADR reference | G-SUPPRESS |
 | Import light-tier code from a strict folder | G-LINT |
 | A production build that includes a `mock: true` post | G-MOCK |
+| A production build that takes the store's drafts | G-PUBLISH (the canary) |
+| A page that doesn't show a text its document commits | G-PUBLISH (text containment) |
 | Add a post under `src/content/posts/` that isn't marked `mock: true` | G-BOUNDARY |
 | A busy loop that pushes the torus frame past 8 ms | G-BENCH |
 
-Every gate except G-SELF has at least one patch.
+Every gate except G-SELF has at least one patch. The checks that only the publication gate runs have theirs under G-PUBLISH, which runs them.
 
 ### 6.5 Gate report
 

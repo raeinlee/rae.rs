@@ -8,11 +8,11 @@
 #
 # The gates run in jobs side by side (ADR-0059, ADR-0060, ADR-0061, ADR-0089, ADR-0090, ADR-0091): G-LH alone,
 # because it measures time; G-BDD in three jobs, one per engine (BDD_ENGINES); G-A11Y alone, and
-# G-NOJS and G-FIT together, since gates that share Playwright's port take turns within one
+# G-NOJS, G-FIT and G-PUBLISH together, since gates that share Playwright's port take turns within one
 # runner; every other
 # gate of the pr profile, so a new gate lands there; and G-SELF in seven jobs, which share its
 # patches: those for G-BDD in one job per engine (SELFTEST_ENGINES), those for G-LH and G-A11Y each
-# alone, G-NOJS's and G-FIT's together, and every other patch in selftest-rest, so a new
+# alone, G-NOJS's, G-FIT's and G-PUBLISH's together, and every other patch in selftest-rest, so a new
 # patch lands there. G-SELF's jobs start only on gate-change PRs; elsewhere the merge
 # reports G-SELF deferred to the nightly run. The jobs whose gates open a browser run in the CI image, pinned by
 # digest in ci-image-pin.yml (ADR-0086, ADR-0087, ADR-0088): its system libraries and fonts are
@@ -93,7 +93,7 @@ jobs:
       # Every job finishes, so the report shows every gate even when one job fails.
       fail-fast: false
       # The jobs the plan starts, from impact.ts's JOBS: G-LH alone; G-BDD one job per engine
-      # (BDD_ENGINES); G-A11Y alone; G-NOJS and G-FIT together; every other gate in rest;
+      # (BDD_ENGINES); G-A11Y alone; G-NOJS, G-FIT and G-PUBLISH together; every other gate in rest;
       # and, on gate-change PRs, G-SELF's patches in seven jobs (SELFTEST_ONLY, SELFTEST_EXCEPT,
       # SELFTEST_ENGINES).
       matrix:
