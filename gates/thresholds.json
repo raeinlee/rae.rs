@@ -85,6 +85,12 @@
       "unit": "mutation score in src/lib/ec/",
       "source": "§6.1 G-MUT"
     },
+    "mutation.signer": {
+      "value": 90,
+      "direction": "min",
+      "unit": "mutation score in signer/, its tests left out",
+      "source": "§6.1 G-MUT (ADR-0151)"
+    },
     "mutation.ascii": {
       "value": 80,
       "direction": "min",

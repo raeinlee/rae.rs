@@ -287,12 +287,19 @@ describe('depsGate', () => {
     });
   }
 
-  async function run(root: string, outputs: { audit?: string; licenses?: string } = {}) {
+  async function run(
+    root: string,
+    outputs: { audit?: string; licenses?: string; own?: string } = {},
+  ) {
     const calls: string[][] = [];
     const runner: CommandRunner = (args) => {
       calls.push(args);
-      const stdout = args[0] === 'audit' ? (outputs.audit ?? audit()) : (outputs.licenses ?? ALL);
-      return { status: args[0] === 'audit' ? 0 : 0, stdout };
+      const replies: Record<string, string> = {
+        audit: outputs.audit ?? audit(),
+        licenses: outputs.licenses ?? ALL,
+        '--dir': outputs.own ?? audit(),
+      };
+      return { status: 0, stdout: replies[String(args[0])] ?? '' };
     };
     const out: string[] = [];
     const resultFile = join(root, 'result.json');
@@ -388,6 +395,30 @@ describe('depsGate', () => {
       'tool is in package.json, but no ADR names it in backticks (P9).',
     ]);
   });
+
+  // signer/ and ops/ledger-repo/ install from a package.json and lockfile of their own (ADR-0151).
+  it.each(['signer', 'ops/ledger-repo'])(
+    'holds the packages of %s/ to the same audit and ADR rules',
+    async (folder) => {
+      const own = JSON.stringify({ dependencies: { shipme: '1.0.0', 'left-pad': '1.0.0' } });
+      const root = gateProject({
+        [`${folder}/package.json`]: own,
+        [`${folder}/.npmrc`]: 'audit-level=critical\n',
+      });
+      const { code, calls, result } = await run(root, {
+        own: '{"error":{"code":"ERR_PNPM_AUDIT_NO_LOCKFILE"}}',
+      });
+      expect(calls).toContainEqual(['--dir', folder, '--ignore-workspace', 'audit', '--json']);
+      expect(code).toBe(1);
+      expect(result.problems).toEqual([
+        `${folder}/: pnpm audit gave no JSON report (exit code 0): {"error":{"code":"ERR_PNPM_AUDIT_NO_LOCKFILE"}}`,
+        `${folder}/: .npmrc sets audit options, which can hide advisories from pnpm audit.`,
+        `${folder}/: left-pad is in package.json, but no ADR names it in backticks (P9).`,
+      ]);
+      const good = gateProject({ [`${folder}/package.json`]: '{"dependencies":{"shipme":"1"}}' });
+      expect((await run(good)).result.problems).toEqual([]);
+    },
+  );
 
   it('reads odd entries in the license list without failing on them', async () => {
     const odd = JSON.stringify({

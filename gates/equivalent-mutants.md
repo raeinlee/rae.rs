@@ -5,8 +5,8 @@ Owner-controlled (whitepaper §2.4, §6.1 G-MUT; ADR-0007).
 An equivalent mutant is a change Stryker makes to the code that no test can notice, because the
 changed program behaves exactly like the original. Such a mutant can only be skipped with a
 `Stryker disable` comment in the code, and §2.4 forbids marking a mutant as equivalent without an
-entry here explaining why. G-MUT fails on any `Stryker disable` comment under `src/` that no entry
-covers. G-SUPPRESS also requires an `ADR-NNNN` reference on the comment's line.
+entry here explaining why. G-MUT fails on any `Stryker disable` comment under `src/` or `signer/` that
+no entry covers. G-SUPPRESS also requires an `ADR-NNNN` reference on the comment's line.
 
 Entries are added by the owner, in a `gate-change` PR, usually after the verifier proposes them
 (§6.6 step 5).

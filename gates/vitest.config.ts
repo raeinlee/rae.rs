@@ -33,6 +33,9 @@ export default defineConfig({
             'tests/unit/**/*.test.ts',
             'tests/property/**/*.test.ts',
             'gates/tests/**/*.test.ts',
+            // The signer and the ledger repository's code keep their tests inside (ADR-0151).
+            'signer/**/*.test.ts',
+            'ops/ledger-repo/**/*.test.ts',
           ],
         },
       },
@@ -41,8 +44,9 @@ export default defineConfig({
     ],
     coverage: {
       provider: 'v8',
-      // G-COV's scope (gates/scripts/coverage-scope.ts): every script file under src/, scripts/
-      // and gates/scripts/, except type declarations and generated files.
+      // G-COV's scope (gates/scripts/coverage-scope.ts): every script file under src/, scripts/,
+      // gates/scripts/, signer/ and ops/ledger-repo/, except type declarations, generated files
+      // and the last two folders' own tests.
       include: COVERAGE_INCLUDE,
       exclude: COVERAGE_EXCLUDE,
       // Gate scripts run as child processes in their tests; count those runs too.

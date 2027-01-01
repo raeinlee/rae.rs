@@ -2,14 +2,15 @@
 //
 //   node gates/scripts/mutation-score.ts   run from the repo root; writes $GATE_RESULT
 //
-// Runs Stryker with gates/stryker.config.json on the four protocol folders and the two files that
-// keep private data out of the site (ADR-0126). CI runs it nightly, every mutant again; a local
+// Runs Stryker with gates/stryker.config.json on the four protocol folders, the signer (ADR-0151)
+// and the two files that keep private data out of the site (ADR-0126). CI runs it nightly, every mutant again; a local
 // `--only G-MUT` and G-SELF run it incrementally. Then it fails when:
-// - an area's mutation score is below its limit in gates/thresholds.json: crypto, snapshot, chain
-//   and ec at 90; the two privacy files ("other") at 80;
+// - an area's mutation score is below its limit in gates/thresholds.json: crypto, snapshot, chain,
+//   ec and signer at 90; the two privacy files ("other") at 80;
+// - a mutated folder holds code and no score, so one can't drop out of the run unseen (ADR-0151);
 // - a single file's score is below its area's limit, so a well-tested area can't hide a weak file
 //   (ADR-0119);
-// - a comment under src/ that switches Stryker mutants off has no entry in gates/equivalent-mutants.md (§2.4),
+// - a comment under src/ or signer/ that switches Stryker mutants off has no entry in gates/equivalent-mutants.md (§2.4),
 //   or that file holds a malformed entry.
 // It lists every surviving mutant, and how many results Stryker reused from its incremental file.
 //
@@ -24,6 +25,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSyn
 import { isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { isOwnTest } from './coverage-scope.ts';
 import { lineAt, lineStarts, repoFiles, scriptKindOf } from './source-files.ts';
 import { commentsIn } from './suppress.ts';
 import { limit, meets, readThresholds, type Thresholds } from './thresholds.ts';
@@ -32,18 +34,24 @@ export const STRYKER_CONFIG = 'gates/stryker.config.json';
 export const REPORT_FILE = 'reports/mutation/mutation.json';
 export const EQUIVALENT_FILE = 'gates/equivalent-mutants.md';
 
-/** The folders under src/lib/ that are mutated (§6.1, ADR-0126); a test keeps Stryker's list equal. */
-export const AREAS = ['crypto', 'snapshot', 'chain', 'ec'] as const;
+/** The folders that are mutated (§6.1, ADR-0126, ADR-0151); a test keeps Stryker's list equal. */
+export const AREA_FOLDERS = {
+  crypto: 'src/lib/crypto/',
+  snapshot: 'src/lib/snapshot/',
+  chain: 'src/lib/chain/',
+  ec: 'src/lib/ec/',
+  signer: 'signer/',
+} as const;
+const AREAS = Object.keys(AREA_FOLDERS) as (keyof typeof AREA_FOLDERS)[];
 /** The files mutated outside them, area "other": a privacy leak can't be undone. */
 export const PRIVACY_FILES = ['src/lib/content/redaction.ts', 'src/lib/content/prepare.ts'];
-export type Area = (typeof AREAS)[number] | 'other';
-
-const LIB = 'src/lib/';
+export type Area = keyof typeof AREA_FOLDERS | 'other';
 
 /** The area a repo-relative file belongs to, or null for a file that isn't mutated. */
 export function areaOf(file: string): Area | null {
   if (PRIVACY_FILES.includes(file)) return 'other';
-  return AREAS.find((area) => file.startsWith(`${LIB}${area}/`)) ?? null;
+  if (isOwnTest(file)) return null;
+  return AREAS.find((area) => file.startsWith(AREA_FOLDERS[area])) ?? null;
 }
 
 /** The parts of Stryker's JSON report (mutation-testing-report-schema) the gate reads. */
@@ -132,7 +140,18 @@ export function scoreAreas(root: string, report: MutationReport): AreaScore[] {
 const round = (n: number) => Math.floor(n * 100 + 1e-9) / 100;
 
 const areaLabel = (area: Area) =>
-  area === 'other' ? PRIVACY_FILES.join(' and ') : `${LIB}${area}/`;
+  area === 'other' ? PRIVACY_FILES.join(' and ') : AREA_FOLDERS[area];
+
+/** Folders that hold code Stryker scored none of: a lost pattern or test run, never a pass (ADR-0151). */
+function unscoredProblems(root: string, scores: AreaScore[]): string[] {
+  const scored = new Set(scores.filter(({ score }) => score !== null).map(({ area }) => area));
+  const code = repoFiles(root, Object.values(AREA_FOLDERS)).filter(
+    (file) => scriptKindOf(file) !== undefined && !/\.d\.[cm]?ts$/.test(file),
+  );
+  return AREAS.filter(
+    (area) => !scored.has(area) && code.some((file) => areaOf(file) === area),
+  ).map((area) => `${areaLabel(area)} holds code, but Stryker gave it no score.`);
+}
 
 /** Areas whose score is below their limit. An area with no score passes. */
 export function scoreProblems(scores: AreaScore[], thresholds: Thresholds): string[] {
@@ -333,7 +352,7 @@ function disableProblems(root: string): string[] {
   const file = join(root, EQUIVALENT_FILE);
   if (!existsSync(file)) return [`${EQUIVALENT_FILE} is missing.`];
   const { entries, problems } = parseEquivalentMutants(readFileSync(file, 'utf8'));
-  const comments = repoFiles(root, ['src'])
+  const comments = repoFiles(root, ['src', 'signer'])
     .filter((f) => scriptKindOf(f) !== undefined)
     .flatMap((f) => disableCommentsIn(f, readFileSync(join(root, f), 'utf8')));
   return [...problems, ...unexplainedDisables(comments, entries)];
@@ -395,6 +414,7 @@ function judge(io: MutationIo, { report, status, reused, rerun }: Verdict): numb
   const thresholds = readThresholds(io.root);
   const problems = [
     ...(mutants === 0 ? ['Stryker reported no mutants in the files it should mutate.'] : []),
+    ...unscoredProblems(io.root, scores),
     ...scoreProblems(scores, thresholds),
     ...fileProblems(io.root, report, thresholds),
     ...disableProblems(io.root),

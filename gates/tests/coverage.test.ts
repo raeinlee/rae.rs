@@ -62,6 +62,10 @@ describe('inCoverageScope', () => {
     'scripts/chain/mint.ts',
     'gates/scripts/coverage.ts',
     'src/lib/a.test.ts',
+    'signer/src/history.ts',
+    'signer/vpw-sign.mjs',
+    'ops/ledger-repo/check.ts',
+    'ops/ledger-repo/scripts/deep/append.cjs',
   ])('includes %s', (file) => {
     expect(inCoverageScope(file)).toBe(true);
   });
@@ -81,6 +85,13 @@ describe('inCoverageScope', () => {
     'vitest.config.ts',
     'srcx/a.ts',
     'scripts.ts',
+    'signer/tests/history.test.ts',
+    'signer/tests/helpers.ts',
+    'signer/src/history.test.ts',
+    'signer/src/env.d.ts',
+    'signer/package.json',
+    'ops/ledger-repo/tests/append.test.mts',
+    'ops/accounts.ts',
   ])('excludes %s', (file) => {
     expect(inCoverageScope(file)).toBe(false);
   });
@@ -95,6 +106,14 @@ describe('inCoverageScope', () => {
     'src/pages/index.astro',
     'gates/run.mjs',
     'tests/unit/a.test.ts',
+    'signer/vpw-sign.ts',
+    'signer/src/history.ts',
+    'signer/src/history.test.ts',
+    'signer/tests/deep/helpers.ts',
+    'ops/ledger-repo/check.mjs',
+    'ops/ledger-repo/src/check.test.cts',
+    'ops/ledger-repo/tests/check.test.ts',
+    'ops/other/check.ts',
   ])('agrees with the globs Vitest uses for %s', (file) => {
     const included = COVERAGE_INCLUDE.some((glob) => matchesGlob(file, glob));
     const excluded = COVERAGE_EXCLUDE.some((glob) => matchesGlob(file, glob));
@@ -183,6 +202,34 @@ describe('evaluateCoverage', () => {
       "gates/scripts/g.ts is in G-COV's scope but has no coverage data.",
     ]);
   });
+
+  // A folder of its own can't hide behind the size of the repo (ADR-0151).
+  it.each(['signer', 'ops/ledger-repo'])(
+    'holds %s/ to the whole-repo limits on its own, and names its weak files',
+    (folder) => {
+      const half: Triple = [
+        [10, 10],
+        [1, 2],
+        [1, 1],
+      ];
+      const files = { 'src/lib/a.ts': FULL, [`${folder}/a.ts`]: FULL, [`${folder}/b.ts`]: half };
+      const judge = (limits = {}) =>
+        evaluateCoverage(R, summary(files), Object.keys(files), thresholdsWith(limits));
+      // 51 of 52 branches pass 90%; with the limit raised, only the folder fails.
+      expect(judge().problems).toEqual([]);
+      const raised = judge({ 'coverage.repo.branches': 98.5 });
+      expect(raised.problems).toEqual([`${folder}/: branches 98.07% is below 98.5%.`]);
+      const alone = { 'src/lib/a.ts': FULL, [`${folder}/b.ts`]: half };
+      const { problems, weakest } = evaluateCoverage(
+        R,
+        summary(alone),
+        Object.keys(alone),
+        thresholdsWith(),
+      );
+      expect(problems).toEqual([`${folder}/: branches 50% is below 90%.`]);
+      expect(weakest.map(({ file }) => file)).toEqual([`${folder}/b.ts`]);
+    },
+  );
 
   it('ignores files outside the scope and the summary total', () => {
     const weak: Triple = [
@@ -316,6 +363,25 @@ describe('coverage.ts as the G-COV gate', { timeout: 120_000 }, () => {
     const { status, stdout, result } = gate(root);
     expect(status, stdout).toBe(1);
     expect(result.problems).toContain('src/lib/**: branches 50% is below 98%.');
+  });
+
+  it('runs the tests of signer/ and ops/ledger-repo/, and fails on a branch they leave out', () => {
+    const own = (folder: string, values: number[]) => ({
+      [`${folder}/src/sign.ts`]: lib,
+      [`${folder}/tests/sign.test.ts`]: test(values).replace('../../src/lib/', '../src/'),
+      [`${folder}/tests/helpers.ts`]: 'export const unused = () => 1;\n',
+    });
+    const project = (values: number[]) =>
+      vitestProject({
+        'src/lib/sign.ts': lib,
+        'tests/unit/sign.test.ts': test([-1, 1]),
+        ...own('signer', [-1, 1]),
+        ...own('ops/ledger-repo', values),
+      });
+    const { result } = gate(project([1]));
+    expect(result.problems).toContain('ops/ledger-repo/: branches 50% is below 90%.');
+    expect(result.problems.join('\n')).not.toContain('signer/');
+    expect(gate(project([-1, 1])).result.problems.join('\n')).not.toMatch(/signer|ledger-repo/);
   });
 
   it('fails on a file in scope that no test loads', () => {

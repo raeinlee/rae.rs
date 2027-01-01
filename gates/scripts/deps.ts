@@ -7,6 +7,8 @@
 // - every package in package.json named in an ADR (P9);
 // - every package whose code reaches visitors has a license gates/licenses.json allows
 //   (gates/scripts/licenses.ts). Licenses of build and test tools are reported, never gated.
+// signer/ and ops/ledger-repo/ have a package.json and lockfile of their own, which pnpm's run at
+// the root doesn't read. The first two checks run on each of them too (ADR-0151).
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
@@ -122,9 +124,9 @@ const DEPENDENCY_FIELDS = [
   'peerDependencies',
 ];
 
-/** Packages in package.json that no ADR in docs/adr/ names, written in backticks (P9). */
-export function unnamedPackages(root: string): string[] {
-  const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as Data;
+/** Packages in `folder`'s package.json that no ADR in docs/adr/ names, written in backticks (P9). */
+export function unnamedPackages(root: string, folder = '.'): string[] {
+  const pkg = JSON.parse(readFileSync(join(root, folder, 'package.json'), 'utf8')) as Data;
   const names = DEPENDENCY_FIELDS.flatMap((field) =>
     isObject(pkg[field]) ? Object.keys(pkg[field]) : [],
   );
@@ -210,18 +212,30 @@ function licenseCheck(root: string, run: CommandRunner) {
   return { shipped: list, toolLicenses, problems };
 }
 
+/** Folders that may install from a package.json and lockfile of their own. */
+const OWN_PROJECTS = ['signer', 'ops/ledger-repo'];
+
+/** What the audit and the ADRs say about the packages `folder` installs. */
+function packageProblems(root: string, run: CommandRunner, folder = '.'): string[] {
+  const own = folder === '.' ? [] : ['--dir', folder, '--ignore-workspace'];
+  return [
+    ...auditProblems(run([...own, 'audit', '--json'])),
+    ...auditIgnoreProblems(join(root, folder)),
+    ...unnamedPackages(root, folder).map(
+      (n) => `${n} is in package.json, but no ADR names it in backticks (P9).`,
+    ),
+  ];
+}
+
 function check(root: string, run: CommandRunner) {
-  const audit = run(['audit', '--json']);
-  const problems = auditProblems(audit);
+  const own = OWN_PROJECTS.filter((folder) => existsSync(join(root, folder, 'package.json')));
+  const problems = [
+    ...packageProblems(root, run),
+    ...own.flatMap((f) => packageProblems(root, run, f).map((p) => `${f}/: ${p}`)),
+  ];
   const advisories = problems.filter((p) => p.includes(' vulnerability, ')).length;
-  problems.push(...auditIgnoreProblems(root));
-  const unnamed = unnamedPackages(root);
-  problems.push(
-    ...unnamed.map((n) => `${n} is in package.json, but no ADR names it in backticks (P9).`),
-  );
   const licenses = licenseCheck(root, run);
-  problems.push(...licenses.problems);
-  return { ...licenses, advisories, unnamed: unnamed.length, problems };
+  return { ...licenses, advisories, problems: [...problems, ...licenses.problems] };
 }
 
 export interface DepsIo {
@@ -239,7 +253,7 @@ export async function depsGate(io: DepsIo): Promise<number> {
     outcome = check(io.root, io.run);
   } catch (err) {
     const problems = [String(err).replace(/^Error: /, '')];
-    outcome = { shipped: [], toolLicenses: {}, advisories: 0, unnamed: 0, problems };
+    outcome = { shipped: [], toolLicenses: {}, advisories: 0, problems };
   }
   const { shipped, toolLicenses, advisories, problems } = outcome;
   const tools = Object.values(toolLicenses).reduce((a, n) => a + n, 0);
