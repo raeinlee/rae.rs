@@ -1,4 +1,5 @@
-// The owner's private preview (R-PUB-04, §4.6.1, ADR-0113), run by scripts/preview-private.ts:
+// The owner's private preview (R-PUB-04, §4.6.1, ADR-0113), run by scripts/preview-private.ts from the
+// adopted code, and by `vpw adopt` with the code being adopted (ADR-0154):
 //
 //   pnpm preview:private <store> [--port <n>]
 //
@@ -35,7 +36,7 @@ export const defaultIo: CliIo = {
 };
 
 /** The store and port in `argv`, or undefined when it holds anything else. */
-function parse(argv: string[]): { store: string; port: number } | undefined {
+export function parse(argv: string[]): { store: string; port: number } | undefined {
   const rest = [...argv];
   let port = DEFAULT_PORT;
   const flag = rest.indexOf('--port');

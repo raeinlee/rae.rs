@@ -3,7 +3,7 @@
 // This half may use the network, and never opens the store's content.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { exactFields, hexString } from '../../src/lib/chain/jcs.ts';
@@ -28,6 +28,13 @@ export const readRelease = (store: string): string =>
   readJson(join(store, RELEASE_FILE), (value) =>
     hexString(exactFields(value, 'release', ['code']).code, 'release.code', 40),
   );
+
+/** Records `code` as the adopted version, whole or not at all. Only adopting calls it (adopt.ts). */
+export function writeRelease(store: string, code: string): void {
+  const file = join(store, RELEASE_FILE);
+  writeFileSync(`${file}.new`, JSON.stringify({ code }), { mode: 0o600 });
+  renameSync(`${file}.new`, file);
+}
 
 /** The chain's pin in the code at `root`, or undefined before the owner adds it (S7.3). */
 export function readPin(root: string): Pin | undefined {

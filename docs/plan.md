@@ -337,7 +337,7 @@ ADR-0003).
 | S5.4 The `publish` profile (`gate-change`) | `gate-change/publish-profile` | the `publish` profile, G-SELF | todo |
 | S5.5 Accept, deploy and live check | `m5/s5.5-accept-deploy` | G-BDD, G-UNIT | todo |
 | S5.6 Failure classes, voiding and resume | `m5/s5.6-failure-classes` | G-BDD | todo |
-| S5.7 Adoption and clean extracts | `m5/s5.7-adopt` | G-BDD, G-UNIT | todo |
+| S5.7 Adoption and clean extracts | `m5/s5.7-adopt` | G-BDD, G-UNIT | done (this PR, ADR-0154) |
 | S5.7a Private-preview warnings for text the page doesn't show | `m5/s5.7a-preview-warnings` | G-BDD, G-UNIT | done (PR #160, ADR-0121) |
 | S5.8 Publishing runbooks | `m5/s5.8-ops-docs` | none | todo |
 | S5.9 `signer/` and `ops/ledger-repo/` under the gauntlet (`gate-change`) | `gate-change/signer-and-verifier-gates` | G-UNIT, G-COV, G-MUT, G-DEPS, G-SELF | done (this PR, ADR-0151) |

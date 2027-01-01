@@ -1,7 +1,8 @@
 // Steps for features/publication/private-preview.feature (R-PUB-04). The store is fictional and
 // lives inside the scenario's temporary copy of the repository: the sample site as its content
-// folder, with one fictional draft post in drafts/. The owner's command, `pnpm preview:private`,
-// builds that store in private mode and serves it; its base path is read from the file it keeps
+// folder, with one fictional draft post in drafts/. It adopted this code, so the owner's command,
+// `pnpm preview:private`, started from the copy, hands over to the store's clean extract (ADR-0154),
+// which builds that store in private mode and serves it; its base path is read from the file it keeps
 // beside the content folder, as the owner would. Expected titles come from the draft's file and
 // copy from the store's site.yml (§2.3).
 
@@ -22,6 +23,7 @@ import { parse } from 'yaml';
 import { DOCUMENTS_ROOT, SITE_ENV_VARIABLE } from '../../../src/lib/content/collections.ts';
 import { NETWORK_REFUSAL } from '../../../src/lib/content/network.ts';
 import { BASE_FILE } from '../../../src/lib/preview/base.ts';
+import { adoptCode } from './adopted-code.ts';
 import { After, Given, Then, When } from './fixtures.ts';
 import { copyDir, finishedBuild, frontmatter, runBuild, SAMPLE_SITE, state } from './site-build.ts';
 
@@ -41,6 +43,8 @@ interface Preview {
 }
 
 let preview: Preview | undefined;
+/** The store's clean extract of the code it adopted. */
+let home = '';
 
 After(() => {
   if (preview?.process.pid) {
@@ -89,6 +93,7 @@ Given('a fictional store holding the sample site and a draft post in drafts\\/',
     ]),
   );
   state.contentRoot = CONTENT;
+  ({ home } = adoptCode(storePath(), join(copyDir(), 'public-code')));
 });
 
 When('the owner starts the private preview of that store', async ({ $testInfo }) => {
@@ -263,7 +268,7 @@ Then('nothing the preview printed shows the base path', () => {
 let previewDocument: Buffer | undefined;
 
 When('the draft is moved into the publishable tree and the site is built for production', () => {
-  previewDocument = readFileSync(join(copyDir(), DOCUMENTS_ROOT, DRAFT_FILE));
+  previewDocument = readFileSync(join(home, DOCUMENTS_ROOT, DRAFT_FILE));
   renameSync(storePath(`content/drafts/${DRAFT_FILE}`), storePath(`content/${DRAFT_FILE}`));
   runBuild(true);
   expect(finishedBuild().status, finishedBuild().output).toBe(0);

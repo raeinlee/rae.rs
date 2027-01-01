@@ -3,9 +3,17 @@
 // public TEST key, and all of it lives in a temporary folder. Nothing here is the owner's.
 
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { type Candidate, prepareCandidate } from '../../scripts/publish/candidate.ts';
 import type { Header, OrdinaryHeader } from '../../src/lib/chain/header.ts';
 import { blockHash, genesisFields, mine } from '../../src/lib/chain/mine.ts';
@@ -30,7 +38,13 @@ export function git(cwd: string, ...args: string[]): string {
   );
   const identity = ['-c', 'user.name=TEST', '-c', 'user.email=test@example.invalid'];
   const quiet = ['-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null'];
-  return execFileSync('git', [...identity, ...quiet, ...args], { cwd, env, encoding: 'utf8' });
+  // Maintenance runs in the background after a commit, and moves objects while a clone copies them.
+  const still = ['-c', 'maintenance.auto=false'];
+  return execFileSync('git', [...identity, ...quiet, ...still, ...args], {
+    cwd,
+    env,
+    encoding: 'utf8',
+  });
 }
 
 const seal = (header: Header) =>
@@ -103,4 +117,24 @@ export function testStore(): { dir: string; store: string } {
   cpSync('tests/fixtures/sample-site', join(store, 'content'), { recursive: true });
   writeFileSync(join(store, 'release.json'), JSON.stringify({ code: ADOPTED }));
   return { dir, store };
+}
+
+/** Commits everything in `repository`, a folder, on its branch `master`. Returns the commit. */
+export function commitAll(repository: string, message = 'TEST code'): string {
+  if (!existsSync(join(repository, '.git'))) {
+    git(repository, 'init', '--quiet', '--initial-branch=master');
+  }
+  git(repository, 'add', '--all');
+  git(repository, 'commit', '--quiet', '--allow-empty', '--message', message);
+  return git(repository, 'rev-parse', 'HEAD').trim();
+}
+
+/** A stand-in for the public code repository: one commit holding `files`. */
+export function codeRepository(files: Record<string, string>): { remote: string; code: string } {
+  const remote = mkdtempSync(join(tmpdir(), 'code-'));
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(remote, path)), { recursive: true });
+    writeFileSync(join(remote, path), text);
+  }
+  return { remote, code: commitAll(remote) };
 }
