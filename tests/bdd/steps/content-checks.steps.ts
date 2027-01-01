@@ -1,6 +1,6 @@
 // Steps for the build's content checks: features/content/inline-math.feature (R-CNT-07),
-// dates.feature (R-CNT-01) and redaction-elsewhere.feature (R-CNT-08). Each scenario adds files
-// to a copy of the sample site and builds it (site-build.ts). The build's own checks are never
+// dates.feature (R-CNT-01), redaction-elsewhere.feature and redaction-formatting.feature
+// (R-CNT-08). Each scenario adds files to a copy of the sample site and builds it (site-build.ts). The build's own checks are never
 // called here: the steps read the build's output and the files it wrote.
 
 import { existsSync } from 'node:fs';
@@ -96,6 +96,15 @@ Given("a post whose body names that entry's organisation, in another letter case
     'posts',
     'mentions-org.md',
     post('2026-01-21', [`Once worked at ${ORG.toUpperCase()}, as the scenario says.`]),
+  );
+});
+
+Given("a post whose body names that entry's organisation with one word in bold", () => {
+  const [first, second, third] = ORG.split(' ');
+  writeEntry(
+    'posts',
+    'mentions-org.md',
+    post('2026-01-21', [`Once worked at ${first} **${second}** ${third}, as the scenario says.`]),
   );
 });
 

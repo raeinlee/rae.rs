@@ -1,10 +1,12 @@
 // The build's redaction check (R-CNT-08, D-10; ADR-0065). A redacted organisation's name written
 // into its own work entry, in a field the site shows or in the file name that becomes the entry's
 // address, stops the build. The error names the file and the fields, never the name, since build
-// logs are read in CI. Text is compared the way G-REDACT compares it (ADR-0011 §4), so whatever
-// the build accepts in these fields the gate accepts too; G-REDACT still searches all of dist/.
+// logs are read in CI. Text is compared the way G-REDACT compares it (ADR-0011 §4), and as a
+// reader sees it: without formatting or invisible characters (ADR-0149). G-REDACT still searches
+// all of dist/.
 
 import { sourceName } from './collections.ts';
+import { shownTexts } from './shown-text.ts';
 
 /** The named references the owner's text may hold: markup characters and the no-break space. */
 const NAMED: Record<string, string> = {
@@ -50,6 +52,31 @@ export function redactionKey(text: string): string {
     .trim();
 }
 
+/**
+ * A redactionKey as a reader sees it (ADR-0149): no invisible characters, one kind of apostrophe
+ * and quotation mark, and capitals, which write ß and SS alike.
+ */
+const asSeen = (key: string): string =>
+  key
+    .replace(/\p{Default_Ignorable_Code_Point}/gu, '')
+    .replace(/ +/g, ' ')
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .toUpperCase();
+
+/**
+ * Whether `text` holds `name`, a redactionKey. A zero-width space counts as a space between words
+ * (ADR-0065) and as nothing inside one.
+ */
+function holdsName(text: string, name: string): boolean {
+  const readings = [text, text.replaceAll('\u200B', '')];
+  return readings.some((reading) => asSeen(redactionKey(reading)).includes(asSeen(name)));
+}
+
+/** A Markdown body as it is written, and as its page shows it. */
+const bodyTexts = (body: string | undefined): string[] =>
+  body === undefined ? [] : [body, ...shownTexts(body)];
+
 export interface RedactableEntry {
   /** The entry's id, which is its address on the site. */
   id: string;
@@ -80,12 +107,10 @@ export function leakedFields(entry: RedactableEntry): string[] {
     ['stack', data.stack],
     ['outcomes', data.outcomes],
     ['links', data.links.flatMap((link) => [link.label, link.url])],
-    ['body', [entry.body]],
+    ['body', bodyTexts(entry.body)],
   ];
   return fields
-    .filter(([, texts]) =>
-      texts.some((text) => text !== undefined && redactionKey(text).includes(name)),
-    )
+    .filter(([, texts]) => texts.some((text) => text !== undefined && holdsName(text, name)))
     .map(([field]) => field);
 }
 
@@ -142,9 +167,9 @@ export function namingFields(
 ): string[] {
   const texts = fieldTexts(doc.data, '').filter(([field]) => field !== skip);
   if (doc.id !== undefined) texts.unshift(['address', doc.id]);
-  if (doc.body !== undefined) texts.push(['body', doc.body]);
+  texts.push(...bodyTexts(doc.body).map((text): [string, string] => ['body', text]));
   const fields = texts
-    .filter(([, text]) => names.some((name) => redactionKey(text).includes(name)))
+    .filter(([, text]) => names.some((name) => holdsName(text, name)))
     .map(([field]) => field);
   return [...new Set(fields)];
 }

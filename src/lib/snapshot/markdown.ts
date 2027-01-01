@@ -24,7 +24,8 @@ function refuseHtml(node: MarkdownNode, line: number, fail: Fail): never {
   return fail(`has ${kind} on line ${line}, which protocol v1 refuses`);
 }
 
-const markdownParser = unified().use(remarkParse).use(remarkGfm).use(remarkMath);
+/** Markdown as the projection and the site read it (ADR-0107). */
+export const markdownParser = unified().use(remarkParse).use(remarkGfm).use(remarkMath);
 
 /**
  * Outside code, no HTML comment, no raw HTML (v1's allowlist is empty) and no link reference
