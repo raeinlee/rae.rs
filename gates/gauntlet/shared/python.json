@@ -1,0 +1,5 @@
+{
+  "id": "python",
+  "title": "Install the reference verifier's pinned Python packages, for G-KAT and G-CHAIN",
+  "run": ["pnpm exec node gates/scripts/python-env.ts"]
+}

@@ -1,0 +1,19 @@
+Self-test patch (whitepaper §6.4, ADR-0151). Must be caught by: G-CHAIN.
+A mistake the site and its own verifier share: the text before the hash a signature covers names
+another version. The build signs with it and the TypeScript verifier checks with it, so they agree
+with each other. Only the reference verifier, written from the whitepaper alone (R-CRY-18), refuses
+the built site.
+
+diff --git a/src/lib/chain/signature.ts b/src/lib/chain/signature.ts
+index f5146ae..19310cf 100644
+--- a/src/lib/chain/signature.ts
++++ b/src/lib/chain/signature.ts
+@@ -5,7 +5,7 @@
+ 
+ import { ed25519 } from '@noble/curves/ed25519.js';
+ 
+-const DOMAIN = new TextEncoder().encode('vpw-block-v1\n');
++const DOMAIN = new TextEncoder().encode('vpw-block-v2\n');
+ const HASH_BYTES = 32;
+ const POINT_BYTES = 32;
+ const SIGNATURE_BYTES = 64;

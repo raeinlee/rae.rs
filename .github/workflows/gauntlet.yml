@@ -117,13 +117,22 @@ jobs:
         with:
           cache: true
 
+      # The reference verifier's pinned hashes cover CPython 3.13, and the runner's own Python is
+      # another version. G-KAT and G-CHAIN, and their self-test patches, run only on the bare runner;
+      # the gates install the packages themselves (gates/scripts/python-env.ts, ADR-0151).
+      - name: Set up Python, for the reference verifier
+        if: ${{ !matrix.in_image }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
       # Browsers (533 MB): one copy for every job in the CI image, here and in nightly.yml, keyed by
       # the OS and the exact Playwright version. Only bdd-chromium saves it. A copy per job filled
       # GitHub's 10 GB, which evicts what is used least: count any new job or cache against that limit
       # (ADR-0132). The version comes from the image's own variable, which only a step can read.
-      # .cache/tools: the other downloads (gitleaks, about 8 MB), for the jobs on the bare runner,
-      # keyed by the job, the lockfile and gates/; a new key starts from the job's last cache, or
-      # any job's.
+      # .cache/tools: the other downloads (gitleaks, about 8 MB, and the reference verifier's Python
+      # packages, about 30 MB), for the jobs on the bare runner, keyed by the job, the lockfile and
+      # gates/; a new key starts from the job's last cache, or any job's.
       # .cache/state: Stryker's incremental state, which the nightly run saves on master. Only the
       # selftest-rest job reads it, for the G-MUT patch G-SELF proves there (ADR-0126).
       - name: Create the cache directories

@@ -143,6 +143,15 @@ describe('the nightly workflow', () => {
     );
   });
 
+  it("has Python 3.13 in rest, for the reference verifier's patches, as the gauntlet does (ADR-0151)", () => {
+    const gauntlet = parse(readFileSync(join(ROOT, '.github/workflows/gauntlet.yml'), 'utf8'));
+    const isPython = (s: Step) => s.uses?.startsWith('actions/setup-python@');
+    const python = gates.steps.findIndex(isPython);
+    expect(python).toBeGreaterThan(-1);
+    expect(python).toBeLessThan(gates.steps.findIndex((s) => s.name === "Run this job's gates"));
+    expect(gates.steps[python]).toEqual(gauntlet.jobs.gates.steps.find(isPython));
+  });
+
   it('restores the shared browsers and never saves them: the gauntlet does (ADR-0132)', () => {
     expect(step('Restore the browsers')?.if).toBe('matrix.in_image');
     const saves = gates.steps.filter((s) => s.uses?.startsWith('actions/cache/save@'));

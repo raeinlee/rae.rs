@@ -17,6 +17,7 @@ import {
   readEngines,
   STOP_AT_FIRST_FAILURE,
 } from '../scripts/playwright-gate.ts';
+import { PYTHON } from '../scripts/python-env.ts';
 import { parsePatchName, readSelection, selectPatches } from '../scripts/selftest.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
@@ -257,6 +258,28 @@ describe('the gauntlet workflow', () => {
     expect(step?.run).toContain('::warning');
     expect(step?.run).toContain('G-MUT');
     expect(step?.run).toContain('>> "$GITHUB_STEP_SUMMARY"');
+  });
+
+  it('has Python 3.13 in every job that runs the reference verifier, all on the bare runner (ADR-0151)', () => {
+    const needPython = manifests.filter((m) => m.needs?.includes('python')).map((m) => m.id);
+    expect(needPython).toEqual(['G-KAT', 'G-CHAIN']);
+    const files = readdirSync(join(ROOT, 'gates', 'selftest'));
+    const patches = files.flatMap((f) => parsePatchName(f) ?? []);
+    const provenIn = (g: Group) =>
+      isSelftest(g) ? selectPatches(patches, selectionOf(g)).flatMap((p) => p.gates) : [];
+    const runIn = groups.filter((g) =>
+      [...gatesOf(g.select), ...provenIn(g)].some((id) => needPython.includes(id)),
+    );
+    expect(runIn.map((g) => [g.group, g.in_image])).toEqual([
+      ['rest', undefined],
+      ['selftest-rest', undefined],
+    ]);
+    const steps = (workflow.jobs.gates as Job).steps;
+    const python = steps.findIndex((s) => s.uses?.startsWith('actions/setup-python@'));
+    expect(steps[python]?.uses).toMatch(/@[0-9a-f]{40}$/);
+    expect(steps[python]?.if).toBe(expr('!matrix.in_image'));
+    expect(`python${steps[python]?.with?.['python-version']}`).toBe(PYTHON);
+    expect(python).toBeLessThan(steps.findIndex((s) => s.id === 'gates'));
   });
 
   it('saves the browsers in one job, bdd-chromium, only once its gates passed and only on a miss (ADR-0132)', () => {
