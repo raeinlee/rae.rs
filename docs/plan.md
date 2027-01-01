@@ -340,13 +340,13 @@ ADR-0003).
 | S5.7 Adoption and clean extracts | `m5/s5.7-adopt` | G-BDD, G-UNIT | todo |
 | S5.7a Private-preview warnings for text the page doesn't show | `m5/s5.7a-preview-warnings` | G-BDD, G-UNIT | done (PR #160, ADR-0121) |
 | S5.8 Publishing runbooks | `m5/s5.8-ops-docs` | none | todo |
-| S5.9 `signer/` and `ops/ledger-repo/` under the gauntlet (`gate-change`) | `gate-change/signer-gates` | G-UNIT, G-COV, G-MUT, G-SELF | todo |
+| S5.9 `signer/` and `ops/ledger-repo/` under the gauntlet (`gate-change`) | `gate-change/signer-and-verifier-gates` | G-UNIT, G-COV, G-MUT, G-DEPS, G-SELF | done (this PR, ADR-0151) |
 | S5.10 Signer: reading and showing the candidate | `m5/s5.10-signer-review` | G-UNIT, G-BDD | todo |
 | S5.11 Signer: authorization and durable history | `m5/s5.11-signer-history` | G-UNIT, G-MUT, G-BDD | todo |
 | S5.12 Signer: fail-closed recovery | `m5/s5.12-signer-recovery` | G-UNIT, G-MUT, G-BDD | todo |
 | S5.12a Python reference verifier (was S2.17) | `m5/s5.12a-reference-verifier` | local `pytest` (CI from S5.12c) | done (PR #161, ADR-0146) |
 | S5.12b Python fixtures and cross-checks (was S2.18) | `m5/s5.12b-cross-fixtures` | G-KAT | done (PR #165) |
-| S5.12c The reference verifier in G-KAT and G-CHAIN (`gate-change`; was part of S4.3a) | `gate-change/reference-verifier` | G-KAT, G-CHAIN, G-SELF | todo |
+| S5.12c The reference verifier in G-KAT and G-CHAIN (`gate-change`; was part of S4.3a) | in S5.9's PR | G-KAT, G-CHAIN, G-SELF | done (this PR, ADR-0151) |
 | S5.13 Signer install and genesis rehearsal | `m5/s5.13-signer-install` | none (owner dry run) | todo |
 | S5.14 Ledger repository: verification and append-only | `m5/s5.14-ledger-template` | G-BDD, G-UNIT | todo |
 | S5.15 Ledger repository: eligibility and timestamps | `m5/s5.15-ledger-timestamps` | G-BDD, G-UNIT | todo |

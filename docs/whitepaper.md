@@ -5,11 +5,12 @@
 | | |
 |---|---|
 | Owner | raeinlee |
-| Version | 0.21.4 |
+| Version | 0.21.5 |
 | Date | 2027-01-01 |
 | Location in repo | `docs/whitepaper.md` (owner-controlled, locked on `master`) |
 
 **Changelog**
+- 0.21.5: The signer and the verifiers come under the gates (ADR-0151). G-UNIT, G-COV and G-DEPS reach `signer/` and `ops/ledger-repo/`, each of which meets G-COV's whole-repo limit on its own too, and G-MUT mutates `signer/` at 90. The Python reference verifier runs in G-KAT and G-CHAIN. G-CHAIN checks the pin on any chain but a TEST chain. §2.1, §6.1, §6.4 and §10 follow. No requirement changes and no threshold is lowered; `mutation.signer` is new.
 - 0.21.4: R-CNT-03 gives the block link's address as the site has it, `/chain/#block-<h>` (ADR-0139). No requirement, gate or threshold changes.
 - 0.21.3: G-LH also measures `/verify/`, with the settings and limits it already has (§6.1, ADR-0136). No requirement or threshold changes.
 - 0.21.2: A check earns its place, and CI time is a budget (§2.1, ADR-0133). `/verify/` and `/search/` load plain script files, as the three scenes do, instead of an Astro directive that G-DEPS rejects (§4.5, ADR-0127). M4's gate change no longer lists new G-KAT vectors, because they landed in M2 (§6.1, §8). No requirement, gate or threshold changes.
@@ -175,7 +176,7 @@ Robert C. Martin ("Uncle Bob") describes not reading the code his agents write. 
 | P1 | Constraints before code | M0 builds the full gauntlet around an empty site. No feature work starts until every gate whose target exists runs and is proven to fail on bad input (G-SELF). G-CHAIN, G-MOCK, G-BENCH and G-BOUNDARY land with their targets, each with its self-test patch in the same slice or in the `gate-change` PR that comes before it. |
 | P2 | Behavior lives in Gherkin | Feature files are the contract and the owner's main review surface. |
 | P3 | Test first | In the strict tier (§6.1), every behavior change starts with a failing test: unit, property or acceptance. The PR SHOULD show the new tests failing before the implementation (the failing run in its evidence). The light tier (§6.1) has no test-first requirement: its tests MAY follow the code, and it is accepted by smoke scenarios (G-BDD) and preview evidence (§6.7). |
-| P4 | Tests must bite | Coverage shows code ran. Mutation testing shows tests notice when it's wrong. Both are gated: coverage on every PR, mutation testing nightly, on the protocol core and the two files that keep private data out of the site (§6.1, ADR-0126). |
+| P4 | Tests must bite | Coverage shows code ran. Mutation testing shows tests notice when it's wrong. Both are gated: coverage on every PR, mutation testing nightly, on the protocol core, the signer and the two files that keep private data out of the site (§6.1, ADR-0126). |
 | P5 | Ratchet | Thresholds only go up. CI fails if any threshold drops below `master`, or any measured coverage score drops below `master`'s (§6.2). |
 | P6 | Determinism | Same inputs give the same hashes, frames and build output, and that is tested. |
 | P8 | Nobody grades their own work | The implementing agent never approves its own PR. A verifier agent with a fresh context runs the QA procedure (§6.6). |
@@ -1232,10 +1233,10 @@ All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate
 | G-LINT | Lint and format | Biome; script | 0 errors and 0 warnings. Rules include `noExplicitAny`, `noNonNullAssertion`, `noFocusedTests`, `noSkippedTests`, and cognitive complexity ≤ 10 (or current equivalents). Strict code imports no light-tier code (below, ADR-0101) | PR |
 | G-CODESIZE | Code size | script | In `src/lib/**`, files ≤ 300 lines and functions ≤ 40 lines | PR |
 | G-SUPPRESS | No silent suppressions | script | Every suppression comment has an `ADR-NNNN` reference on the same line | PR |
-| G-UNIT | Unit and property tests | Vitest, `fast-check` | 100% pass. Each property test runs at least 1,000 cases in CI. | PR |
-| G-KAT | Known-answer tests | Vitest, and the reference verifier | SHA-256 (NIST CAVP short-message vectors), Ed25519 (RFC 8032 §7.1), JCS (RFC 8785 reference test data), RFC 6962 trees and proofs, the worked examples (§4.4.11). Ed25519 edge cases (Wycheproof, and the small-order, mixed-order, non-canonical and torsion-component cases) judged alike by both implementations under §4.4.2's rules. Protocol fixtures produced independently by both implementations, byte-identical, each verified by the other (R-CRY-18). Until the reference verifier lands in M5, the TypeScript side alone | PR |
-| G-COV | Coverage | `@vitest/coverage-v8` | `src/lib/**`: ≥ 98% lines, branches and functions. Whole repo: ≥ 90% | PR |
-| G-MUT | Mutation testing | Stryker | Score ≥ 90 for `src/lib/crypto/`, `snapshot/`, `chain/` and `ec/`. Score ≥ 80 for `src/lib/content/redaction.ts` and `src/lib/content/prepare.ts` together, because a privacy leak can't be undone. Each file must meet its area's score too (ADR-0119). Nothing else is mutated (ADR-0126). Every mutant runs again each night | Nightly (blocks no PR; required before the first publication, below) |
+| G-UNIT | Unit and property tests | Vitest, `fast-check` | 100% pass. Each property test runs at least 1,000 cases in CI. `signer/` and `ops/ledger-repo/` keep their tests inside the folder, and those run too (ADR-0151). | PR |
+| G-KAT | Known-answer tests | Vitest, and the reference verifier | SHA-256 (NIST CAVP short-message vectors), Ed25519 (RFC 8032 §7.1), JCS (RFC 8785 reference test data), RFC 6962 trees and proofs, the worked examples (§4.4.11). Ed25519 edge cases (Wycheproof, and the small-order, mixed-order, non-canonical and torsion-component cases) judged alike by both implementations under §4.4.2's rules. Protocol fixtures produced independently by both implementations, byte-identical, each verified by the other (R-CRY-18). The reference verifier's own tests pass too. No Python test may be skipped, and a reference verifier that can't run fails the gate (ADR-0151) | PR |
+| G-COV | Coverage | `@vitest/coverage-v8` | `src/lib/**`: ≥ 98% lines, branches and functions. Whole repo, `signer/` and `ops/ledger-repo/` included: ≥ 90%. Each of those two folders also meets 90% on its own. Their tests aren't measured (ADR-0151) | PR |
+| G-MUT | Mutation testing | Stryker | Score ≥ 90 for `src/lib/crypto/`, `snapshot/`, `chain/` and `ec/`, and for `signer/` without its tests (ADR-0151). Score ≥ 80 for `src/lib/content/redaction.ts` and `src/lib/content/prepare.ts` together, because a privacy leak can't be undone. Each file must meet its area's score too (ADR-0119). A folder that holds code but got no score fails. Nothing else is mutated (ADR-0126). Every mutant runs again each night | Nightly (blocks no PR; required before the first publication, below) |
 | G-GOLD | Golden outputs | Vitest snapshots | ASCII frames at fixed parameters and fingerprint SVGs match exactly. Updates require the `snapshot-update` label. | PR |
 | G-BDD | Acceptance | Playwright, `playwright-bdd` | 100% of scenarios pass against the built site. Every scenario that opens a browser passes in Chromium, WebKit and Firefox. Scenarios that open no browser (those tagged `@harness`, and the build-only scenarios listed in `ONE_ENGINE_SCENARIOS` in `gates/scripts/playwright-gate.ts` (ADR-0059, ADR-0098)) pass in Chromium (ADR-0059). | PR |
 | G-TRACE | Traceability | script | Every R-ID whose milestone is in `trace.enforcedMilestones` has at least one scenario tag. No `@R-*` tag outside `requirements.yml`. Other tags, such as `@harness`, are allowed. | PR |
@@ -1246,13 +1247,13 @@ All gates block merging unless marked otherwise. `pnpm gauntlet` runs every gate
 | G-HTML | HTML validity | `html-validate` | 0 errors in `dist/**/*.html` | PR |
 | G-LINK | Links | `linkinator` | 0 broken internal links. External links are checked weekly, as a non-blocking report. | PR |
 | G-NOJS | Works without JS | Playwright, JS disabled | Main content visible on every route | PR |
-| G-CHAIN | Chain and website | the TypeScript verifier and the reference verifier (R-CRY-18), over the built site | Both verifiers accept the built site and its chain by §4.4.7 (R-CRY-06, R-CRY-17), with the pin once it exists, and agree on every result. Until the reference verifier lands in M5, the TypeScript verifier alone | PR |
+| G-CHAIN | Chain and website | the TypeScript verifier and the reference verifier (R-CRY-18), over the built site | Both verifiers accept the built site and its chain by §4.4.7 (R-CRY-06, R-CRY-17), with the pin once it exists, and agree on every result. A chain under the TEST key, which every engineering build carries, is never the pinned one, so the pin isn't applied to it. A reference verifier that gives no verdict fails the gate (ADR-0151) | PR |
 | G-MOCK | No mock in production | script over a production build | A production build of the sample content under `tests/` has 0 mock items, 0 mock strings and doesn't use the fixtures ledger. The repository holds no real content; the publication gate checks the owner's real candidate (R-CNT-10, §4.6). | PR |
 | G-BOUNDARY | Editorial boundary | script over the tree being merged | No file under `src/content/` outside `src/content/_mock/`, and every content file under `_mock/` is marked `mock: true`: the repository holds no real content, whoever committed it (§2.3, ADR-0074). Replaces G-HUMAN | PR |
 | G-REDACT | Redaction | script over `dist/` | 0 occurrences of redacted org names | PR |
 | G-REPRO | Reproducible build | script | Two clean builds produce identical output; on Linux, one of them runs with no network | PR + push + daily |
 | G-BENCH | Frame benchmark | Vitest bench | Torus at 64×32. Target a median of ≤ 4 ms, warn above 4 ms and fail above 8 ms (R-ASC-09) | PR |
-| G-DEPS | Dependencies | `pnpm audit`, license check, ADR check | 0 high or critical vulnerabilities in any package. Every package whose code reaches visitors (what client-side code imports, and the packages they bring with them) has a license on the allowlist in `gates/licenses.json`. Licenses of build and test tools, which never reach visitors, are reported but don't fail the gate. New dependencies need an ADR. | PR |
+| G-DEPS | Dependencies | `pnpm audit`, license check, ADR check | 0 high or critical vulnerabilities in any package. Every package whose code reaches visitors (what client-side code imports, and the packages they bring with them) has a license on the allowlist in `gates/licenses.json`. Licenses of build and test tools, which never reach visitors, are reported but don't fail the gate. New dependencies need an ADR. The vulnerability and ADR checks also read the packages `signer/` and `ops/ledger-repo/` install from a lockfile of their own (ADR-0151). | PR |
 | G-SECRETS | Secrets | gitleaks | 0 findings | PR |
 | G-HEADERS | Security headers | test on deploy config | All R-NFR-06 headers present, in both Worker configurations (§4.6.5). The same header scenarios run against production after every deploy and daily; a failure shows on `master`'s newest commit (ADR-0026). | PR; production after deploy + daily |
 | G-RATCHET | Ratchet | script | No threshold, and no measured coverage score, below `master` (a mutation score too, in a run that includes G-MUT) | PR |
@@ -1295,7 +1296,7 @@ The runtime budget of the rehearsal is an operational parameter, not part of the
 **When each gate change lands.** A gate whose subject doesn't exist yet would be vacuous or red, so each change ships in its own `gate-change` PR, before or with the first slice it guards, with its self-test patch proven once with `node gates/run.mjs --only <gate>`:
 - **M2:** G-BOUNDARY (replacing G-HUMAN), and the changes to G-MOCK, G-REDACT and G-FIT; G-MUT's `snapshot` area at 90, with the protocol core;
 - **M4:** G-CHAIN with the TypeScript verifier, and G-HEADERS for both Worker configurations;
-- **M5:** the reference verifier in G-KAT and G-CHAIN, with the cross-implementation fixtures, before the genesis rehearsal (R-CRY-18); the `publish` profile.
+- **M5:** `signer/` and `ops/ledger-repo/` in G-UNIT, G-COV and G-DEPS, and `signer/` in G-MUT at 90, before the signer's first slice; the reference verifier in G-KAT and G-CHAIN, with the cross-implementation fixtures, before the genesis rehearsal (R-CRY-18); the `publish` profile.
 
 Until then, each gate runs as it does today.
 
@@ -1325,6 +1326,10 @@ Gates are code too, so they get tested. `gates/selftest/` holds known-bad patche
 | Delete the assertions from the proof-of-work tests | G-MUT |
 | Change `<` to `<=` in the proof-of-work check | G-UNIT |
 | Change one byte of block 1's record in the fixture chain | G-CHAIN |
+| Sign blocks over another version's prefix, in the code the build and the TypeScript verifier share | G-CHAIN |
+| Change one byte in a fixture of the Python reference verifier | G-KAT |
+| Add a failing test to `signer/`, and untested code to `ops/ledger-repo/` | G-UNIT, G-COV |
+| Add code to `signer/` whose test checks no result | G-MUT |
 | Drop the point predicate on R from the TypeScript verifier | G-KAT |
 | Verify Ed25519 with ZIP-215 (the library default) | G-KAT |
 | Trim edge whitespace from a body instead of rejecting it | G-UNIT |
@@ -1705,7 +1710,7 @@ Agents use the default until the owner decides. A row marked "Decided" records t
 | Agents game the gates | Tamper protection (§6.3), G-SELF, ratchet, mutation testing, a separate verifier agent |
 | Flaky gates (Lighthouse variance) | Median of 3 runs. Flaky tests are fixed or quarantined with owner approval, never skipped. |
 | A visual fault reaches `master`: no gate compares pixels (ADR-0129) | The preview at narrow and wide widths and in both themes, G-FIT, G-A11Y, G-NOJS, G-LH and G-BDD. Trust signals have explicit behavior tests |
-| Mutation testing is slow | It covers only the protocol core and two privacy files, nightly (ADR-0126). A weak test there may show up the next morning; none reaches the first publication without a green nightly run |
+| Mutation testing is slow | It covers only the protocol core, the signer and two privacy files, nightly (ADR-0126, ADR-0151). A weak test there may show up the next morning; none reaches the first publication without a green nightly run |
 | OpenTimestamps calendars are unavailable | Stamping happens only in the ledger repository's CI. "Pending" is a normal state and never blocks a build or a publication. |
 | Private key exposure | The key lives only in the Signer account and its offline seed backup, never in a repository, CI or the Owner account. Loss or compromise means a statement and a new genesis (D-7) |
 | Monospace prose is tiring to read | D-3 uses a text face for prose. Decrypt on read stays experimental. |
