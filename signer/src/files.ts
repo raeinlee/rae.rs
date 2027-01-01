@@ -13,7 +13,8 @@ import {
   type Stats,
 } from 'node:fs';
 
-function lookAt(path: string): Stats {
+/** What is at the path itself, not where a link there leads. */
+export function lookAt(path: string): Stats {
   const stats = lstatSync(path, { throwIfNoEntry: false });
   if (!stats) throw new Error('is missing');
   return stats;

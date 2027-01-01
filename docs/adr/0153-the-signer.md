@@ -74,7 +74,53 @@ there.
 4. **Hidden characters** are everything Unicode calls a control, format, private, unassigned or ignorable
    character, every space but the plain one, and the empty Braille pattern. Tabs are shown too.
 
+### The signer's home
+
+`--home` names a folder only the Signer account can open (mode `700`, checked):
+
+| Path | Holds |
+|---|---|
+| `seed` | the 32-byte seed as 64 hex characters and a line feed; mode `600`, checked |
+| `history.log` | the history (§4.4.9) |
+| `states/<H>/` | the documents of the last accepted block and of the pending one |
+
+5. **All folders are arguments.** None is written in the code. The commands are below. Approvals come from a
+   terminal only: with a pipe on either side, the signer refuses. Exit status: 0 done, 1 stopped or declined, 2 a
+   wrong command.
+
+   ```
+   signer/vpw-sign.ts init      --home <folder>
+   signer/vpw-sign.ts genesis   --home <folder> --exchange <folder> --message <file>
+   signer/vpw-sign.ts authorize --home <folder> --exchange <folder>
+   signer/vpw-sign.ts void      --home <folder> --exchange <folder>
+   ```
+
+6. **A copy in `states/` counts only if its root is the block's.** If it is missing or differs, the signer says
+   that it has no copy, and shows every document as added.
+7. **Every line of the history is checked when it is read:** its form, S1 to S5, and each record's work, link,
+   time and signature under the signer's own key. Any fault makes the history unreadable.
+8. **Voiding replaces the history file** with one where the record is gone from its `authorized` line and a
+   `voided` line follows. It is the one change that isn't an append, because §4.4.9 asks for the erasure.
+   The record in the exchange folder goes first, so a crash can't leave a voided record there.
+9. **The history is read again just before each write.** If another run changed it, the signer stops.
+10. **Signing is one function,** `sign` of the key that `openKey` returns (D-18). A hardware key replaces that file.
+
+### The seed and genesis (not in the plan)
+
+11. **`init` makes the seed and an empty `history.log` together,** and refuses to overwrite either. An empty history
+    is a new chain's. A missing one is a loss. That is what tells a new key from a restored one.
+12. **`genesis` takes the owner's message from a file,** drops one line feed at its end (editors add it), shows it
+    with hidden characters visible, and asks for block 0's height like any other block. It is authorized,
+    written, voided and accepted like any other block. It works only on a history with no accepted block.
+
 ## Consequences
 
+- S5.5 writes the candidate and reads the record. S5.6's void must delete every copy of a voided record that `vpw`
+  made, and must stop if the record reached the ledger: the signer can't know that and only says so.
 - `site.json` and each front matter are one line, so an edit in them shows as that whole line, before and after.
+- Node's permission flags, which deny a build the network, can't be used here: they also switch off `fsync`, and
+  the history needs it more. Instead, a test allows the signer's code only Node's file, path, terminal and
+  argument modules and `@noble`, so nothing in it can open a connection.
+- A clock that was far ahead when a block was signed blocks the next one until that time has passed. The
+  review shows the time before anything is signed.
 - `@noble/curves` and `@noble/hashes` are the site's versions, in a lockfile of the signer's own.

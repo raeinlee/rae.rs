@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { type Block, parseRecord } from './block.ts';
 import { listFolder, readRegular } from './files.ts';
 import { exactFields, hexString, integer, parseStrict } from './jcs.ts';
-import { decodeText, documentText, visible } from './text.ts';
+import { decodeText, documentText, naming, visible } from './text.ts';
 import { type Documents, isDocumentPath } from './tree.ts';
 
 const CANDIDATE = 'candidate';
@@ -43,15 +43,6 @@ export interface Claims {
   tip: Block;
   /** The adopted code. */
   code: string;
-}
-
-/** Runs `read`; a failure names the file, with nothing hidden in the name. */
-export function naming<T>(name: string, read: () => T): T {
-  try {
-    return read();
-  } catch (error) {
-    throw new Error(`${visible(name)}: ${(error as Error).message}`);
-  }
 }
 
 function checkTip(value: unknown): Block {
