@@ -9,6 +9,7 @@ import {
   AUTHORIZED_0,
   AUTHORIZED_1,
   BLOCK_1_RECORD,
+  GENESIS_H,
   GENESIS_MSG,
   GENESIS_RECORD,
   GENESIS_TIME,
@@ -39,6 +40,22 @@ describe('the command', () => {
     expect(await main(['authorize', ...at], testIo('no').io)).toBe(1);
   });
 
+  it('takes a pending record for a recovery, or none', async () => {
+    const exchange = temporaryFolder();
+    putCandidate(exchange);
+    for (const [pending, words] of [
+      [true, 'complete 1'],
+      [false, 'no surviving authorization above 0'],
+    ] as const) {
+      const at = ['--home', signerHome(), '--exchange', exchange];
+      const file = join(exchange, 'pending.json');
+      writeFileSync(file, BLOCK_1_RECORD);
+      const argv = ['recover', ...at, ...(pending ? ['--pending', file] : [])];
+      const { io } = testIo('0', GENESIS_H, words);
+      expect(await main(argv, io)).toBe(0);
+    }
+  });
+
   it.each([
     [[]],
     [['sign']],
@@ -52,6 +69,8 @@ describe('the command', () => {
     [['authorize', '--home', 'h', '--exchange', 'e', '--yes']],
     [['genesis', '--home', 'h', '--exchange', 'e']],
     [['void', '--home', '--exchange', 'e']],
+    [['void', '--home', 'h', '--exchange', 'e', '--pending', 'p']],
+    [['recover', '--home', 'h', '--pending', 'p']],
   ])('explains itself when it is given %j', async (argv) => {
     const { io, shown } = testIo();
     expect(await main(argv, io)).toBe(2);
@@ -59,7 +78,7 @@ describe('the command', () => {
   });
 
   it('names every command in its usage', () => {
-    for (const command of ['init', 'genesis', 'authorize', 'void']) {
+    for (const command of ['init', 'genesis', 'authorize', 'void', 'recover']) {
       expect(USAGE).toContain(`vpw-sign ${command} `);
     }
   });

@@ -1,7 +1,15 @@
 // Steps for the signer's features (R-PUB-02, R-PUB-03, R-CRY-13, R-CRY-19). They use the signer's
 // own code on temporary folders, with a chain this repository's code made with the public TEST key.
 
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { expect } from '@playwright/test';
@@ -44,7 +52,7 @@ const history = () => readFileSync(join(home, 'history.log'), 'utf8');
 const recordFile = (height: number) => join(exchange, `record-${height}.json`);
 
 /** Runs the signer's command line, typing these answers at its questions. */
-async function signer(command: string, ...answers: string[]): Promise<void> {
+async function signer(command: string | string[], ...answers: string[]): Promise<void> {
   const lines: string[] = [];
   asked = 0;
   const io = {
@@ -58,7 +66,7 @@ async function signer(command: string, ...answers: string[]): Promise<void> {
       throw new Error('no scenario makes a key');
     },
   };
-  status = await main([command, '--home', home, '--exchange', exchange], io);
+  status = await main([command, '--home', home, '--exchange', exchange].flat(), io);
   screen = lines.join('\n');
 }
 
@@ -231,14 +239,77 @@ Then(
   },
 );
 
-Then('another block 2 can be authorized', async () => {
+async function authorizeBlock2(): Promise<void> {
   await signer('authorize', '2');
   accept(2);
   expect(tipOf(records).header.height).toBe(2);
-});
+}
+Then('another block 2 can be authorized', authorizeBlock2);
 
 Then('the signer refuses, and its history is unchanged', () => {
   expect(status).toBe(1);
   expect(asked).toBe(0);
   expect(history()).toBe(before);
+});
+
+// features/publication/signer-recovery.feature (R-PUB-03)
+
+const statement = 'no surviving authorization above 1';
+let survivor = '';
+
+Given("the signer's history is lost", () => {
+  // What the owner's journal would still hold.
+  if (existsSync(recordFile(2))) {
+    survivor = join(dir, 'survivor.json');
+    renameSync(recordFile(2), survivor);
+  }
+  rmSync(join(home, 'history.log'));
+});
+
+Then('the signer refuses and names the recovery, and no record is written', () => {
+  expect(status).toBe(1);
+  expect(asked).toBe(0);
+  expect(screen).toContain('vpw-sign recover');
+  expect(existsSync(recordFile(2))).toBe(false);
+});
+
+/** Recovers, typing the ledger's height, the start of a hash, and the decision. */
+const recovers = (hash: string, decision: string, ...options: string[]) =>
+  signer(['recover', ...options], '1', hash.slice(0, 12), decision);
+
+When(
+  "the owner recovers the signer from the ledger's newest block and states that no record survives",
+  () => recovers(tipOf(records).hash, statement),
+);
+
+When('the owner recovers the signer with the record of block 2 and completes it', () =>
+  recovers(tipOf(records).hash, 'complete 2', '--pending', survivor),
+);
+
+When("the owner recovers the signer with another block's hash", () =>
+  recovers(tipOf(records.slice(0, 1)).hash, statement),
+);
+
+Then('the statement is kept with the block it was made for', () => {
+  expect(status, screen).toBe(0);
+  const kept = JSON.parse(readFileSync(join(home, 'recovery.log'), 'utf8'));
+  expect(kept).toMatchObject({
+    attestation: statement,
+    tip: { height: 1, H: tipOf(records).hash },
+  });
+});
+
+Then('block 2 can be authorized', authorizeBlock2);
+
+Then('the exchange folder holds that same record, and it verifies as block 2', () => {
+  expect(status, screen).toBe(0);
+  expect(readFileSync(recordFile(2))).toEqual(readFileSync(survivor));
+  accept(2);
+  expect(tipOf(records).header.height).toBe(2);
+});
+
+Then('the recovery stops, and the signer still has no history', () => {
+  expect(status).toBe(1);
+  expect(asked).toBe(2);
+  expect(existsSync(join(home, 'history.log'))).toBe(false);
 });
