@@ -73,7 +73,10 @@ function measure(): Measurement {
 test.describe('fit', () => {
   for (const check of fitCases('dist')) {
     test(check.title, async ({ checkPages }, testInfo) => {
-      const page = await checkPages.open({ viewport: { width: check.width, height: 800 } });
+      const page = await checkPages.open({
+        viewport: { width: check.width, height: 800 },
+        ...(check.theme ? { colorScheme: check.theme } : {}),
+      });
       await page.setViewportSize({ width: check.width, height: 800 });
       await page.goto(check.address);
       await page.evaluate(() => document.fonts.ready.then(() => undefined));

@@ -16,13 +16,17 @@
 // spaces, hyphens, underscores or line breaks between its words. A page is also read as its reader
 // sees it, so bold, a link or an invisible character inside the name doesn't hide it (ADR-0150).
 //
+// Under the publish profile it checks one build, the rehearsed candidate, for the names in the
+// candidate's work entries and in the store's drafts (ADR-0152).
+//
 // The gate never prints a redacted name. Its output and result name the work entry instead.
 
 import { lstatSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import { parse } from 'yaml';
+import { type Publication, publicationIn } from './publication.ts';
 import { BUILD_TIMEOUT_MS, buildIn, cleanCopy, removeCopies } from './repro.ts';
 
 /** The sample site, which G-REDACT builds for production (R-CNT-10). */
@@ -113,10 +117,13 @@ function orgsInFile(root: string, file: string): RedactedOrg[] | string | null {
 }
 
 /** Every redacted org in the work entries under root, and the entries the gate couldn't read. */
-export function redactedOrgs(root: string): { orgs: RedactedOrg[]; problems: string[] } {
+export function redactedOrgs(
+  root: string,
+  dirs = WORK_DIRS,
+): { orgs: RedactedOrg[]; problems: string[] } {
   const orgs: RedactedOrg[] = [];
   const problems: string[] = [];
-  const files = WORK_DIRS.flatMap((dir) => filesUnder(join(root, dir)).map((f) => `${dir}/${f}`));
+  const files = dirs.flatMap((dir) => filesUnder(join(root, dir)).map((f) => `${dir}/${f}`));
   for (const file of files.sort()) {
     const found = orgsInFile(root, file);
     if (typeof found === 'string') problems.push(`${file}: ${found}`);
@@ -207,7 +214,7 @@ export function normalize(text: string): string {
  * Normalized text as a reader sees it (ADR-0150): no invisible characters, one kind of apostrophe
  * and quotation mark, and capitals, which write ß and SS alike.
  */
-const asSeen = (normalized: string): string =>
+export const asSeen = (normalized: string): string =>
   normalized
     .replace(/\p{Default_Ignorable_Code_Point}/gu, '')
     .replace(/ +/g, ' ')
@@ -224,7 +231,7 @@ const INLINE =
   /^(?:a|abbr|b|code|del|em|i|ins|kbd|mark|q|s|small|span|strong|sub|sup|u|semantics|m(?!ain|arquee|enu|eta)[a-z]+)$/i;
 
 /** A page's text without its tags: nothing in place of an inline one, a space for any other. */
-const pageText = (html: string): string =>
+export const pageText = (html: string): string =>
   html.replace(TEX, '').replace(TAG, (_, name: string) => (INLINE.test(name) ? '' : ' '));
 
 // ---------------------------------------------------------------------------------------------
@@ -300,16 +307,20 @@ function readings(file: string, bytes: Buffer): string[] {
   return all.map((reading) => asSeen(normalize(reading)));
 }
 
+/** Looks for texts in one file, in any reading and however they are written. G-CANARY uses it too. */
+export function searchIn(file: string, bytes: Uint8Array): (text: string) => boolean {
+  const texts = readings(file, Buffer.from(bytes));
+  return (text) => texts.some((t) => t.includes(asSeen(normalize(text))));
+}
+
 /** Searches every file in `dir`'s dist/ for the names; `label` follows each file it names. */
 function findLeaks(dir: string, orgs: RedactedOrg[], label: string) {
   const files = filesUnder(join(dir, 'dist'));
   const leaks: Leak[] = [];
   for (const file of files) {
-    const texts = readings(file, readFileSync(join(dir, 'dist', file)));
+    const holds = searchIn(file, readFileSync(join(dir, 'dist', file)));
     for (const org of orgs) {
-      const needle = asSeen(normalize(org.name));
-      if (texts.some((t) => t.includes(needle)))
-        leaks.push({ file: `dist/${file}${label}`, entry: org.entry });
+      if (holds(org.name)) leaks.push({ file: `dist/${file}${label}`, entry: org.entry });
     }
   }
   return { files: files.length, leaks };
@@ -329,6 +340,17 @@ export function sampleBuild(root: string): string {
   return dir;
 }
 
+/** The candidate's redacted names, and the store's drafts', in the rehearsed site (ADR-0152). */
+function checkPublication(root: string, { place, store }: Publication) {
+  const dirs = [`${relative(store, place)}/content/work`, 'content/drafts/work'];
+  const { orgs, problems } = redactedOrgs(store, dirs);
+  const { files, leaks } = findLeaks(root, orgs, '');
+  problems.push(...leaks.map(leakProblem));
+  return { orgs: orgs.length, builds: 1, files, leaks, problems };
+}
+
+const leakProblem = (l: Leak) => `${l.file} contains the redacted org of ${l.entry}.`;
+
 function check(root: string, build: SampleBuild) {
   const { orgs, problems } = redactedOrgs(root);
   if (!lstatSync(join(root, 'dist'), { throwIfNoEntry: false })?.isDirectory()) {
@@ -343,7 +365,7 @@ function check(root: string, build: SampleBuild) {
     removeCopies([copy]);
   }
   const leaks = [...preview.leaks, ...sample.leaks];
-  problems.push(...leaks.map((l) => `${l.file} contains the redacted org of ${l.entry}.`));
+  problems.push(...leaks.map(leakProblem));
   return { orgs: orgs.length, builds: 2, files: preview.files + sample.files, leaks, problems };
 }
 
@@ -353,13 +375,17 @@ export interface RedactIo {
   write: (text: string) => void;
   /** The sample site's production build; tests stand in for it. */
   sampleBuild?: SampleBuild;
+  /** The candidate to check, under the publish profile. */
+  publication?: Publication | undefined;
 }
 
 /** Runs G-REDACT. Returns the exit code: 0 pass, 1 fail. */
 export function redactGate(io: RedactIo): number {
   let outcome: ReturnType<typeof check>;
   try {
-    outcome = check(io.root, io.sampleBuild ?? sampleBuild);
+    outcome = io.publication
+      ? checkPublication(io.root, io.publication)
+      : check(io.root, io.sampleBuild ?? sampleBuild);
   } catch (err) {
     outcome = { orgs: 0, builds: 0, files: 0, leaks: [], problems: [String(err)] };
   }
@@ -381,5 +407,6 @@ if (entry && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url)
     root: process.cwd(),
     resultFile: process.env.GATE_RESULT,
     write: (text) => process.stdout.write(text),
+    publication: publicationIn(process.env),
   });
 }

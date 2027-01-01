@@ -3,7 +3,7 @@
   "title": "Links",
   "order": 170,
   "blocking": true,
-  "profiles": ["pr", "quick"],
+  "profiles": ["pr", "quick", "publish"],
   "needs": ["build"],
   "run": ["pnpm exec node gates/scripts/links.ts internal"]
 }

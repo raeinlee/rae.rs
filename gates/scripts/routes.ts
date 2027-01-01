@@ -23,7 +23,7 @@ export interface Route {
 const SETTINGS = new Set(['_headers', '_redirects']);
 
 /** Every regular file under dir, relative to it. Links are skipped, so nothing outside is served. */
-function filesIn(dir: string, prefix = ''): string[] {
+export function filesIn(dir: string, prefix = ''): string[] {
   return readdirSync(join(dir, prefix), { withFileTypes: true }).flatMap((entry) => {
     const path = prefix === '' ? entry.name : `${prefix}/${entry.name}`;
     if (entry.isDirectory()) return filesIn(dir, path);

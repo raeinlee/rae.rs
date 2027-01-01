@@ -37,6 +37,7 @@ import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AstBuilder, compile, GherkinClassicTokenMatcher, Parser } from '@cucumber/gherkin';
+import { PUBLISH_PROFILE } from './publication.ts';
 import { pageRoutes } from './routes.ts';
 
 /** The three engines §6.1 names. A project per engine and gate: bdd-chromium, e2e-webkit, … */
@@ -174,6 +175,10 @@ export function readEngines(env: NodeJS.ProcessEnv): {
         : null;
   return { engines: ENGINES.filter((e) => names.includes(e)), selected: true, problem };
 }
+
+/** The engines a page check runs in: under the publish profile, Chromium alone (§6.1, ADR-0152). */
+export const pageEngines = (publishing: boolean): readonly string[] =>
+  publishing ? ['chromium'] : ENGINES;
 
 /** playwright-bdd tags that skip a scenario, run it alone, or expect it to fail (ADR-0004). */
 const FORBIDDEN_TAGS = ['@skip', '@fixme', '@only', '@fail'];
@@ -412,9 +417,9 @@ function imageProblem(root: string, image: string): string | undefined {
 }
 
 /**
- * Installs the three engines. On Linux in CI, their system libraries too, unless the job runs in
- * the CI image, which has them: then it installs nothing unless the image was built for the
- * Playwright that is installed.
+ * Installs the engines the profile's gates use: all three, or Chromium under publish. On Linux in CI,
+ * their system libraries too, unless the job runs in the CI image, which has them: then it installs
+ * nothing unless the image was built for the Playwright that is installed.
  */
 function install(io: PlaywrightIo): number {
   const image = io.env[IMAGE_PLAYWRIGHT];
@@ -427,7 +432,8 @@ function install(io: PlaywrightIo): number {
     process.platform === 'linux' && io.env.CI === 'true' && image === undefined
       ? ['--with-deps']
       : [];
-  return io.run(io.root, PLAYWRIGHT, ['install', ...deps, ...ENGINES], browsersEnv(io.root));
+  const engines = pageEngines(io.env.GAUNTLET_PROFILE === PUBLISH_PROFILE);
+  return io.run(io.root, PLAYWRIGHT, ['install', ...deps, ...engines], browsersEnv(io.root));
 }
 
 /** Runs Playwright for one gate with a JSON report, and reads the report back. */

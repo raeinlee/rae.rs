@@ -3,7 +3,7 @@
   "title": "Accessibility",
   "order": 120,
   "blocking": true,
-  "profiles": ["pr"],
+  "profiles": ["pr", "publish"],
   "needs": ["build"],
   "uses": ["browser"],
   "run": [

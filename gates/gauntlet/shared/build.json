@@ -1,6 +1,8 @@
 {
   "id": "build",
-  "title": "Build the site once for every gate that checks dist/",
+  "title": "Build the site once for every gate that checks dist/, or put the rehearsed one there",
   "uses": ["astro"],
-  "run": ["pnpm build"]
+  "run": [
+    "if [ \"$GAUNTLET_PROFILE\" = publish ]; then rm -rf dist && cp -R \"$PUBLICATION/rehearsal\" dist; else pnpm build; fi"
+  ]
 }
