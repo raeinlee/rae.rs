@@ -3,10 +3,10 @@ The §6.4 patch: one byte of block 1's record changes, the last digit of its sig
 the site serves the record from agree, and it still parses, so only verifying it finds the change.
 
 diff --git a/src/lib/content/chain.ts b/src/lib/content/chain.ts
-index efb81b4..26901ff 100644
+index 3a604b3..839fbd6 100644
 --- a/src/lib/content/chain.ts
 +++ b/src/lib/content/chain.ts
-@@ -92,7 +92,12 @@ function fixtureChain(cwd: string, documents: ProjectedDocument[]): Map<string,
+@@ -100,7 +100,12 @@ function fixtureChain(cwd: string, documents: ProjectedDocument[]): Map<string,
    const first = mine(genesisFields({ ...genesis, key: key.publicKey }));
    const prev = bytesToHex(blockHash(first));
    const tip = mine({ v: 1, height: 1, prev, time, root: manifest.root, code });
@@ -19,4 +19,4 @@ index efb81b4..26901ff 100644
 +  return mirrorFiles(records, time).set('manifest.json', manifestBytes(manifest));
  }
  
- /** Writes the chain the build's mode has, after the content step wrote the documents. */
+ /** The folder with the ledger's records, for a production build that was given one. */
