@@ -1,0 +1,3 @@
+# The signer is a project of its own: `pnpm install` here installs @noble and nothing of the site's.
+# This file keeps pnpm from looking further up. No package may run a script when it is installed.
+allowBuilds: {}
