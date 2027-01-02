@@ -159,6 +159,17 @@ content and drafts live only in the owner's editorial store, outside this reposi
 - Bypass git hooks (`--no-verify`, `-n`, `core.hooksPath`, `LEFTHOOK=0` or similar).
 - Interact with the .human folder (e.g., create, edit, or delete files within it)
 
+## Resource management
+
+- Reuse existing browser installations across Git worktrees.
+- Use Playwright's shared browser cache in ~/Library/Caches/ms-playwright.
+- Do not install browser binaries inside individual worktrees.
+- Check for existing compatible installations before downloading dependencies.
+- Prefer shared package manager caches.
+- Avoid duplicating large, immutable development assets.
+- Clean up temporary artifacts when tasks are completed.
+- Never delete worktrees containing uncommitted or unmerged work.
+
 ## Commands
 
 Scripts appear as their slices land. `fix`, `lint`, `typecheck` and `test:fast` are run by the
