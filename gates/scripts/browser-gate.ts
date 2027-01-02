@@ -8,6 +8,9 @@
 // which tests must have run and passed. tests/e2e/a11y.spec.ts runs axe and attaches its results.
 // The gate reads them: no violation, and no rule left out. G-FIT (fit.ts) shares runSpec() and
 // the result checks.
+//
+// Under the publish profile it runs in Chromium only, and leaves out the pages a publication didn't
+// change (publication.ts; Q12 in docs/plan.md, ADR-0152).
 
 import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,11 +21,13 @@ import {
   ENGINES,
   engineProblems,
   type PlaywrightReport,
+  pageEngines,
   parallelArgs,
   reportProblems,
   runCli,
   testRuns,
 } from './playwright-gate.ts';
+import { type Publication, publicationIn, type Unchanged, unchangedPages } from './publication.ts';
 import { pageRoutes } from './routes.ts';
 
 export const A11Y_SPEC = 'tests/e2e/a11y.spec.ts';
@@ -42,9 +47,17 @@ export interface BrowserCase {
   width: number;
 }
 
-/** Every page in dist/, in each theme, at each width. */
-export function browserCases(dist: string): BrowserCase[] {
-  return pageRoutes(dist).flatMap((route) =>
+/**
+ * Every page in dist/, in each theme, at each width, but those a publication left unchanged. The
+ * spec passes no publication, so the gate and the spec read the same one from the environment.
+ */
+export function browserCases(
+  dist: string,
+  publication: Publication | undefined = publicationIn(process.env),
+): BrowserCase[] {
+  const unchanged = publication ? unchangedPages(publication).files : new Set<string>();
+  const routes = pageRoutes(dist).filter((route) => !unchanged.has(route.file));
+  return routes.flatMap((route) =>
     THEMES.flatMap((theme) =>
       WIDTHS.map((width) => ({
         title: `${route.url} ${theme} ${width}px`,
@@ -141,21 +154,23 @@ export interface BrowserIo {
   resultFile: string | undefined;
   write: (text: string) => void;
   run: CliRunner;
+  /** The candidate to check, under the publish profile. */
+  publication?: Publication | undefined;
 }
 
 type Outcome = { value: string; problems: string[]; metrics: object };
 
 const PLAYWRIGHT = 'node_modules/@playwright/test/cli.js';
-const ENGINE_LIST = ENGINES.join(', ');
-const projects = ENGINES.map((engine) => `--project=e2e-${engine}`);
 
-/** Runs one spec in the three e2e projects and reads Playwright's JSON report. */
+/** Runs one spec in the e2e project of each engine and reads Playwright's JSON report. */
 export function runSpec(
-  io: Pick<BrowserIo, 'root' | 'run'>,
+  io: Pick<BrowserIo, 'root' | 'run' | 'publication'>,
   gate: string,
   spec: string,
   extra: string[],
 ) {
+  const engines = pageEngines(io.publication !== undefined);
+  const projects = engines.map((engine) => `--project=e2e-${engine}`);
   const json = join(io.root, 'reports', 'playwright', `${gate}.json`);
   rmSync(json, { force: true });
   const env = {
@@ -171,26 +186,37 @@ export function runSpec(
   const report: PlaywrightReport | null = existsSync(json)
     ? JSON.parse(readFileSync(json, 'utf8'))
     : null;
-  return { status, report };
+  return { status, report, engines };
 }
 
 /** Problems with a run: errors, and tests that failed, were skipped or didn't run. */
-export function runProblems(status: number, report: PlaywrightReport, titles: string[]): string[] {
+export function runProblems(
+  status: number,
+  report: PlaywrightReport,
+  titles: string[],
+  engines: readonly string[] = ENGINES,
+): string[] {
   const runs = testRuns(report);
   const problems = [
-    ...reportProblems('e2e', report, runs),
-    ...engineProblems('e2e', runs, { titles }),
+    ...reportProblems('e2e', report, runs, engines),
+    ...engineProblems('e2e', runs, { titles }, engines),
   ];
   if (status !== 0 && problems.length === 0)
     problems.push(`Playwright exited with code ${status}.`);
   return problems;
 }
 
+/** Which pages a publication's check left out, or why it left out none. */
+const leftOut = ({ files, every }: Unchanged): string =>
+  every === undefined ? `; ${files.size} unchanged page(s) left out` : `; every page: ${every}`;
+
 function a11y(io: BrowserIo): Outcome {
-  const cases = browserCases(join(io.root, 'dist'));
+  const { publication } = io;
+  const cases = browserCases(join(io.root, 'dist'), publication);
   const pages = cases.length / (THEMES.length * WIDTHS.length);
-  const where = `on ${pages} page(s), light and dark, 375 and 1280 px, in ${ENGINE_LIST}`;
-  const { status, report } = runSpec(io, 'a11y', A11Y_SPEC, []);
+  const { status, report, engines } = runSpec(io, 'a11y', A11Y_SPEC, []);
+  const scope = publication ? leftOut(unchangedPages(publication)) : '';
+  const where = `on ${pages} page(s), light and dark, 375 and 1280 px, in ${engines.join(', ')}${scope}`;
   if (!report) {
     const problems = [`Playwright wrote no JSON report (exit code ${status}).`];
     return { value: `axe did not run ${where}`, problems, metrics: {} };
@@ -203,9 +229,10 @@ function a11y(io: BrowserIo): Outcome {
       status,
       report,
       cases.map((c) => c.title),
+      engines,
     ),
   ];
-  const checks = cases.length * ENGINES.length;
+  const checks = cases.length * engines.length;
   return {
     value: `${violations} axe violations ${where}`,
     problems,
@@ -247,5 +274,6 @@ if (entry && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url)
     resultFile: process.env.GATE_RESULT,
     write: (text) => process.stdout.write(text),
     run: runCli,
+    publication: publicationIn(process.env),
   });
 }

@@ -15,6 +15,9 @@
 // path that holds no file. gitleaks 8.30.1 still reads a .gitleaksignore at the repository's
 // root, so the gate fails while one exists. Secrets are redacted from its output; the gate prints
 // file, line, rule and commit only.
+//
+// Under the publish profile it scans the candidate's documents instead, with the same settings and
+// without git: a clean extract has no history, and the documents are in none (ADR-0152).
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -29,8 +32,10 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { type Publication, publicationIn } from './publication.ts';
+import { filesIn } from './routes.ts';
 
 export const GITLEAKS_VERSION = '8.30.1';
 export const GITLEAKS_CONFIG = 'gates/gitleaks.toml';
@@ -189,7 +194,7 @@ export interface Finding {
   rule: string;
   file: string;
   line: number;
-  /** The commit's short hash, or "uncommitted". */
+  /** The commit's short hash, "uncommitted", or "" in a candidate's documents. */
   commit: string;
 }
 
@@ -201,25 +206,39 @@ const gitleaksEnv = (env: NodeJS.ProcessEnv) =>
       .filter(([k]) => !/^gitleaks/i.test(k)),
   );
 
-async function scan(root: string, env: NodeJS.ProcessEnv) {
+async function scan({ root, env, publication }: SecretsIo): Promise<Scan> {
   const gitleaks = await installGitleaks(root);
   try {
-    return runGitleaks(root, env, gitleaks.binary);
+    return publication
+      ? scanDocuments(root, env, gitleaks.binary, publication)
+      : scanCommits(root, env, gitleaks.binary);
   } finally {
     gitleaks.remove();
   }
 }
 
-function runGitleaks(root: string, env: NodeJS.ProcessEnv, binary: string) {
-  const base = scanBase(root, env);
-  const { tip, extra } = workingTreeCommit(root);
-  const range = base ? `${base}..${tip}` : tip;
+interface Scan {
+  findings: Finding[];
+  problems: string[];
+  /** What was scanned, in words. */
+  scope: string;
+  metrics: Record<string, number>;
+}
+
+/** Runs one gitleaks command from the root, and reads what it found and how it ended. */
+function runGitleaks(
+  root: string,
+  env: NodeJS.ProcessEnv,
+  binary: string,
+  command: 'git' | 'dir',
+  target: string[],
+): { found: GitleaksFinding[]; problems: string[] } {
   const report = join(root, REPORT);
   mkdirSync(join(root, 'reports', 'gitleaks'), { recursive: true });
   rmSync(report, { force: true });
   const noIgnoreFile = mkdtempSync(join(tmpdir(), 'g-secrets-ignore-'));
   const args = [
-    'git',
+    command,
     '--no-banner',
     `--config=${GITLEAKS_CONFIG}`,
     '--ignore-gitleaks-allow',
@@ -228,63 +247,99 @@ function runGitleaks(root: string, env: NodeJS.ProcessEnv, binary: string) {
     '--report-format=json',
     `--report-path=${report}`,
     '--exit-code=1',
-    `--log-opts=${range}`,
-    '.',
+    ...target,
   ];
   const out = spawnSync(binary, args, { cwd: root, env: gitleaksEnv(env), stdio: 'inherit' });
   if (!existsSync(report)) throw new Error(`gitleaks wrote no report (exit code ${out.status}).`);
-  const findings = (JSON.parse(readFileSync(report, 'utf8')) as GitleaksFinding[]).map((f) => ({
-    rule: f.RuleID,
-    file: f.File,
-    line: f.StartLine,
-    commit: f.Commit === extra ? 'uncommitted' : f.Commit.slice(0, 7),
-  }));
+  const found = JSON.parse(readFileSync(report, 'utf8')) as GitleaksFinding[];
   const problems =
-    out.status === 0 || findings.length > 0 ? [] : [`gitleaks exited with code ${out.status}.`];
+    out.status === 0 || found.length > 0 ? [] : [`gitleaks exited with code ${out.status}.`];
   if (existsSync(join(root, '.gitleaksignore'))) {
     problems.push(
       '.gitleaksignore switches findings off. G-SECRETS allows exceptions only in gates/gitleaks.toml.',
     );
   }
-  const commits = Number(git(root, ['rev-list', '--count', base ? `${base}..${tip}` : tip]));
-  return { findings, problems, commits, base };
+  return { found, problems };
 }
+
+function scanCommits(root: string, env: NodeJS.ProcessEnv, binary: string): Scan {
+  const base = scanBase(root, env);
+  const { tip, extra } = workingTreeCommit(root);
+  const range = base ? `${base}..${tip}` : tip;
+  const { found, problems } = runGitleaks(root, env, binary, 'git', [`--log-opts=${range}`, '.']);
+  const findings = found.map((f) => ({
+    rule: f.RuleID,
+    file: f.File,
+    line: f.StartLine,
+    commit: f.Commit === extra ? 'uncommitted' : f.Commit.slice(0, 7),
+  }));
+  const commits = Number(git(root, ['rev-list', '--count', range]));
+  const from = base ? `since ${base.slice(0, 7)}` : 'in the whole history';
+  return { findings, problems, scope: `${commits} commit(s) ${from}`, metrics: { commits } };
+}
+
+function scanDocuments(
+  root: string,
+  env: NodeJS.ProcessEnv,
+  binary: string,
+  { place }: Publication,
+): Scan {
+  const folder = join(place, 'documents');
+  const { found, problems } = runGitleaks(root, env, binary, 'dir', [folder]);
+  const findings = found.map((f) => ({
+    rule: f.RuleID,
+    file: relative(folder, f.File),
+    line: f.StartLine,
+    commit: '',
+  }));
+  const documents = filesIn(folder).length;
+  return {
+    findings,
+    problems,
+    scope: `${documents} document(s) of the candidate`,
+    metrics: { documents },
+  };
+}
+
+/** Where a finding is, for its message. */
+const placeOfFinding = ({ commit }: Finding): string => {
+  if (commit === '') return 'the candidate';
+  return commit === 'uncommitted' ? 'uncommitted changes' : `commit ${commit}`;
+};
 
 export interface SecretsIo {
   root: string;
   env: NodeJS.ProcessEnv;
   resultFile: string | undefined;
   write: (text: string) => void;
+  /** The candidate to check, under the publish profile. */
+  publication?: Publication | undefined;
 }
 
 /** Runs G-SECRETS. Returns the exit code: 0 pass, 1 fail. */
 export async function secretsGate(io: SecretsIo): Promise<number> {
-  let outcome: ReturnType<typeof runGitleaks> = {
+  let outcome: Scan = {
     findings: [],
     problems: [],
-    commits: 0,
-    base: null,
+    scope: '0 commit(s) in the whole history',
+    metrics: { commits: 0 },
   };
   try {
-    outcome = await scan(io.root, io.env);
+    outcome = await scan(io);
   } catch (err) {
     outcome.problems.push(String(err));
   }
-  const { findings, commits, base } = outcome;
+  const { findings, scope } = outcome;
   const problems = [
     ...outcome.problems,
-    ...findings.map(
-      (f) =>
-        `${f.file}:${f.line} ${f.rule}, in ${f.commit === 'uncommitted' ? 'uncommitted changes' : `commit ${f.commit}`}.`,
-    ),
+    ...findings.map((f) => `${f.file}:${f.line} ${f.rule}, in ${placeOfFinding(f)}.`),
   ];
-  const from = base ? `since ${base.slice(0, 7)}` : 'in the whole history';
-  const value = `${commits} commit(s) ${from}, ${findings.length} finding(s)`;
+  const value = `${scope}, ${findings.length} finding(s)`;
   io.write(
     `\nsecrets: ${problems.length === 0 ? 'PASS' : 'FAIL'}. ${value}.\n${problems.map((p) => `  - ${p}\n`).join('')}`,
   );
   if (io.resultFile) {
-    const metrics = { commits, findings: findings.length };
+    const metrics = { ...outcome.metrics, findings: findings.length };
     writeFileSync(io.resultFile, JSON.stringify({ value, metrics, findings, problems }, null, 2));
   }
   return problems.length === 0 ? 0 : 1;
@@ -298,5 +353,6 @@ if (entry && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url)
     env: process.env,
     resultFile: process.env.GATE_RESULT,
     write: (text) => process.stdout.write(text),
+    publication: publicationIn(process.env),
   });
 }

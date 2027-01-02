@@ -3,7 +3,7 @@
   "title": "Content fits its layout",
   "order": 135,
   "blocking": true,
-  "profiles": ["pr"],
+  "profiles": ["pr", "publish"],
   "needs": ["build"],
   "uses": ["browser"],
   "run": [

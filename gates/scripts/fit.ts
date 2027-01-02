@@ -7,6 +7,8 @@
 // page and attaches what it found; this script judges those results, not the spec's settings
 // (ADR-0008 §5). It needs no baselines and no copy, so the owner's words can change freely: only
 // words that no longer fit fail it. The exact rule is in ADR-0066 and the spec.
+//
+// Under the publish profile it runs in Chromium only, in the light and the dark theme (ADR-0152).
 
 import { realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,9 +20,12 @@ import {
   NOT_FOUND_ADDRESS,
   runProblems,
   runSpec,
+  THEMES,
+  type Theme,
   WIDTHS,
 } from './browser-gate.ts';
-import { ENGINES, runCli } from './playwright-gate.ts';
+import { runCli } from './playwright-gate.ts';
+import { type Publication, publicationIn } from './publication.ts';
 import { pageRoutes } from './routes.ts';
 
 export const FIT_SPEC = 'gates/e2e/fit.spec.ts';
@@ -31,6 +36,8 @@ export interface FitCase {
   title: string;
   address: string;
   width: number;
+  /** Under the publish profile only. Otherwise the browser's own theme. */
+  theme?: Theme;
 }
 
 /** What the spec measured on one page. */
@@ -44,14 +51,21 @@ export interface Measurement {
   spills: { text: string; box: string; by: number }[];
 }
 
-/** Every page in dist/ at each width. */
-export function fitCases(dist: string): FitCase[] {
+/** Every page in dist/ at each width, and for a publication in each theme. */
+export function fitCases(
+  dist: string,
+  publication: Publication | undefined = publicationIn(process.env),
+): FitCase[] {
+  const themes = publication ? THEMES.map((theme) => ({ theme })) : [{}];
   return pageRoutes(dist).flatMap((route) =>
-    WIDTHS.map((width) => ({
-      title: `${route.url} ${width}px`,
-      address: route.kind === 'not-found' ? NOT_FOUND_ADDRESS : route.url,
-      width,
-    })),
+    themes.flatMap((chosen: { theme?: Theme }) =>
+      WIDTHS.map((width) => ({
+        title: [route.url, chosen.theme, `${width}px`].filter(Boolean).join(' '),
+        address: route.kind === 'not-found' ? NOT_FOUND_ADDRESS : route.url,
+        width,
+        ...chosen,
+      })),
+    ),
   );
 }
 
@@ -91,23 +105,24 @@ export function fitProblems(results: CaseResult[]): string[] {
 type Outcome = { value: string; problems: string[]; metrics: object };
 
 function check(io: FitIo): Outcome {
-  const cases = fitCases(join(io.root, 'dist'));
-  const pages = cases.length / WIDTHS.length;
-  const where = `on ${pages} page(s), 375 and 1280 px, in ${ENGINES.join(', ')}`;
+  const cases = fitCases(join(io.root, 'dist'), io.publication);
+  const pages = new Set(cases.map((c) => c.address)).size;
   const extra = [`--config=${FIT_CONFIG}`];
-  const { status, report } = runSpec(io, 'fit', FIT_SPEC, extra);
+  const { status, report, engines } = runSpec(io, 'fit', FIT_SPEC, extra);
+  const themes = io.publication ? ', light and dark' : '';
+  const where = `on ${pages} page(s)${themes}, 375 and 1280 px, in ${engines.join(', ')}`;
   if (!report) {
     const problems = [`Playwright wrote no JSON report (exit code ${status}).`];
     return { value: `nothing was measured ${where}`, problems, metrics: {} };
   }
   const overflows = fitProblems(caseResults(report));
   const titles = cases.map((c) => c.title);
-  const problems = [...overflows, ...runProblems(status, report, titles)];
-  const metrics = { pages, checks: cases.length * ENGINES.length, overflows: overflows.length };
+  const problems = [...overflows, ...runProblems(status, report, titles, engines)];
+  const metrics = { pages, checks: cases.length * engines.length, overflows: overflows.length };
   return { value: `${overflows.length} overflow(s) ${where}`, problems, metrics };
 }
 
-export type FitIo = Pick<BrowserIo, 'root' | 'run' | 'resultFile' | 'write'>;
+export type FitIo = Pick<BrowserIo, 'root' | 'run' | 'resultFile' | 'write' | 'publication'>;
 
 /** Runs G-FIT. Returns the exit code: 0 pass, 1 fail. */
 export function fitGate(io: FitIo): number {
@@ -132,5 +147,6 @@ if (entry && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url)
     resultFile: process.env.GATE_RESULT,
     write: (text) => process.stdout.write(text),
     run: runCli,
+    publication: publicationIn(process.env),
   });
 }

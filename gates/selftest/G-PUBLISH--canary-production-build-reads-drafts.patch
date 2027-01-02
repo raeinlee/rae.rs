@@ -1,0 +1,18 @@
+Self-test patch (whitepaper §6.4, ADR-0002, ADR-0152). Must be caught by: G-PUBLISH, by G-CANARY in it.
+Preparing a production build takes the store's drafts as well, as a private build does. No other
+check of the publication gate can tell: a draft looks like any published post, and the sample store
+has none. Only the planted draft shows it (R-CNT-04).
+
+diff --git a/src/lib/content/prepare.ts b/src/lib/content/prepare.ts
+index fffe6df..57de07f 100644
+--- a/src/lib/content/prepare.ts
++++ b/src/lib/content/prepare.ts
+@@ -64,7 +64,7 @@ export function prepare({ mode, tree, mock, target }: PrepareOptions): string[]
+     mode === 'preview'
+       ? { sources: readTree(mock, '', true), drafts: undefined }
+       : mode === 'production'
+-        ? { sources: production(tree), drafts: undefined }
++        ? { sources: privateSources(tree, mock).sources, drafts: undefined }
+         : privateSources(tree, mock);
+   const files = new Map(sources.map(({ path, bytes }) => [path, bytes]));
+   const paths = [...files.keys()].sort();

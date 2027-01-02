@@ -1,0 +1,12 @@
+{
+  "id": "G-PUBLISH",
+  "title": "Publication gate on the sample site",
+  "order": 275,
+  "blocking": true,
+  "profiles": ["pr"],
+  "exclusive": true,
+  "run": [
+    "pnpm exec node gates/scripts/playwright-gate.ts install",
+    "pnpm exec node gates/scripts/publish-sample.ts"
+  ]
+}

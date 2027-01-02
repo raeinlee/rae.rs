@@ -9,6 +9,8 @@
 // Lighthouse reports itself: each page must have run exactly 3 times on the mobile profile with
 // simulated throttling, and the median of each measurement must meet its limit in
 // gates/thresholds.json: performance, LCP, TBT and CLS (R-NFR-01) and SEO (R-NFR-05).
+//
+// Under the publish profile it measures the home page and one changed post (D-29, ADR-0152).
 
 import { spawnSync } from 'node:child_process';
 import {
@@ -23,6 +25,7 @@ import {
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BROWSERS_DIR } from './playwright-gate.ts';
+import { type Publication, publicationIn, unchangedPages } from './publication.ts';
 import { findRoutes, type Route } from './routes.ts';
 import { type Limit, limit, meets, readThresholds, type Thresholds } from './thresholds.ts';
 
@@ -38,16 +41,18 @@ export interface Target {
   url: string;
 }
 
+const firstPost = (routes: Route[]): Route | undefined =>
+  routes
+    .filter((r) => r.kind === 'page' && /^\/posts\/[^/]+\/$/.test(r.url))
+    .sort((a, b) => (a.url < b.url ? -1 : 1))[0];
+
 /** The pages §6.1 names, each with how to find it in dist/ and how to name it when absent. */
 const TARGETS: { name: string; absent: string; find: (routes: Route[]) => Route | undefined }[] = [
   { name: 'home', absent: '/', find: (rs) => rs.find((r) => r.url === '/') },
   {
     name: 'post',
     absent: '/posts/<slug>/',
-    find: (rs) =>
-      rs
-        .filter((r) => r.kind === 'page' && /^\/posts\/[^/]+\/$/.test(r.url))
-        .sort((a, b) => (a.url < b.url ? -1 : 1))[0],
+    find: firstPost,
   },
   { name: 'work', absent: '/work/', find: (rs) => rs.find((r) => r.url === '/work/') },
   { name: 'about', absent: '/about/', find: (rs) => rs.find((r) => r.url === '/about/') },
@@ -56,8 +61,19 @@ const TARGETS: { name: string; absent: string; find: (routes: Route[]) => Route 
   { name: '404', absent: '/404.html', find: (rs) => rs.find((r) => r.kind === 'not-found') },
 ];
 
+/** For a publication: the home page, and the first changed post, or else the first post. */
+function publicationTargets(routes: Route[], publication: Publication): Target[] {
+  const { files } = unchangedPages(publication);
+  const post = firstPost(routes.filter((r) => !files.has(r.file))) ?? firstPost(routes);
+  return [{ name: 'home', url: '/' }, ...(post ? [{ name: 'post', url: post.url }] : [])];
+}
+
 /** The pages to measure, from the routes in dist/ (sorted by address), and those not built yet. */
-export function lighthouseTargets(routes: Route[]): { targets: Target[]; skipped: string[] } {
+export function lighthouseTargets(
+  routes: Route[],
+  publication?: Publication,
+): { targets: Target[]; skipped: string[] } {
+  if (publication) return { targets: publicationTargets(routes, publication), skipped: [] };
   const targets: Target[] = [];
   const skipped: string[] = [];
   for (const { name, absent, find } of TARGETS) {
@@ -277,6 +293,8 @@ export interface LighthouseIo {
   write: (text: string) => void;
   collect: Collector;
   chromePath: (root: string) => string;
+  /** The candidate to check, under the publish profile. */
+  publication?: Publication | undefined;
 }
 
 function summary(pages: PageResult[], skipped: string[]): string {
@@ -290,7 +308,7 @@ function summary(pages: PageResult[], skipped: string[]): string {
 
 function measure(io: LighthouseIo) {
   const thresholds = readThresholds(io.root);
-  const { targets, skipped } = lighthouseTargets(findRoutes(join(io.root, 'dist')));
+  const { targets, skipped } = lighthouseTargets(findRoutes(join(io.root, 'dist')), io.publication);
   rmSync(join(io.root, LHCI_DIR), { recursive: true, force: true });
   const args = [
     'collect',
@@ -344,5 +362,6 @@ if (entry && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url)
     write: (text) => process.stdout.write(text),
     collect: runCollect,
     chromePath: playwrightChromium,
+    publication: publicationIn(process.env),
   });
 }

@@ -3,7 +3,7 @@
   "title": "Lighthouse",
   "order": 140,
   "blocking": true,
-  "profiles": ["pr"],
+  "profiles": ["pr", "publish"],
   "needs": ["build"],
   "exclusive": true,
   "run": [

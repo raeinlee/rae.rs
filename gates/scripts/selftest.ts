@@ -3,7 +3,8 @@
 //   node gates/scripts/selftest.ts   run from the repo root; writes $GATE_RESULT
 //
 // Every patch in gates/selftest/ must make each gate its name lists fail. G-SELF fails when:
-// - a gate in gates/gauntlet/, other than G-SELF, has no patch, or a patch names an unknown gate,
+// - a gate in gates/gauntlet/, other than G-SELF, has no patch, or a patch names an unknown gate
+//   (gates only the publish profile runs are proven through G-PUBLISH, which runs them, ADR-0152),
 //   names G-SELF, or is not named <gates>--<what>.patch;
 // - a named gate fails without any patch (the control run), so its patches would prove nothing;
 // - a patch no longer applies, or any gate it names passes or writes no report with it applied;
@@ -60,6 +61,7 @@ import { fileURLToPath } from 'node:url';
 import { loadManifests } from '../run.mjs';
 import { addToResult, type GateIo, git } from './labels.ts';
 import { BDD_ENGINES, ENGINES, STOP_AT_FIRST_FAILURE } from './playwright-gate.ts';
+import { PUBLISH_PROFILE } from './publication.ts';
 import { readPullRequest } from './snapshots.ts';
 
 export const SELFTEST_DIR = 'gates/selftest';
@@ -271,6 +273,7 @@ export interface SelftestIo extends GateIo {
 }
 
 type Manifest = { id: string; platforms?: string[] };
+type LoadedManifest = Manifest & { profiles: string[] };
 
 /** Why a gate can't run here, or null when it can. */
 function platformBlock(gate: Manifest | undefined, platform: string): string | null {
@@ -491,10 +494,9 @@ function startRun(io: SelftestIo, count: number, selection: Selection | null): s
 
 /** Proves the selected patches, after the control run for the gates they name. */
 function proveSelected(io: SelftestIo, selection: Selection | null, recorded: object): number {
-  const manifests = (loadManifests(join(io.root, MANIFESTS_DIR)) as Manifest[]).map((m) => ({
-    id: m.id,
-    ...(m.platforms ? { platforms: m.platforms } : {}),
-  }));
+  const manifests = (loadManifests(join(io.root, MANIFESTS_DIR)) as LoadedManifest[])
+    .filter((m) => m.profiles.some((profile) => profile !== PUBLISH_PROFILE))
+    .map((m) => ({ id: m.id, ...(m.platforms ? { platforms: m.platforms } : {}) }));
   const plan = planProblems(manifests, patchFiles(io.root));
   const patches = selectPatches(plan.patches, selection);
   const known = new Set(manifests.map((m) => m.id));

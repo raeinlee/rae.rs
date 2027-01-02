@@ -16,12 +16,16 @@
 //   the title of a mock entry (a string counts when it has at least two words);
 // - any file in dist/ carries the TEST key (tests/fixtures/chain/test-key.json): its public half,
 //   which the genesis of every TEST chain names, or its seed (R-CRY-03).
+//
+// Under the publish profile it builds nothing: it searches the rehearsed candidate in dist/, and its
+// sources, in the same way. Mock text the owner's own documents hold is then the owner's (ADR-0152).
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
+import { type Publication, publicationIn, readDocuments } from './publication.ts';
 import { normalize } from './redact.ts';
 import { cleanCopy, removeCopies } from './repro.ts';
 
@@ -215,31 +219,61 @@ function checkBuild(root: string, content: string, search: Search, tally: Tally)
     const failed = productionBuild(copy, content);
     if (failed !== null) return [...problems, failed];
     problems.push(...preparedProblems(root, copy, content));
-    const dist = join(copy, 'dist');
-    for (const file of filesUnder(dist)) {
-      tally.files += 1;
-      const text = normalize(readFileSync(join(dist, file), 'utf8'));
-      const where = `dist/${file} (from ${content})`;
-      for (const n of search.needles.filter((n) => text.includes(normalize(n.text)))) {
-        tally.mockStrings += 1;
-        problems.push(`${where} contains mock text: ${n.source}.`);
-      }
-      for (const n of search.testKey.filter((n) => text.includes(normalize(n.text)))) {
-        tally.testKeys += 1;
-        problems.push(`${where} carries the TEST key: ${n.source}.`);
-      }
-    }
+    problems.push(...searchDist(copy, content, search, tally));
   } finally {
     removeCopies([copy]);
   }
   return problems;
 }
 
-function check(root: string, tally: Tally): { problems: string[]; notes: string[] } {
+/** Searches every file of the site built in `dir` for mock text and the TEST key. */
+function searchDist(dir: string, content: string, search: Search, tally: Tally): string[] {
+  const problems: string[] = [];
+  const dist = join(dir, 'dist');
+  for (const file of filesUnder(dist)) {
+    tally.files += 1;
+    const text = normalize(readFileSync(join(dist, file), 'utf8'));
+    const where = `dist/${file} (from ${content})`;
+    for (const n of search.needles.filter((n) => text.includes(normalize(n.text)))) {
+      tally.mockStrings += 1;
+      problems.push(`${where} contains mock text: ${n.source}.`);
+    }
+    for (const n of search.testKey.filter((n) => text.includes(normalize(n.text)))) {
+      tally.testKeys += 1;
+      problems.push(`${where} carries the TEST key: ${n.source}.`);
+    }
+  }
+  return problems;
+}
+
+/** Searches a rehearsed candidate: its sources for a mock mark, and its site, which is in dist/. */
+function checkCandidate(root: string, place: string, search: Search, tally: Tally): string[] {
+  const marked = mockMarked(place, 'content');
+  tally.mockItems += marked.files.length;
+  const owners = readDocuments(join(place, 'documents')).map((d) =>
+    normalize(new TextDecoder().decode(d.bytes)),
+  );
+  const mocks = search.needles.filter((n) => !owners.some((t) => t.includes(normalize(n.text))));
+  return [
+    ...marked.problems,
+    ...marked.files.map((f) => `${f} is marked "mock: true".`),
+    ...searchDist(root, 'the candidate', { ...search, needles: mocks }, tally),
+  ];
+}
+
+function check(
+  root: string,
+  tally: Tally,
+  publication: Publication | undefined,
+): { problems: string[]; notes: string[] } {
   const { needles, problems } = mockStrings(root);
   const key = testKeyStrings(root);
   if (typeof key === 'string') problems.push(key);
   const testKey = typeof key === 'string' ? [] : key;
+  if (publication) {
+    problems.push(...checkCandidate(root, publication.place, { needles, testKey }, tally));
+    return { problems, notes: [] };
+  }
   problems.push(...checkBuild(root, SAMPLE_SITE, { needles, testKey }, tally));
   return {
     problems,
@@ -251,6 +285,8 @@ export interface MockIo {
   root: string;
   resultFile: string | undefined;
   write: (text: string) => void;
+  /** The candidate to check, under the publish profile. */
+  publication?: Publication | undefined;
 }
 
 /** Runs G-MOCK. Returns the exit code: 0 pass, 1 fail. */
@@ -258,7 +294,7 @@ export function mockGate(io: MockIo): number {
   const tally: Tally = { builds: 0, files: 0, mockItems: 0, mockStrings: 0, testKeys: 0 };
   let outcome: { problems: string[]; notes: string[] };
   try {
-    outcome = check(io.root, tally);
+    outcome = check(io.root, tally, io.publication);
   } catch (err) {
     outcome = { problems: [String(err)], notes: [] };
   }
@@ -286,5 +322,6 @@ if (entry && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url)
     root: process.cwd(),
     resultFile: process.env.GATE_RESULT,
     write: (text) => process.stdout.write(text),
+    publication: publicationIn(process.env),
   });
 }

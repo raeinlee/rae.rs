@@ -334,7 +334,7 @@ ADR-0003).
 | S5.1 Resolve, prepare and the no-op | `m5/s5.1-resolve-prepare` | G-BDD, G-UNIT | done (PR #159, ADR-0144) |
 | S5.2 Rehearsal and the TEST signer | `m5/s5.2-rehearse` | G-BDD, G-UNIT | done (PR #163, ADR-0145) |
 | S5.3 Assembly | `m5/s5.3-assemble` | G-BDD, G-UNIT | done (PR #164, ADR-0147) |
-| S5.4 The `publish` profile (`gate-change`) | `gate-change/publish-profile` | the `publish` profile, G-SELF | todo |
+| S5.4 The `publish` profile (`gate-change`) | `gate-change/publish-profile` | the `publish` profile, G-SELF | done (this PR, ADR-0152) |
 | S5.5 Accept, deploy and live check | `m5/s5.5-accept-deploy` | G-BDD, G-UNIT | todo |
 | S5.6 Failure classes, voiding and resume | `m5/s5.6-failure-classes` | G-BDD | todo |
 | S5.7 Adoption and clean extracts | `m5/s5.7-adopt` | G-BDD, G-UNIT | done (this PR, ADR-0154) |
@@ -449,13 +449,14 @@ protocol v1. A later owner decision may change them without a minor version of t
 |---|---|---|
 | Runtime budget of the rehearsal stage, on the owner's Mac | 5 minutes | owner, 2026-12-08 |
 | G-LH in the `publish` profile | home and one changed post, 3 runs each, judged on the median | owner, 2026-12-08 |
+| G-A11Y in the `publish` profile | the changed pages, and every list page, home and 404; every page when in doubt (Q12, ADR-0152) | owner, 2027-01-01 |
 
 ## Open questions for the owner
 
 **Decided 2026-12-08:** the owner accepted the defaults of Q8 to Q10; Q9's is narrowed to the
 expected changes only. Each still gets its ADR in the named slice, except Q9: G-VIS's removal closed it on 2026-12-25
-(ADR-0129). Q11 was closed on 2026-12-14 (ADR-0104). Q12 is open; it is
-decided in the PR of its slice.
+(ADR-0129). Q11 was closed on 2026-12-14 (ADR-0104). Q12 was decided on 2027-01-01
+(ADR-0152).
 
 | # | Question | Decision | Slice |
 |---|---|---|---|
@@ -463,7 +464,7 @@ decided in the PR of its slice.
 | Q9 | "Adding a mock post changes no baseline outside `/chain*`" (§8 M4): the pages that list posts (`/`, `/posts/`) show the new post by design. | **Closed as moot** (owner, 2026-12-25, ADR-0129): the criterion left §8 with G-VIS, so there is nothing to except | none |
 | Q10 | S2.7 changes three locked feature files with the code that makes them pass, and may exceed 400 lines. Splitting it means two unlocked sessions. | **Accepted:** a P7 exception, as with Q7, stated under "Decisions you're locking in". Moot since P7's removal (ADR-0102) | S2.7 |
 | Q11 | Two pieces of punctuation are written by code, not by `site.yml`: the `", "` between role and org (`src/lib/page/meta.ts`) and the ellipsis on shortened titles (`src/lib/page/title.ts`). G-COPY scans words, so it doesn't require moving them (E9). | **Closed** (owner, 2026-12-14, ADR-0104): they stay in code; G-COPY is dropped | none |
-| Q12 | G-A11Y dominates the rehearsal and grows with the site: about 0.4 s per page, so about 6 to 7 minutes at 200 posts, past the 5-minute budget (E5). Not needed at launch. | **Open.** Options: (a) in the `publish` profile, run G-A11Y on the changed pages plus every listing page, home and 404, since engineering CI already covers the templates; (b) keep every page and raise the budget. Decided in S5.4's PR | S5.4 |
+| Q12 | G-A11Y dominates the rehearsal and grows with the site: about 0.4 s per page, so about 6 to 7 minutes at 200 posts, past the 5-minute budget (E5). Not needed at launch. | **Decided** (owner, 2027-01-01, ADR-0152): in the `publish` profile, G-A11Y runs on the changed pages plus every list page, home and 404, since engineering CI already covers the templates. The budget stays | S5.4 |
 
 ## Slices
 
